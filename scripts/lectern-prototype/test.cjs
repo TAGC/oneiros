@@ -36,7 +36,7 @@ global.window = { scrollTo() {} };
 globalThis.fetch = undefined;
 const run = new Function(
   src +
-    '\n;return { load, reset, act, openAcceptD, parseIssue, parseHeader, shelfView, render, dStage, vivaComment, parseRecord,' +
+    '\n;return { load, reset, act, openAcceptD, parseIssue, parseHeader, shelfView, render, dStage, vivaComment, parseRecord, mapOrder,' +
     ' setShelf: (v) => { SHELF = v; }, get S() { return S; }, get THEORY() { return THEORY; } };',
 );
 const api = run();
@@ -50,15 +50,13 @@ const issue = { ref: 'example', number: null, title, body: md, url: null, fixtur
 // The issue, parsed.
 const parsed = api.parseIssue(md);
 const ids = parsed.map((p) => p.id).join(' ');
-expect(ids === 'H1 H2 R1 R2 R3 A1 A2 A3', `parse: ids ${ids}`);
+expect(ids === 'H1 H2 R1 A1 A2 A3', `parse: ids ${ids}`);
 const by = (id) => parsed.find((p) => p.id === id) ?? {};
 expect(by('R1').needs?.join() === 'H1', 'parse: R1 rests on H1');
-expect(by('R2').needs?.join() === 'H2', 'parse: R2 rests on H2');
 expect(by('A1').needs?.join() === 'R1', 'parse: A1 needs R1');
-expect(by('R2').objection && by('R3').objection, 'parse: open objections attach to R2 and R3');
 expect(
-  by('R3').lines?.some((l) => l.ref === 'Mood capacity (Tenet)'),
-  'parse: R3 has its Mood capacity line',
+  by('H2').lines?.some((l) => l.ref === 'Bead (Tenet)'),
+  'parse: H2 has its Bead line',
 );
 expect(
   by('H2').lines?.some((l) => l.word === 'open'),
@@ -102,6 +100,12 @@ const VIVA = [
   },
   { piece: 'H1', move: 'amend', words: 'A lobe is how much of the will moves that way.' },
   { piece: 'H2', move: 'ask', words: 'Walk me through a Fear memory.' },
+  {
+    piece: 'H2',
+    move: 'correct',
+    words: 'I never agreed that line.',
+    aim: () => ({ label: 'line', text: 'x', line: lineOf('Bead (Tenet)') }),
+  },
   { piece: 'H2', move: 'accept', conf: 'Tenet' },
   { piece: 'R1', move: 'park' },
   { piece: 'A1', move: 'lean', words: 'Lean against.' },
@@ -112,15 +116,7 @@ const VIVA = [
     aim: () => ({ label: 'Pit', text: 'A2 against A1' }),
   },
   { piece: 'A2', move: 'park' },
-  { piece: 'A3', move: 'park' },
-  { piece: 'R2', move: 'park' },
-  {
-    piece: 'R3',
-    move: 'correct',
-    words: 'I never confirmed that account.',
-    aim: () => ({ label: 'line', text: 'x', line: lineOf('Mood capacity (Tenet)') }),
-  },
-  { piece: 'R3', move: 'refute', words: 'It rests on an account I never agreed.' },
+  { piece: 'A3', move: 'refute', words: 'Nothing here harms.' },
 ];
 const play = (n) => {
   api.load(issue);
@@ -133,14 +129,25 @@ const play = (n) => {
   }
 };
 
-// A map is examined like a thesis: what held, then each answer after its rules; leftovers last.
+// A rule no reading needs goes last, in a group of its own.
+{
+  const loose = api.mapOrder([
+    ...parsed,
+    { id: 'R9', kind: 'rule', says: 'x', lines: [], needs: [] },
+  ]);
+  expect(
+    loose.at(-1).id === 'R9' && loose.at(-1).group === 'loose',
+    'order: a loose rule goes last',
+  );
+}
+// A map is examined like a thesis: what held, then each answer after its rules.
 api.load(issue);
 expect(
-  api.S.pieces.map((p) => p.id).join(' ') === 'H1 H2 R1 A1 A2 A3 R2 R3',
+  api.S.pieces.map((p) => p.id).join(' ') === 'H1 H2 R1 A1 A2 A3',
   `order: ${api.S.pieces.map((p) => p.id).join(' ')}`,
 );
 expect(
-  api.S.pieces.map((p) => p.group ?? '-').join(' ') === '- - A1 A1 A2 A3 loose loose',
+  api.S.pieces.map((p) => p.group ?? '-').join(' ') === '- - A1 A1 A2 A3',
   `groups: ${api.S.pieces.map((p) => p.group ?? '-').join(' ')}`,
 );
 expect(
@@ -150,9 +157,9 @@ expect(
 const board = check('grouped board');
 expect(
   /class="d-grp">A1<[\s\S]*?R1[\s\S]*?class="d-grp">A2</.test(board) &&
-    board.includes('needed by no answer') &&
+    !board.includes('needed by no answer') &&
     board.includes('R?'),
-  'board: groups, the loose group and R?',
+  'board: groups and R?, no loose group',
 );
 
 // The whole viva, then its close.
@@ -167,17 +174,17 @@ expect(
 );
 expect(st('R1') === 'parked' && st('A1') === 'leaned', 'viva: stale R1 parked, A1 leaned');
 expect(
-  S.pieces.find((p) => p.id === 'R3').knocked?.[0]?.ref === 'Mood capacity (Tenet)',
-  'viva: the aimed correction knocks out the Mood capacity line',
+  S.pieces.find((p) => p.id === 'H2').knocked?.[0]?.ref === 'Bead (Tenet)',
+  'viva: the aimed correction knocks out the Bead line',
 );
-expect(st('R3') === 'refuted', 'viva: R3 refuted');
+expect(st('A3') === 'refuted', 'viva: A3 refuted');
 const close = check('close');
 for (const want of [
   '## Pieces',
   '**A1. It rests as Calm.**',
-  '&gt; It rests on an account I never agreed.',
+  '&gt; Nothing here harms.',
   'Went stale in this viva: R1, A1',
-  'Strike through, not deleted: R3',
+  'Strike through, not deleted: A3',
   'Mark &quot;Amended by the designer&quot;: H1',
   'there is nowhere to post it',
 ])
@@ -245,17 +252,17 @@ api.load(fromJson('example-posted'));
     q('H1').status === 'amended' && q('H2').status === 'accepted' && q('H2').confidence === 'Tenet',
     'record: H1 amended, H2 accepted at Tenet',
   );
-  expect(q('R3').status === 'refuted', 'record: R3 refuted');
+  expect(q('A2').status === 'refuted', 'record: A2 refuted');
   expect(
-    ['H1', 'H2', 'R3'].every((id) => stage(id) === 'recorded'),
-    `record: H1 H2 R3 at Recorded, got ${['H1', 'H2', 'R3'].map(stage)}`,
+    ['H1', 'H2', 'A2'].every((id) => stage(id) === 'recorded'),
+    `record: H1 H2 A2 at Recorded, got ${['H1', 'H2', 'A2'].map(stage)}`,
   );
   expect(
     q('R1').status === 'stale' && q('A1').status === 'stale',
     'record: R1 and A1 come back stale',
   );
   expect(
-    ['R2', 'A2', 'A3'].every((id) => q(id).status === 'todo'),
+    ['A3'].every((id) => q(id).status === 'todo'),
     'record: parked pieces come back to the viva',
   );
   expect(
@@ -275,7 +282,7 @@ api.load(fromJson('example-landed'));
     api.dStage(q('H1')) === 'landed' && api.dStage(q('H2')) === 'landed',
     'landed: accepted and amended pieces land when the issue closes as completed',
   );
-  expect(api.dStage(q('R3')) === 'recorded', 'landed: a struck piece stays at Recorded');
+  expect(api.dStage(q('A2')) === 'recorded', 'landed: a struck piece stays at Recorded');
   check('landed issue');
 }
 
