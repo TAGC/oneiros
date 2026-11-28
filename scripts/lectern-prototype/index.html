@@ -248,167 +248,21 @@
     <div class="drawer" id="drawer" hidden></div>
 
     <script>
-      // PROTOTYPE. Data: the question map "The excess rests as Calm" (#53) as it stood at the
-      // viva of 27 Nov 2026, and that viva's moves, from the session log. Claude's replies are
-      // condensed from the log; the designer's words are quoted exactly. Local only.
-      const THEORY = {
-        issue: null,
-        title: 'The excess rests as Calm',
-        verdict: 'Reduced to a question (passed with open objections)',
-        source: 'draft file, no issue yet',
-        maps: '#53',
-      };
-      const COLUMNS = [
-        ['held', 'What held'],
-        ['rule', 'Rules'],
-        ['reading', 'Candidate answers'],
-        ['side', 'Side finding'],
-      ];
-      const KIND_LABEL = { held: 'What held', reading: 'Candidate answer to #53', rule: 'New rule', side: 'Side finding' };
+      // PROTOTYPE. The viva engine, with no demo data: the theory comes from a theory issue,
+      // fetched from the server (/api/issue/<ref>: a GitHub issue number, or a fixture by name),
+      // and parsed into pieces. Claude's replies are canned placeholders: in a real viva Claude
+      // writes them. Local only.
+      // THEORY is filled from the issue when it loads (see load()).
+      let THEORY = null;
+      const KIND_LABEL = { held: 'What held', reading: 'Candidate answer', rule: 'New rule' };
       const MARK = { from: '✔', stretches: '⚠', needs: '🔗', overturns: '✘', open: '❓', attack: '⚔' };
-      const L = (word, ref, text) => ({ word, ref, text });
-
-      const PIECES = [
-        {
-          id: 'Held', kind: 'held', title: 'What mood capacity caps',
-          says: 'Mood capacity caps a lobe of the mood, and a lobe is an amount of force. So when a mood capacity falls (a memory recounted into a bead, a scar), that feeling falls with it, without spending.',
-          lines: [
-            L('from', 'Mood (Tenet)', '“Your mood is capped per emotion by its mood capacity.”'),
-            L('from', 'Mood (Tenet)', 'casting shrinks “the pinch and your total both”'),
-            L('stretches', 'Mood capacity (Tenet)', 'defined for “you” only, not things or creatures'),
-            L('open', '', 'Gives part of #71: one thing that lowers a mood besides spending.'),
-          ],
-          note: 'No standing objection. Every examiner tried; none broke it.',
-          needs: [], pick: { text: 'Accept. Costs nothing, already in the pages.', conf: 'Tenet' },
-        },
-        // In the illustrated viva, What held is split one claim per piece: H1 and H2.
-        {
-          id: 'H1', kind: 'held', title: 'What mood capacity caps',
-          says: 'Mood capacity caps a lobe of the mood, and a lobe is an amount of force.',
-          lines: [
-            L('from', 'Mood (Tenet)', '“Your mood is capped per emotion by its mood capacity.”'),
-            L('from', 'Mood (Tenet)', 'casting shrinks “the pinch and your total both”'),
-            L('stretches', 'Mood capacity (Tenet)', 'defined for “you” only, not things or creatures'),
-          ],
-          note: 'No standing objection. Every examiner tried; none broke it.',
-          needs: [], pick: { text: 'Accept. Costs nothing, already in the pages.', conf: 'Tenet' },
-        },
-        {
-          id: 'H2', kind: 'held', title: 'A falling mood capacity takes the feeling with it',
-          says: 'When a mood capacity falls (a memory recounted into a bead, a scar), that feeling falls with it, without spending.',
-          lines: [
-            L('from', 'Bead (Tenet)', 'a memory’s “mood capacity and share of Coherence leave with it”'),
-            L('from', 'Mood (Tenet)', '“Your mood is capped per emotion by its mood capacity.”'),
-            L('open', '', 'Gives part of #71: one thing that lowers a mood besides spending.'),
-          ],
-          note: 'No standing objection. Every examiner tried; none broke it.',
-          needs: [], pick: { text: 'Accept. Costs nothing, already in the pages.', conf: 'Tenet' },
-        },
-        {
-          // R1 is a piece of its own only in the illustrated viva; tonight it was folded into Calm.
-          id: 'R1', kind: 'rule', title: 'Excess joins the mood as Calm',
-          says: 'Mood capacity caps a lobe only. Force from a spell that lands past the emotion’s mood capacity joins the mood as Calm.',
-          staleSays: 'Mood capacity caps how much of the will can move as an emotion. Force arriving past it cannot keep that motion, so it joins the mood circling at rest: Calm.',
-          lines: [
-            L('from', 'Raw magic (Tenet)', 'a landed spell “grows the target’s circle and pinches it its way”'),
-            L('from', 'Calm (Notion)', '“the part of the circle not pinched towards any emotion”'),
-            L('stretches', 'Held and manifest (Tenet)', 'landed force is “the target’s to spend freely”, but no page lets a will spend Calm'),
-            L('overturns', 'Force (Tenet)', '“so beings made of one feeling are fragile to any other”'),
-          ],
-          objection: { who: 'Occam, core', text: 'R1 is not a deduction: the only settled line on this exact case says “fragile”, and harmless rest cannot make anything fragile.', answer: 'conceded: a choice against that line' },
-          needs: ['Held'], pick: { text: 'Park. It stands or falls with the Calm reading; decide that first.', conf: 'Notion' },
-        },
-        {
-          id: 'Calm', issueId: 'A1', kind: 'reading', title: 'The excess rests as Calm',
-          says: 'A spell lands on a will that cannot move that way any further. Its force still joins the will. The circle grows, the lobe does not. That force circles at rest: Calm.',
-          staleSays: 'A spell brings force moving as an emotion. The target cannot move that way any further. The force still joins the will, but it cannot keep that motion, so it circles at rest: Calm.',
-          // In the illustrated viva the reading cites R1; its source lines live on R1.
-          smoothLines: [
-            L('needs', 'R1', 'excess joins the mood as Calm'),
-            L('from', 'Mood (Tenet)', 'each emotion pinches “only so far”'),
-          ],
-          smoothNeeds: ['R1'],
-          lines: [
-            L('from', 'Raw magic (Tenet)', 'a landed spell “grows the target’s circle and pinches it its way”'),
-            L('from', 'Mood (Tenet)', 'each emotion pinches “only so far”'),
-            L('from', 'Calm (Notion)', '“the part of the circle not pinched towards any emotion”'),
-            L('stretches', 'Held and manifest (Tenet)', 'landed force is “the target’s to spend freely”, but Calm cannot be cast until the mood changes shape'),
-            L('overturns', 'Force (Tenet)', '“so beings made of one feeling are fragile to any other”'),
-          ],
-          play: 'The spell feeds its target. Hit a being made of Joy with Hate and it grows larger and calmer. Calm gets cheap: a short road to Wonder.',
-          objection: { who: 'Occam, core', text: 'The only settled line on this exact case says “fragile”. Harmless rest cannot make anything fragile.', answer: 'conceded: a choice against that line, not a deduction' },
-          needs: ['Held'], pick: { text: 'Lean only. Do not accept until you have seen all three readings.', conf: 'Notion' },
-        },
-        {
-          id: 'Ambient', issueId: 'A2', kind: 'reading', title: 'The excess leaves as ambient emotion',
-          says: 'The excess never joins the mood. It hangs at the will as ambient emotion, and so does the difference when a mood capacity falls.',
-          staleSays: 'A spell brings force moving as an emotion. The target cannot move that way any further. So that force never joins the will. It keeps its motion and hangs at the target as ambient emotion.',
-          lines: [
-            L('from', 'Ambient emotion (Tenet)', '“feeling no will holds”'),
-            L('stretches', 'Ambient emotion (Tenet)', 'the page lists its sources; this adds one'),
-            L('overturns', 'Force (Tenet)', '“so beings made of one feeling are fragile to any other”'),
-            L('overturns', 'four landing lines', '“joins its mood”, “what you send, they carry”, “grows the target’s circle”, “a bolt joins the target’s mood” (closed #153)'),
-          ],
-          play: 'Joy on an ally at maximum Joy spills around them, stays Joy and eats a Grief aura nearby. Nobody gets calmer. No spell feeds its target.',
-          objection: { who: 'Occam, round 2', text: 'Touch a capped will with opposites, one per hand. Both spill and annihilate on it into lucidity, though the pages say such a pair lands and coexists.', answer: 'conceded, charged to this reading’s bill' },
-          needs: ['Held'], pick: { text: 'Park until reading three.', conf: 'Notion' },
-        },
-        {
-          id: 'Harm', issueId: 'A3', kind: 'reading', title: 'The excess harms its target',
-          says: 'As the Force page is written: the excess harms its target.',
-          staleSays: 'Force the target cannot move with does not rest and does not spill. It strains the will. The target loses Coherence.',
-          lines: [
-            L('from', 'Force (Tenet)', '“all of it is excess, so beings made of one feeling are fragile to any other”: the only reading that keeps this line whole'),
-            L('needs', 'a new rule', 'how excess turns into Coherence damage, and how much. No page has one.'),
-            L('overturns', 'Quality of the will (Tenet, tentative)', '“weak to each one’s opposite only”'),
-            L('open', '', 'Claude’s, unexamined: Will in motion says Coherence is keeping “its own particular motion instead of breaking apart”.'),
-            L('open', '', 'Still needs reading one or two: force is “lost only when opposed manifest motions annihilate”.'),
-          ],
-          play: 'The wrong emotion is a weapon against single-feeling beings. Unclear: Joy on an ally already at maximum Joy.',
-          note: 'Least tested of the three: it surfaced only in the final round. #161 notes you questioned this line on 26 Nov.',
-          needs: ['Held'], pick: { text: 'Park. Needs the most new design of the three.', conf: 'Notion' },
-        },
-        {
-          id: 'R2', kind: 'rule', heldAs: 'H2', title: 'Where the feeling goes when mood capacity falls',
-          says: 'When a mood capacity falls beneath a lobe, the lobe falls to it and the difference stays in the will as Calm. “You hold no less force, only calmer.”',
-          lines: [
-            L('stretches', 'Mood (Tenet)', '“capped per emotion” gives that the lobe falls; where the rest goes is new'),
-            L('needs', 'Held', ''),
-          ],
-          objection: { who: 'Occam, Canon', text: 'No answer needs it. Fed to full, recount a memory holding 6 Fear: force sits 6 above maximum Coherence, which the Force page forbids.', answer: 'conceded: should have been cut' },
-          needs: ['Held'], pick: { text: 'Refute. Strike the rule, keep the question as an Open.', conf: 'Notion' },
-        },
-        {
-          id: 'R3', kind: 'rule', heldAs: 'H2', title: 'The Ablaze exception',
-          says: 'Burning is the one exception to the cap, and while you are Ablaze a falling mood capacity leaves the lobe alone.',
-          lines: [
-            L('from', 'Ablaze (Tenet)', 'at a burn’s end “anything above your mood capacity escapes through your body as an outburst”'),
-            L('from', 'Mood capacity (Tenet)', '“Burning lets you hold more of an emotion than your mood capacity allows” (account not confirmed by you)'),
-            L('open', '', '“Leaves the lobe alone” is on no page. It was filed as from: a hidden new rule.'),
-          ],
-          objection: { who: 'Canon, Exploiter', text: 'Burn a cheap bead, recount a Fear memory mid-burn: at the burn’s end your own Fear lobe leaves as an outburst, sized by your lobe, not the fuel. “The brake is supply”, dodged.', answer: 'conceded: should have been an Open' },
-          needs: ['Held'], pick: { text: 'Refute the added clause. Keep “what happens when mood capacity falls mid-burn” as an Open.', conf: 'Notion' },
-        },
-        {
-          id: 'Side', kind: 'side', title: 'Total force above maximum Coherence',
-          says: 'Not part of the theory: a clash in the settled pages. Eaten to full, force equals maximum Coherence. Burn a bought bead and its material pours in anyway. Total force is now above the cap. No page says what gives.',
-          lines: [
-            L('from', 'Burning (Tenet)', '“the memory’s material pours into your mood”'),
-            L('from', 'Force (Tenet)', '“A will’s total force is capped by its maximum Coherence.”'),
-            L('from', 'Coherence (Tenet)', '“The maximum also caps the will’s total force.”'),
-          ],
-          note: 'Two examiners hit this independently, in both defence runs.',
-          needs: [], pick: { text: 'Open a question issue for it, on the Force page.', conf: null },
-        },
-      ];
 
 
       // ---------- The theory issue, parsed. ----------
-      // The illustrated viva builds its pieces from example-issue.md (served as issue.md), so the
-      // issue format alone has to carry them: What held (H1…), Rules (R1…), Candidate answers and
-      // Open objections. What the issue does not hold stays in PIECES as the session's own data:
-      // Claude's picks, the stale re-expressions, short titles for H and R, and the side finding.
-      // Candidate answers carry ids A1, A2 in the issue ("- [ ] **A1. Its name.**").
+      // The issue format alone carries the pieces: What held (H1…), Rules (R1…), Candidate answers
+      // ("- [ ] **A1. Its name.**") and Open objections. Question maps only: a theory's own body
+      // (Answers by issue number, New terms) is not parsed yet. Claude's picks and re-expressions
+      // of stale pieces are not on the issue: a real viva would have Claude write them.
       const WORDS = { from: 'from', stretches: 'stretches', needs: 'needs', overturns: 'overturns' };
       const MARK_WORD = { '✔': 'from', '⚠': 'stretches', '🔗': 'needs', '✘': 'overturns', '❓': 'open', '⚔': 'attack' };
       const plain = (t) => t.replace(/\[([^\]]+)\]\([^)]+\)/g, '$1').replace(/\*\*|\*/g, '').trim();
@@ -478,118 +332,13 @@
         });
         return pieces;
       }
-      let PARSED = null;
-
-      const SMOOTH_OPENING = [
-        'Viva open on “The excess rests as Calm”, a question map for #53. The pages do not decide it.',
-        'Cost of the lead reading: R1, no new terms, one overturn. Only #53 depends on it.',
-        'Nine pieces, in order: two claims that held, three rules, three candidate answers, one side finding.',
-      ];
-      const OPENING = [
-        'Viva open. No issue yet, so working from the draft file.',
-        '“The excess rests as Calm”, question map for #53. The pages do not decide: one thing held firm, three candidate answers.',
-        'Cost of the lead reading: one rule, no new terms, one overturn. Only #53 depends on it.',
-        'Seven pieces: one settled claim, three readings, two loose rules, one side finding.',
-      ];
-
-      // Tonight's viva as it happened, move by move. Designer's words exact; Claude's replies condensed.
-      // It includes the moments where the process itself was being worked out.
-      const REAL_SCRIPT = [
-        { t: '18:30', piece: 'Held', move: 'challenge', words: 'Let me challenge this part: "a lobe is an amount of force". Emotions are a particular *motion* of the will, yes. So the cap is on the extent of the amount the will moves in a particular way?',
-          aim: { label: 'Statement 1', text: 'Mood capacity caps a lobe of the mood, and a lobe is an amount of force.' },
-          reply: ['Yes. Your wording is the right one. Conceded and patched.', '✔ Force: “Force is the amount of a will’s motion”', '✔ Force: “Emotions are force’s motions, and Calm is force circling at rest.”', '✔ Material: “Material is force in a particular motion”', 'Knock-on, mine, not settled: #53 becomes “what happens to motion the will cannot make”.'],
-          patch: { says: 'A lobe is how much of the will’s force is moving as that emotion. Mood capacity caps how much of it can move that way at once. Mood capacity falls, less of the will can move that way, and the feeling falls without spending.',
-            lines: [L('from', 'Force (Tenet)', '“Force is the amount of a will’s motion”'), L('from', 'Force (Tenet)', '“Emotions are force’s motions, and Calm is force circling at rest.”'), L('from', 'Material (Tenet)', '“Material is force in a particular motion”'), L('stretches', 'Mood capacity (Tenet)', 'defined for “you” only, not things or creatures')],
-            reading: 'a lobe is how much of the will’s force moves as that emotion; mood capacity caps how much can move that way at once.' } },
-        { t: '18:34', piece: 'Held', move: 'ask', words: 'how exactly does this "patching" process work? Is my word taken in the same sense as an adversarial reviewer, or is it taken as law?',
-          reply: ['Two layers. On the theory: law. You can strike or reword any piece, no proof needed.', 'On settled design: not automatic. Your word changes the wiki only if you say to record it.', 'Here the pages agreed with you: conceded, piece reworded. Wiki untouched.'] },
-        { t: '18:35', piece: 'Held', move: 'ask', words: 'but yes, whatever I say, fact check it',
-          reply: ['Done: every statement you make is checked against the pages, the data and closed questions, whatever the move.', '✔ Your piece 1 statement was already checked: the pages agree, three quotes above.'] },
-        { t: '18:36', piece: 'Held', move: 'accept', words: 'Accept', conf: 'Tenet',
-          reply: ['Accepted, your wording, at Tenet. Includes one stretch: mood capacity is defined for “you” only.'] },
-        { t: '18:37', piece: 'Calm', move: 'ask', words: 'and now that we\'ve accepted this one objection about what mood capacity caps, what should follow on from that? do we re-review the entire theory in that light, or carry on with the initial pieces?',
-          reply: ['Depends on reach. Yours is framing: “spare stuff needs a place” became “motion the will cannot make”.', 'Reach: framing. Stale: Calm, Ambient, Harm, R2, R3. Re-expressed by Claude, not examined; accept is closed on them.', 'Carry on through the map; at close, one defence round on the changed parts, then a short second viva.'],
-          stale: ['Calm', 'Ambient', 'Harm', 'R2', 'R3'] },
-        { t: '18:38', piece: 'Calm', move: 'lean', words: 'Lean against. It doesn\'t seem right to me that adding joy to a target at maximum joy makes them more calm',
-          reply: ['Lean against noted, your words. Decides nothing yet.', '✔ Your reading is right: the Joy lobe stays the same, only Calm grows. Joy does not drop; its share of the circle does.', '❓ No page says what a spell does at the cap either way. Mood capacity covers only a stimulus: “a wolf’s snarl makes you no more afraid”.'] },
-        { t: '18:39', piece: 'Ambient', move: 'ask', words: 'What does "hold" mean?',
-          reply: ['My sloppy word: no lean yet, move on. The move is park.', 'Worse, Hold is a Glossary term: how rooted a memory is. Using “park” from now on.'] },
-        { t: '18:42', piece: 'Ambient', move: 'park', words: 'Park, next piece', reply: ['Parked. No lean on reading two.'] },
-        { t: '18:43', piece: 'Harm', move: 'park', words: 'Park', reply: ['Parked. All three readings seen: one lean against (Calm), two parked.'] },
-        { t: '18:44', piece: 'R2', move: 'park', words: 'park this for now', reply: ['Parked. (Claude’s pick was refute.)'] },
-        { t: '18:45', piece: 'R3', move: 'refute', words: 'refute', noRuling: true,
-          reply: ['Refuted. Clause struck, on Claude’s proposal; no reason of yours to record.', '“What happens when mood capacity falls mid-burn” stays as an Open. Burning pages untouched.'] },
-        { t: '18:47', piece: 'Side', move: 'ask', words: 'what would be the question?',
-          reply: ['Draft, as a conflict: “What happens when burning or recounting would put a will’s force above its maximum Coherence?”', 'Kind: conflict. Area: World. Page: Force. Related: #53.', 'Open it with this wording, change the wording, or park?'] },
-        { t: '18:48', piece: 'Side', move: 'accept', words: 'Open',
-          reply: ['Opened TAGC/oneiros#170, kind conflict, area World. Marker on the Force page in both languages, in a pull request.'] },
-      ];
-
-      // An ILLUSTRATION, not a record: the same map, viva'd as if the process were already smooth,
-      // using every move. Built on tonight's pieces and decisions; the words are illustrative, the
-      // page quotes are the ones the theory cites. Where it goes beyond tonight (the rebutted
-      // challenge on Calm, the evidence correction and reason on Ablaze, the amended question on
-      // Side) it shows how the process would run, not what the designer decided.
-      const SMOOTH_SCRIPT = [
-        { t: '18:28', piece: 'H1', move: 'challenge', words: 'A lobe isn’t an amount of force. Emotions are motions of the will, so the cap is on how much of the will can move that way.',
-          aim: { label: 'Statement 1', text: 'Mood capacity caps a lobe of the mood, and a lobe is an amount of force.' },
-          reply: ['✔ The pages agree with you. Force (Tenet): “Force is the amount of a will’s motion”; “Emotions are force’s motions, and Calm is force circling at rest.”', 'Conceded and patched: the piece now uses your wording. The wiki is untouched.', 'Reach: framing. #53 becomes “what happens to motion a will cannot make”. Stale: R1, R2, R3, A1, A2, A3. Re-expressed by Claude, not examined; accept is closed on them.'],
-          patch: { says: 'A lobe is how much of the will’s force is moving as that emotion. Mood capacity caps how much of it can move that way at once.',
-            lines: [L('from', 'Force (Tenet)', '“Force is the amount of a will’s motion”'), L('from', 'Force (Tenet)', '“Emotions are force’s motions, and Calm is force circling at rest.”'), L('from', 'Material (Tenet)', '“Material is force in a particular motion”'), L('stretches', 'Mood capacity (Tenet)', 'defined for “you” only, not things or creatures')],
-            reading: 'a lobe is how much of the will’s force moves as that emotion; mood capacity caps how much can move that way at once.' },
-          stale: ['R1', 'R2', 'R3', 'A1', 'A2', 'A3'] },
-        { t: '18:29', piece: 'H1', move: 'accept', words: 'Accept.', conf: 'Tenet',
-          reply: ['Accepted at Tenet, in your wording. It brings one stretch with it: mood capacity is defined for “you” only.'] },
-        { t: '18:30', piece: 'H2', move: 'ask', words: 'Walk me through a case: I recount a Fear memory into a bead while my Fear is at its cap.',
-          reply: ['1. ✔ Bead (Tenet): a memory in a bead takes “its mood capacity and share of Coherence” with it, so the Fear cap falls.', '2. ✔ Mood (Tenet): “Your mood is capped per emotion by its mood capacity.” So the Fear lobe falls to the new cap, without spending.', '3. ❓ Not said: where the difference goes. That is R2, piece 4.', 'The theory is unchanged. Open the ❓ as a question?'] },
-        { t: '18:31', piece: 'H2', move: 'accept', words: 'Accept.', conf: 'Tenet',
-          reply: ['Accepted at Tenet. No stretch: the Bead and Mood lines give it as written.'] },
-        { t: '18:32', piece: 'R1', move: 'park', words: 'Park R1. It stands or falls with the Calm reading.',
-          reply: ['Parked. R1 comes back with the Calm reading in the revised map.'] },
-        { t: '18:33', piece: 'R2', move: 'park', words: 'Park until #53 is decided.',
-          reply: ['Parked. Claude’s pick was refute; it stays on the map as R2.'] },
-        { t: '18:34', piece: 'R3', move: 'correct', words: 'I never confirmed that account of burning.',
-          aim: { label: '✔ from Mood capacity (Tenet)', text: '“Force from outside can push you past it for a while: burning a memory, or a spell that lands with more than you have room for.” The page notes the designer has not confirmed its account of burning.' },
-          knock: 'Mood capacity (Tenet)',
-          reply: ['✔ The page agrees: it notes you have not confirmed this account.', 'Knocks out: ✔ from Mood capacity. Left of the piece: the Ablaze line, and a clause no page gives.', 'A doubt about where a rule came from is a question issue, or a matter for canon-audit. Record it? Say so in chat.'] },
-        { t: '18:35', piece: 'R3', move: 'refute', words: 'Refute. It rests on an account of burning I never agreed.',
-          reply: ['Struck, with your reason. Nothing else falls.', 'One question: is the reason itself a rule to record? It reads as a doubt about provenance, so the suggestion is a canon-audit note, not a rule.'] },
-        { t: '18:36', piece: 'A1', move: 'challenge', words: 'Calm can’t be where the excess goes. Calm is force at rest, not something a spell brings.',
-          aim: { label: 'Statement 3', text: 'The force still joins the will, but it cannot keep that motion, so it circles at rest: Calm.' },
-          reply: ['Rebuttal, from the pages: ✔ Force (Tenet): “Emotions are force’s motions, and Calm is force circling at rest.”', 'Under this reading the spell’s force arrives but cannot keep its motion, so it circles at rest. By that line, that is Calm.', '✔ Calm (Notion): “the part of the circle not pinched towards any emotion”.', 'Replied once. Your ruling: refute, correct the evidence, or let it stand. (Amend waits: the piece is stale.)'] },
-        { t: '18:37', piece: 'A1', move: 'stand', words: '',
-          reply: ['It stands as written. Your move on the piece.'] },
-        { t: '18:38', piece: 'A1', move: 'lean', words: 'Lean against. Adding Joy to a will at its Joy cap shouldn’t make it calmer.',
-          reply: ['Lean against noted, in your words. It decides nothing.', '✔ Your reading is right: the Joy lobe stays the same and only Calm grows, so Joy’s share of the circle falls.', '❓ No page says what a spell does at the cap either way. Mood capacity covers only a stimulus: “a wolf’s snarl makes you no more afraid”.'] },
-        { t: '18:39', piece: 'A2', move: 'ask', words: 'How do these two differ for Joy cast on an ally at their Joy cap?',
-          aim: { label: 'Pit', text: 'A2 against A1' },
-          reply: ['Calm: the ally’s ring grows in Calm. They feel no more Joy, and are calmer.', 'Ambient: the Joy never joins. It spills around them, stays Joy, and can eat a Grief aura nearby. Nobody gets calmer.', 'Bills: Calm overturns one line; Ambient overturns the same line and four landing lines. The pages do not decide between them.'] },
-        { t: '18:40', piece: 'A2', move: 'ask', words: 'Walk me through two opposite touches on a will at both caps.',
-          reply: ['1. Under this reading both touches stop at the cap and hang at the will as ambient emotion.', '2. ✔ Held and manifest (Tenet): “Held feeling never annihilates; manifest feeling does.” So the pair annihilates on the target, into lucidity.', '3. ✘ That overturns the landing line “even alongside its opposite”.', 'It is on this reading’s bill, from Occam in round 2. The theory is unchanged.'] },
-        { t: '18:41', piece: 'A2', move: 'park', words: 'Park.',
-          reply: ['Parked. No lean on Ambient.'] },
-        { t: '18:42', piece: 'A3', move: 'park', words: 'Park. This one belongs with #161 more than #53.',
-          reply: ['Parked. ✔ The defence agrees: Occam placed the harm reading with #161. Noted for the revised map.'] },
-        { t: '18:43', piece: 'Side', move: 'ask', words: 'What would the question be?',
-          reply: ['Draft, as a conflict: “What happens when burning or recounting would put a will’s force above its maximum Coherence?”', 'Kind: conflict. Area: World. Page: Force. Related: #53.', 'Open it with this wording, change the wording, or park?'] },
-        { t: '18:44', piece: 'Side', move: 'amend', words: 'Word it as: what gives when burning or recounting would push a will’s force past its maximum Coherence?',
-          reading: 'same scope as the draft: burning and recounting both, related to #53.',
-          reply: ['Amended by the designer: the question takes your wording.', 'Reach: wording only.', 'Open the question issue with this wording? That is a separate yes, in chat.'] },
-      ];
-
-      // Each script has its own piece order and opening: tonight R1 was folded into Calm, and the
-      // rules came after the readings; the illustrated viva follows the skill's order.
-      const SCRIPTS = {
-        smooth: ['Illustrated viva', SMOOTH_SCRIPT, ['H1', 'H2', 'R1', 'R2', 'R3', 'A1', 'A2', 'A3', 'Side'], SMOOTH_OPENING],
-        real: ['Tonight’s viva, as it happened', REAL_SCRIPT, ['Held', 'Calm', 'Ambient', 'Harm', 'R2', 'R3', 'Side'], OPENING],
-      };
-      const scriptName = () => { const s = new URLSearchParams(location.search).get('script'); return SCRIPTS[s] ? s : 'smooth'; };
-      let SCRIPT = SCRIPTS[scriptName()][1];
-      function setScript(name) {
-        const u = new URL(location); u.searchParams.set('script', name); history.replaceState(null, '', u);
-        SCRIPT = SCRIPTS[name][1];
-        replayTo(0);
+      // The first line names what the issue is: "A **question map** for #53 … Defence: <verdict> …".
+      function parseHeader(md) {
+        const first = md.split('\n').find((l) => l.trim() && !l.startsWith('<!--') && !/^\s/.test(l)) ?? '';
+        const verdict = first.match(/Defence:\s*([^.]+?)(?:\s+after\b[^.]*)?\./)?.[1] ?? 'verdict not stated';
+        return { map: /\*\*question map\*\*/.test(first), maps: first.match(/question map\*\* for (#\d+)/)?.[1] ?? null, verdict: verdict[0].toUpperCase() + verdict.slice(1) };
       }
+
 
       const GLYPH = { todo: '○', now: '▶', accepted: '●', amended: '◆', refuted: '✕', parked: '⏸', leaned: '◇', stale: '◌', moot: '‒' };
       const MOVES = [
@@ -606,30 +355,25 @@
 
       // ---------- State, in memory. ----------
       let S;
+      // Build the session from a loaded issue: { ref, number, title, body, url, fixture }.
+      function load(issue) {
+        THEORY = { ...parseHeader(issue.body), ref: issue.ref, number: issue.number, url: issue.url, fixture: issue.fixture, title: issue.title.replace(/^✧\s*/, ''), pieces: parseIssue(issue.body) };
+        reset();
+      }
       function reset() {
         S = {
-          pieces: SCRIPTS[scriptName()][2].map((id) => PIECES.find((p) => p.id === id || p.issueId === id)).map((hand0) => {
-            const smooth = scriptName() === 'smooth';
-            // The illustrated viva names readings by the issue's ids (A1…); tonight's used words.
-            const hand = smooth && hand0.issueId ? { ...hand0, id: hand0.issueId, smoothNeeds: hand0.smoothNeeds } : hand0;
-            // From the issue when it loaded; the session's own data (pick, staleSays, H/R titles) stays.
-            const fromIssue = smooth && PARSED?.find((q) => q.id === hand.id);
-            if (fromIssue) {
-              const note = [fromIssue.by, fromIssue.bill && `Bill: ${fromIssue.bill}`].filter(Boolean).join(' ') || hand.note;
-              return { ...hand, ...fromIssue, title: fromIssue.title ?? hand.title, objection: fromIssue.objection ?? null, play: fromIssue.play ?? null, note,
-                lines: [...fromIssue.lines], fromIssue: true, status: 'todo', ruling: null, confidence: null, reading: null, patched: false };
-            }
-            const p = hand;
-            const held = (x) => (smooth && x === 'Held' ? p.heldAs || 'H1' : x);
-            const lines = (smooth && p.smoothLines ? p.smoothLines : p.lines).map((l) => ({ ...l, ref: held(l.ref) }));
-            const needs = (smooth && p.smoothNeeds ? p.smoothNeeds : p.needs).map(held);
-            return { ...p, lines: lines, needs, status: 'todo', ruling: null, confidence: null, reading: null, patched: false };
-          }),
-          cur: 0, log: [], thread: [], challenged: null, waiting: false, move: null, done: false, preview: null, afterRound: false, open: new Set(), hover: null,
-          step: 0, free: false, aim: null,
+          pieces: THEORY.pieces.map((q) => ({ ...q, lines: [...q.lines], note: [q.by, q.bill && `Bill: ${q.bill}`].filter(Boolean).join(' ') || null,
+            status: 'todo', ruling: null, confidence: null, reading: null })),
+          cur: 0, log: [], thread: [], challenged: null, waiting: false, move: null, done: false, afterRound: false, aim: null,
         };
-        S.thread.push({ who: 'claude', kind: 'reply', piece: null, t: '18:28', lines: SCRIPTS[scriptName()][3] });
-        present(0, '18:28');
+        const count = (k) => S.pieces.filter((p) => p.kind === k).length;
+        const parts = [[count('held'), 'claim that held', 'claims that held'], [count('rule'), 'rule', 'rules'], [count('reading'), 'candidate answer', 'candidate answers']]
+          .filter(([n]) => n).map(([n, one, many]) => `${n} ${n === 1 ? one : many}`);
+        S.thread.push({ who: 'claude', kind: 'reply', piece: null, t: now(), lines: [
+          `Viva open on “${THEORY.title}”${THEORY.maps ? `, a question map for ${THEORY.maps}` : ''}. ${THEORY.verdict}.`,
+          S.pieces.length ? `${S.pieces.length} pieces, in order: ${parts.join(', ')}.` : 'No pieces found on the issue.',
+        ] });
+        if (S.pieces.length) present(0, now()); else S.done = true;
       }
       const P = (id) => S.pieces.find((p) => p.id === id);
       const cur = () => S.pieces[S.cur];
@@ -648,7 +392,7 @@
         return out;
       }
       function present(i, t) {
-        S.cur = i; S.move = null; S.challenged = null; S.preview = null; S.aim = null;
+        S.cur = i; S.move = null; S.challenged = null; S.aim = null;
         S.thread.push({ who: 'claude', kind: 'present', piece: S.pieces[i].id, t });
       }
       function advance(t) {
@@ -666,15 +410,15 @@
         return MOVES.filter((m) => m.id !== 'stand' && !(stale && m.id === 'amend')).map((m) => m.id);
       }
       const canAccept = (p) => p.status !== 'stale' && allowed(p).includes('accept');
-      const says = (p) => (p.status === 'stale' || (p.wasStale && p.staleSays)) && p.staleSays ? p.staleSays : p.says;
+      const says = (p) => p.says;
       const now = () => new Date().toTimeString().slice(0, 5);
 
-      // Apply a move and its reply at once. `scripted` carries tonight's replies.
-      function apply(move, words, conf, scripted) {
+      // Apply a move and Claude's reply. The replies are canned placeholders: Claude writes them in a real viva.
+      function apply(move, words, conf) {
         const p = cur();
-        const t = scripted?.t ?? now();
-        // aim: what the move was pointed at (variant D). Kept apart from the designer's words.
-        const aim = scripted ? scripted.aim ?? null : S.aim;
+        const t = now();
+        // aim: what the move was pointed at. Kept apart from the designer's words.
+        const aim = S.aim;
         S.aim = null;
         S.log.push({ t, piece: p.id, move, words: words || null, confidence: conf || null, ...(aim ? { aim: aim.label } : {}) });
         S.thread.push({ who: 'you', kind: 'move', piece: p.id, move, words, conf, t, aim });
@@ -682,74 +426,57 @@
         const markStale = (ids) => ids.forEach((id) => { const q = P(id); if (q.status === 'todo') { q.status = 'stale'; q.wasStale = true; } });
 
         if (move === 'ask') {
-          say(scripted?.reply ?? ['1. ✔ from a page: “quote” (canned)', '2. ❓ not said: <a step no page gives>', 'Offer: open the ❓ as a question? The theory is unchanged.']);
+          say(['1. ✔ from a page: “quote” (canned)', '2. ❓ not said: <a step no page gives>', 'Offer: open the ❓ as a question? The theory is unchanged.']);
         } else if (move === 'challenge') {
-          if (scripted?.patch) {
-            p.says = scripted.patch.says; p.lines = scripted.patch.lines; p.patched = true;
-            p.ruling = words; p.reading = scripted.patch.reading;
-            say(scripted.reply);
-          } else {
-            S.challenged = p.id;
-            say(scripted?.reply ?? ['✔ a page agrees: “quote” (canned)', '✘ a page clashes: “quote”', 'Rebuttal: <one reply, with a quote or a worked scenario>', 'Replied once. Your ruling: amend, refute, correct the evidence, or let it stand.']);
-          }
+          S.challenged = p.id;
+          say(['✔ a page agrees: “quote” (canned)', '✘ a page clashes: “quote”', 'Rebuttal: <one reply, with a quote or a worked scenario>', 'Replied once. Your ruling: amend, refute, correct the evidence, or let it stand.']);
         } else if (move === 'stand') {
-          S.challenged = null; say(scripted?.reply ?? ['Stands as written. Your move on the piece.']);
+          S.challenged = null; say(['Stands as written. Your move on the piece.']);
         } else if (move === 'correct') {
           S.challenged = null;
-          if (scripted?.knock) {
-            const gone = p.lines.filter((l) => l.ref === scripted.knock);
-            p.lines = p.lines.filter((l) => l.ref !== scripted.knock);
-            p.knocked = [...(p.knocked ?? []), ...gone];
-          }
-          say(scripted?.reply ?? ['Knocks out: ✔ from <page>. (canned)', 'Left of the piece: the other source lines.', 'A changed rule is a decision to land. Record it? Say so in chat.']);
+          // Aimed at a source line: that line is knocked out, shown struck, not deleted.
+          const gone = aim?.line != null ? [p.lines[aim.line]].filter(Boolean) : [];
+          if (gone.length) { p.lines = p.lines.filter((l) => !gone.includes(l)); p.knocked = [...(p.knocked ?? []), ...gone]; }
+          say([gone.length ? `Knocks out: ${MARK[gone[0].word]} ${gone[0].word} ${gone[0].ref}.` : 'Nothing knocked out: aim at a source line to knock it out.', 'Left of the piece: the other source lines.', 'A changed rule is a decision to land. Record it? Say so in chat.']);
         } else if (move === 'amend') {
-          p.status = 'amended'; p.ruling = words; p.reading = scripted?.reading ?? '<Claude’s reading, at most two lines>';
+          p.status = 'amended'; p.ruling = words; p.reading = '<Claude’s reading, at most two lines>';
           const st = dependents(p.id).filter((id) => P(id).status === 'todo');
           markStale(st);
-          say(scripted?.reply ?? [`Amended by the designer: “${words}”`, st.length ? `Reach: framing. Stale: ${st.join(', ')}.` : 'Reach: wording only.']);
+          say([`Amended by the designer: “${words}”`, st.length ? `Reach: framing. Stale: ${st.join(', ')}.` : 'Reach: wording only.']);
           advance(t);
         } else if (move === 'lean') {
           p.status = 'leaned'; p.ruling = words || null;
-          say(scripted?.reply ?? ['Noted as a lean. It decides nothing.']);
+          say(['Noted as a lean. It decides nothing.']);
           advance(t);
         } else if (move === 'refute') {
-          p.status = 'refuted'; p.ruling = scripted?.noRuling ? null : words;
+          p.status = 'refuted'; p.ruling = words;
           const moot = dependents(p.id).filter((id) => !isDone(P(id)));
           moot.forEach((id) => (P(id).status = 'moot'));
-          say(scripted?.reply ?? [`Struck. Your reason: “${words}”`, moot.length ? `Moot now, skipped: ${moot.join(', ')}.` : 'Nothing else falls.', 'One question: is the reason itself a rule to record?']);
+          say([`Struck. Your reason: “${words}”`, moot.length ? `Moot now, skipped: ${moot.join(', ')}.` : 'Nothing else falls.', 'One question: is the reason itself a rule to record?']);
           advance(t);
         } else if (move === 'accept') {
           p.status = 'accepted'; p.confidence = conf;
           const brought = needed(p).filter((id) => !['accepted', 'amended'].includes(P(id).status));
           brought.forEach((id) => { P(id).status = 'accepted'; P(id).confidence = conf; });
-          say(scripted?.reply ?? [`Accepted${conf ? ` at ${conf}` : ''}.` + (brought.length ? ` Also accepted with it: ${brought.join(', ')}.` : '')]);
+          say([`Accepted${conf ? ` at ${conf}` : ''}.` + (brought.length ? ` Also accepted with it: ${brought.join(', ')}.` : '')]);
           advance(t);
         } else if (move === 'park') {
           p.status = 'parked';
-          say(scripted?.reply ?? ['Parked. Left open.']);
+          say(['Parked. Left open.']);
           advance(t);
         }
-        // A reach that went with the move (a framing change) makes the named pieces stale.
-        if (scripted?.stale) markStale(scripted.stale);
       }
-      // Free play: a move from the keys, with a pause for "Claude is reading".
+      // A move from the keys, with a pause for "Claude is reading".
       function act(move, words = '', conf = null) {
         const p = cur();
         if (!allowed(p).includes(move)) return;
         if (move === 'accept' && !canAccept(p)) return;
         const m = MOVES.find((x) => x.id === move);
         if (m.words && move !== 'lean' && !words.trim()) { flash('Type your words first.'); return; }
-        S.free = true; S.waiting = true; S.move = null;
+        S.waiting = true; S.move = null;
         S.thread.push({ who: 'you', kind: 'pending', piece: p.id, move, words, conf, t: now() });
         render();
         setTimeout(() => { S.thread.pop(); apply(move, words, conf); S.waiting = false; render(); }, 650);
-      }
-      function replayTo(n) {
-        n = Math.max(0, Math.min(SCRIPT.length, n));
-        reset();
-        for (let i = 0; i < n; i++) apply(SCRIPT[i].move, SCRIPT[i].words, SCRIPT[i].conf ?? null, SCRIPT[i]);
-        S.step = n;
-        render();
       }
 
       // ---------- Shared rendering helpers. ----------
@@ -778,22 +505,20 @@
       }
       function band() {
         const n = S.done ? S.pieces.length : S.cur + 1;
-        return `<div class="band"><h1>Lectern</h1><button class="shelf-btn" data-shelf="1" title="Every theory, and which to viva next">← Shelf</button><span class="tag">Viva · ${esc(THEORY.title)} · maps ${THEORY.maps} · ${THEORY.verdict}</span><span class="sp"></span><span class="tag">${S.done ? 'close' : `piece ${n} of ${S.pieces.length}`}</span><span class="listening ${S.waiting ? 'busy' : ''}"><span class="dot"></span>${S.waiting ? 'Claude is reading…' : 'Claude is listening'}</span></div>`;
+        return `<div class="band"><h1>Lectern</h1><button class="shelf-btn" data-shelf="1" title="Every theory, and which to viva next">← Shelf</button><span class="tag">Viva · ${THEORY.number ? `✧#${THEORY.number} ` : ''}${esc(THEORY.title)}${THEORY.maps ? ` · maps ${THEORY.maps}` : ''} · ${esc(THEORY.verdict)}${THEORY.fixture ? ' · fixture' : ''}</span><span class="sp"></span><span class="tag">${S.done ? 'close' : `piece ${n} of ${S.pieces.length}`}</span><span class="listening ${S.waiting ? 'busy' : ''}"><span class="dot"></span>${S.waiting ? 'Claude is reading…' : 'Claude is listening'}</span></div>`;
       }
       // The viva comment, as it would be posted on the theory's issue (viva skill, step 5):
       // each piece with its moves, named as the issue names it; the rulings quoted bare, Claude's
       // readings kept apart; then what the body update would tick, strike and mark.
       function vivaComment() {
-        const name = (p) => (p.kind === 'reading' ? `**${p.title}.**` : p.kind === 'side' ? '**Side finding.**' : `**${p.id}.**`);
+        const name = (p) => (p.kind === 'reading' ? `**${p.id}. ${p.title}.**` : `**${p.id}.**`);
         const PHRASE = { ask: 'asked', challenge: 'challenged', stand: 'let stand after Claude’s rebuttal', correct: 'corrected the evidence', amend: 'amended', lean: 'leaned', refute: 'refuted', park: 'parked' };
         const moves = (p) => {
           const out = [];
           for (const e of S.log.filter((x) => x.piece === p.id)) {
             let w = e.move === 'accept'
-              ? (p.kind === 'side' ? 'opened as a question issue' : `accepted ${p.ruling || p.patched ? '' : 'Claude’s proposal '}at ${e.confidence}`)
+              ? `accepted at ${e.confidence}`
               : PHRASE[e.move];
-            if (e.move === 'refute' && !p.ruling) w = 'refuted, on Claude’s proposal';
-            if (e.move === 'challenge' && p.patched) w = 'challenged; the author conceded and patched it in the designer’s wording';
             if (e.move === 'correct' && p.knocked?.length) w = `corrected the evidence (${p.knocked.map((l) => l.ref).join(', ')} knocked out)`;
             const last = out[out.length - 1];
             if (last && last.w === w) last.n++; else out.push({ w, n: 1 });
@@ -805,16 +530,15 @@
         // Every time the designer's words ruled on the theory or corrected its evidence, in order.
         const rulings = S.log.filter((e) => e.words && ['challenge', 'correct', 'amend', 'lean', 'refute'].includes(e.move)).flatMap((e) => {
           const p = P(e.piece);
-          if (e.move === 'refute' && !p.ruling) return [];
           const reading = p.reading && e.words === p.ruling ? ['', `Claude’s reading: ${p.reading}`] : [];
           return ['', `${name(p)} ${PHRASE[e.move]}:`, '', `> ${e.words}`, ...reading];
         });
         const stale = S.pieces.filter((p) => p.wasStale && !['refuted', 'moot'].includes(p.status)).map((p) => p.id);
-        const tick = S.pieces.filter((p) => p.kind === 'reading' && p.status === 'accepted').map((p) => p.title);
-        const strike = S.pieces.filter((p) => p.status === 'refuted').map((p) => (p.kind === 'reading' ? p.title : p.id));
-        const amended = S.pieces.filter((p) => p.status === 'amended').map((p) => (p.kind === 'side' ? 'the side finding' : p.kind === 'reading' ? p.title : p.id));
+        const tick = S.pieces.filter((p) => p.kind === 'reading' && p.status === 'accepted').map((p) => p.id);
+        const strike = S.pieces.filter((p) => p.status === 'refuted').map((p) => p.id);
+        const amended = S.pieces.filter((p) => p.status === 'amended').map((p) => p.id);
         return [
-          '**Viva, 27 Nov 2026.** The designer examined this map one piece at a time. Nothing here is landed.',
+          `**Viva, ${new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}.** The designer examined this ${THEORY.map ? 'map' : 'theory'} one piece at a time. Nothing here is landed.`,
           '', '## Pieces', '',
           ...S.pieces.map((p) => `- ${name(p)} ${moves(p)}`),
           '', '## Rulings', ...(rulings.length ? rulings : ['', 'None.']),
@@ -829,7 +553,7 @@
         const t = {};
         S.pieces.forEach((p) => (t[p.status] = (t[p.status] || 0) + 1));
         const words = S.pieces.filter((p) => p.ruling).map((p) => `<div style="margin-bottom:6px"><b class="mono">${p.id}</b> <span class="mute">${p.status}</span><br><span class="ruling">“${esc(p.ruling)}”</span></div>`).join('') || '<div class="mute">None.</div>';
-        const yes = S.pieces.filter((p) => ['accepted', 'refuted'].includes(p.status) && !p.ruling).map((p) => `<div><b class="mono">${p.id}</b> ${p.kind === 'side' ? 'Question issue opened, on Claude’s proposal' : `${p.status === 'refuted' ? 'Refuted' : 'Accepted'} Claude’s proposal${p.confidence ? `, ${p.confidence}` : ''}`}</div>`).join('');
+        const yes = S.pieces.filter((p) => p.status === 'accepted' && !p.ruling).map((p) => `<div><b class="mono">${p.id}</b> Accepted${p.confidence ? `, ${p.confidence}` : ''}</div>`).join('');
         const readings = S.pieces.filter((p) => p.reading).map((p) => `<div><b class="mono">${p.id}</b> ${esc(p.reading)}</div>`).join('') || '<div class="mute">None.</div>';
         const stale = S.pieces.filter((p) => p.wasStale).map((p) => p.id);
         const draft = vivaComment();
@@ -838,7 +562,7 @@
           ${stale.length ? `<p>◌ Went stale in this viva: ${stale.join(', ')}. Offer: revise the map in your framing, one defence round, then a short second viva.</p>` : ''}
           <div class="cols"><div><h3>The designer’s words</h3>${words}${yes}</div><div><h3>Claude’s readings <span class="mute">(Claude’s, not yours)</span></h3>${readings}</div></div>
           <h3>Draft comment</h3><pre>${esc(draft)}</pre>
-          <p><b>Nothing is posted.</b> No theory issue exists yet; the record lives in the log. Say “post” in chat to post it.</p></div>`;
+          <p><b>Nothing is posted.</b> ${THEORY.number ? `Say “post” in chat to post it on <a href="${esc(THEORY.url)}">#${THEORY.number}</a>.` : 'This theory is a fixture, not an issue: there is nowhere to post it.'}</p></div>`;
       }
 
       // ---------- Variant D: cross-examination. ----------
@@ -856,6 +580,7 @@
       const bill = (p) => ['from', 'stretches', 'needs', 'overturns', 'open'].map((w) => [w, p.lines.filter((l) => l.word === w).length]).filter(([, n]) => n).map(([w, n]) => `${MARK[w]} ${n} ${WORD[w]}`).join(' · ');
       // The move Claude's pick suggests, read from its first word. Shown only beside the move made.
       function pickMove(p) {
+        if (!p.pick) return null;
         const w = p.pick.text.toLowerCase();
         if (w.startsWith('open')) return 'accept';
         return ['accept', 'lean', 'park', 'refute', 'amend'].find((m) => w.startsWith(m)) ?? null;
@@ -877,7 +602,7 @@
         return 'viva';
       }
       // Kind marks as Lucide icons (ISC licence, as on the wiki's Quality styles page), paths inlined:
-      // held shield, rule scale, reading book-open, side finding circle-help, objection swords.
+      // held shield, rule scale, reading book-open, objection swords.
       // A check only once a piece is accepted; accepted held claims and readings get shield-check and book-open-check.
       const LUCIDE = {
         held: '<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/>',
@@ -885,7 +610,6 @@
         rule: '<path d="M12 3v18"/><path d="m19 8 3 8a5 5 0 0 1-6 0zV7"/><path d="M3 7h1a17 17 0 0 0 8-2 17 17 0 0 0 8 2h1"/><path d="m5 8 3 8a5 5 0 0 1-6 0zV7"/><path d="M7 21h10"/>',
         reading: '<path d="M12 5v16"/><path d="M20.001 19A2 2 0 0022 17V5a2 2 0 00-1.999-2L16 3.002A5 5 0 0012 5a5 5 0 00-4-2H4a2 2 0 00-2 2v12a2 2 0 001.999 2H8a5 5 0 014 2 5 5 0 014-2z"/>',
         readingAccepted: '<path d="M12 5v16"/><path d="m16 12 2 2 4-4"/><path d="M22 6V5a2 2 0 00-1.999-2L16 3.002A5 5 0 0012 5a5 5 0 00-4-2H4a2 2 0 00-2 2v12a2 2 0 001.999 2H8a5 5 0 014 2 5 5 0 014-2h4.001A2 2 0 0022 17v-1.344"/>',
-        side: '<circle cx="12" cy="12" r="10"/><path d="M9 9.5a3 2.5 0 016 0c0 2-2 2-3 3.5"/><path d="M12 17h.01"/>',
         accepted: '<path d="M20 6 9 17l-5-5"/>',
         objection: '<path d="m13 19 6-6"/><path d="M14.5 17.5 3.586 6.586A2 2 0 013 5.172V3h2.172a2 2 0 011.414.586L17.5 14.5"/><path d="m14.828 6.172 2.586-2.586A2 2 0 0118.828 3H21v2.172a2 2 0 01-.586 1.414l-2.586 2.586"/><path d="m16 16 4 4"/><path d="m19 21 2-2"/><path d="m5 14 4 4"/><path d="m5 21-2-2"/><path d="M7.5 16.5 4 20"/>',
       };
@@ -896,7 +620,7 @@
         // Short tags: the glyph and the stage already say most of it (○ is "to come"; the
         // Accepted stage already says "not recorded, not landed").
         const back = S.afterRound && q.wasStale && !['refuted', 'moot'].includes(q.status) && dStage(q) === 'viva';
-        const tag = back ? 'round done' : { now: 'now', todo: '', leaned: 'lean', parked: 'parked', refuted: 'struck', moot: 'moot', stale: 'stale', amended: 'amended', accepted: q.kind === 'side' ? 'opened' : `${q.confidence}` }[st] ?? st;
+        const tag = back ? 'round done' : { now: 'now', todo: '', leaned: 'lean', parked: 'parked', refuted: 'struck', moot: 'moot', stale: 'stale', amended: 'amended', accepted: `${q.confidence}` }[st] ?? st;
         const tip = `${KIND_LABEL[q.kind]}; ${q.status}${q.needs.length ? `; rests on ${q.needs.join(', ')}` : ''}`;
         // The icon is the piece's kind, in the issue's own marks; the status is the tag, the border and the stage.
         const mark = icon(q.status === 'accepted' ? ({ reading: 'readingAccepted', held: 'heldAccepted' }[q.kind] ?? 'accepted') : q.kind);
@@ -910,7 +634,7 @@
           S.afterRound ? ['here', 'Viva', 'second viva, on the changed parts', at('viva')] : [S.done ? 'past' : 'here', 'Viva', S.done ? 'closed' : 'you are here', at('viva')],
           [S.afterRound ? 'past' : 'later', 'Defence round', S.afterRound ? 'run on the changed parts' : 'offered at the close, on the changed parts', at('round')],
           ['later', 'Accepted in this viva', 'not recorded, not landed', at('accepted')],
-          ['later', 'Recorded on the issue', THEORY.issue ? `#${THEORY.issue}` : 'no issue yet; only when you say “post”', ''],
+          ['later', 'Recorded on the issue', THEORY.number ? `#${THEORY.number}, only when you say “post”` : 'a fixture: nothing to post to', ''],
           ['later', 'Landed', 'only on your go-ahead', ''],
         ];
         const roundBtn = S.done && S.pieces.some((q) => q.wasStale) ? `<div style="text-align:right;margin-top:6px"><button data-round>${S.afterRound ? '← Back to the close' : 'Show the board after the defence round →'}</button></div>` : '';
@@ -936,8 +660,7 @@
           return `<button class="d-stmt ${aimIs(label) ? 'aimed' : ''}" data-aim="${esc(label)}" data-aimtext="${esc(t)}"><span class="n">${i + 1}</span><span>${esc(t)}</span></button>`;
         }).join('');
         let h = '';
-        if (p.status === 'stale') h += `<div class="stale-banner">◌ Stale. Claude re-expressed this in your framing; no examiner has seen it. Accept is closed until one more defence round on the changed parts, then a second viva.</div>`;
-        if (p.patched) h += `<div class="stale-banner" style="border-color:var(--link);background:color-mix(in srgb,var(--link) 10%,transparent)">◆ Patched after your challenge: the wording is yours, conceded by the author. The wiki is untouched.</div>`;
+        if (p.status === 'stale') h += `<div class="stale-banner">◌ Stale. A move changed what this rests on; no examiner has seen it since. Accept is closed until one more defence round on the changed parts, then a second viva.</div>`;
         // One statement: nothing to aim between, so no hint and no number; a move goes at the whole piece.
         if (sts.length === 1) return h + `<p class="d-one">${esc(sts[0])}</p>`;
         return h + `<p class="d-hint">Click a statement to aim your next move at it. Optional: your words are kept bare either way.</p>${list}`;
@@ -946,8 +669,9 @@
         const ev = sortedLines(p).map((l) => {
           const label = `${MARK[l.word]} ${WORD[l.word]}${l.ref ? ` ${l.ref}` : ''}`;
           const text = l.text || l.ref;
-          return `<div class="d-ev ${aimIs(label) ? 'aimed' : ''}"><div data-aim="${esc(label)}" data-aimtext="${esc(text)}" title="Aim your next move at this line">${lineHtml(l)}</div>
-            <div class="acts"><button class="d-mini" data-dispute="${esc(label)}" data-aimtext="${esc(text)}" ${allowed(p).includes('correct') && !S.waiting ? '' : 'disabled'} title="That page is wrong, or I never agreed that">correct the evidence</button></div></div>`;
+          const i = p.lines.indexOf(l);
+          return `<div class="d-ev ${aimIs(label) ? 'aimed' : ''}"><div data-aim="${esc(label)}" data-aimtext="${esc(text)}" data-line="${i}" title="Aim your next move at this line">${lineHtml(l)}</div>
+            <div class="acts"><button class="d-mini" data-dispute="${esc(label)}" data-aimtext="${esc(text)}" data-line="${i}" ${allowed(p).includes('correct') && !S.waiting ? '' : 'disabled'} title="That page is wrong, or I never agreed that">correct the evidence</button></div></div>`;
         }).join('');
         const knocked = (p.knocked ?? []).length ? `<div class="d-hint" style="margin-top:6px">Knocked out by your correction:</div>${knockedHtml(p)}` : '';
         const atk = knocked + (p.objection ? `<div class="d-attack">⚔ <b>attack</b> <span class="mute">(${esc(p.objection.who)})</span> ${esc(p.objection.text)}<br><span class="mute">Author: ${esc(p.objection.answer)}.</span></div>` : '');
@@ -958,10 +682,9 @@
       }
       function dKey(p, id) {
         const m = MOVES.find((x) => x.id === id);
-        const side = id === 'accept' && p.kind === 'side';
         const dis = (id === 'accept' && !canAccept(p)) || S.waiting;
-        const label = side ? 'open the question' : m.label;
-        const g = D_GAME[id] ? `<span class="g">${D_GAME[id]}</span>` : side ? '<span class="g">accept</span>' : '';
+        const label = m.label;
+        const g = D_GAME[id] ? `<span class="g">${D_GAME[id]}</span>` : '';
         return `<button class="key ${m.danger ? 'danger' : ''} ${S.move === id ? 'sel' : ''}" data-move="${id}" ${dis ? 'disabled' : ''}><kbd>${m.key}</kbd>${label}${g}${id === 'accept' && p.status === 'stale' ? ' ⊘ stale' : ''}</button>`;
       }
       function dMoves(p) {
@@ -999,7 +722,7 @@
       function dBench(p) {
         const rivals = S.pieces.filter((q) => q.kind === 'reading');
         const canPit = p.kind === 'reading' && allowed(p).includes('ask') && !S.waiting;
-        return `<div class="d-card"><h3>Candidate answers to #53, side by side</h3>
+        return `<div class="d-card"><h3>Candidate answers${THEORY.maps ? ` to ${THEORY.maps}` : ''}, side by side</h3>
           <p class="d-hint">Rivals: the pages do not decide between them. A lean decides nothing.</p>
           <div class="d-bench">${rivals.map((q) => {
             const st = !S.done && q === p ? 'now' : q.status;
@@ -1014,7 +737,7 @@
           const made = closingMove(q.id);
           if (!made) return '';
           const pm = pickMove(q);
-          const name = (id) => (id === 'accept' && q.kind === 'side' ? 'open the question' : D_NAME(id));
+          const name = D_NAME;
           return `<div class="row"><b class="mono">${esc(q.id)}</b><span>${pm ? name(pm) : '<span class="mute">none</span>'}</span><span>${name(made)}${pm && pm !== made ? ' <span class="mute">(differs)</span>' : ''}</span></div>`;
         }).join('');
         return `<div class="d-card d-calls"><h3>Claude’s picks beside your moves</h3>
@@ -1022,13 +745,13 @@
           <div class="row mute"><span>piece</span><span>Claude’s pick</span><span>your move</span></div>${rows}</div>`;
       }
       function VariantD() {
-        if (S.done) return band() + `<div class="d-wrap">${dTrack()}</div>` + closeView() + `<div class="d-wrap" style="max-width:900px;padding-top:0">${dCalls()}</div>`;
+        if (S.done) return band() + `<div class="d-wrap">${dTrack()}</div>` + closeView() + (S.pieces.some((q) => q.pick) ? `<div class="d-wrap" style="max-width:900px;padding-top:0">${dCalls()}</div>` : '');
         const p = cur();
-        const pick = isDone(p) ? '' : `<div class="d-pick">➡️ <b>Pick:</b> ${esc(p.pick.text)} <span class="mute">A suggestion. Nothing is selected for you.</span></div>`;
+        const pick = isDone(p) || !p.pick ? '' : `<div class="d-pick">➡️ <b>Pick:</b> ${esc(p.pick.text)} <span class="mute">A suggestion. Nothing is selected for you.</span></div>`;
         return band() + `<div class="d-wrap">${dTrack()}
           <div class="d-main"><div>
             <div class="d-card"><div class="d-kicker">${KIND_LABEL[p.kind]} · ${esc(p.id)} · piece ${S.cur + 1} of ${S.pieces.length}</div>
-              <h2>${esc(p.title)}</h2>${dStatements(p)}${pick}</div>
+              ${p.title ? `<h2>${esc(p.title)}</h2>` : ''}${dStatements(p)}${pick}</div>
             ${dEvidence(p)}
           </div><div>
             ${dExchange(p)}
@@ -1040,7 +763,6 @@
       function openAcceptD() {
         const p = cur();
         if (!canAccept(p) || S.waiting) return;
-        if (p.kind === 'side') return act('accept', 'Open', null);
         const req = needed(p);
         const over = [p, ...req.map(P)].flatMap((q) => q.lines.filter((l) => l.word === 'overturns').map((l) => ({ q, l })));
         const brings = req.map((id) => `<div class="ln"><span class="mk">🔗</span><span class="wd">needs</span><span><span class="ref">${esc(id)}</span> ${esc(P(id).title)} <span class="mute">(${P(id).status === 'todo' ? 'not yet moved' : P(id).status})</span></span></div>`).join('')
@@ -1049,7 +771,7 @@
         document.getElementById('modal').innerHTML = `<div class="modal"><div class="box">
           <h3>Accept ${esc(p.id)}</h3>
           ${brings ? `<p class="mute" style="margin:8px 0 4px">Accepting it also accepts:</p>${brings}` : '<p class="mute">It brings nothing else with it.</p>'}
-          <div style="margin-top:10px"><b>How sure?</b> <span class="mute">${p.pick.conf ? `Claude’s pick says ${p.pick.conf}, a suggestion.` : ''}</span></div><div class="conf">${confs}</div>
+          <div style="margin-top:10px"><b>How sure?</b> <span class="mute">${p.pick?.conf ? `Claude’s pick says ${p.pick.conf}, a suggestion.` : ''}</span></div><div class="conf">${confs}</div>
           <p class="mute" style="font-size:.88rem">Accepting is not landing: nothing goes into the wiki until you ask for it.</p>
           <div class="row"><button class="key" data-cancel><kbd>esc</kbd>cancel</button><button class="send" data-confirm style="padding:8px 16px" disabled>accept ⏎</button></div>
         </div></div>`;
@@ -1058,140 +780,168 @@
         if (e.target.name === 'conf') { const b = document.querySelector('[data-confirm]'); if (b) b.disabled = false; }
       });
       document.addEventListener('click', (e) => {
-        if (variant() !== 'D' || S.done) return;
+        if (!THEORY || !param('issue') || S.done) return;
         const t = e.target.closest('[data-aim],[data-unaim],[data-dispute],[data-pit]');
         if (!t || S.waiting) return;
         if (t.dataset.dispute) {
           if (!allowed(cur()).includes('correct')) return;
-          S.aim = { label: t.dataset.dispute, text: t.dataset.aimtext }; S.move = 'correct';
+          S.aim = { label: t.dataset.dispute, text: t.dataset.aimtext, line: Number(t.dataset.line) }; S.move = 'correct';
         } else if (t.dataset.pit) {
           if (!allowed(cur()).includes('ask')) return;
           S.aim = { label: 'Pit', text: `${cur().id} against ${t.dataset.pit}` }; S.move = 'ask';
         } else if (t.hasAttribute('data-unaim')) S.aim = null;
-        else S.aim = aimIs(t.dataset.aim) ? null : { label: t.dataset.aim, text: t.dataset.aimtext };
+        else S.aim = aimIs(t.dataset.aim) ? null : { label: t.dataset.aim, text: t.dataset.aimtext, ...(t.dataset.line ? { line: Number(t.dataset.line) } : {}) };
         render();
       });
 
       // ---------- Accept dialog. ----------
       const closeModal = () => (document.getElementById('modal').innerHTML = '');
 
-      // ---------- Switcher, replay and wiring. ----------
-      // One layout: D, Cross-examination, chosen by the arena. A to C were dropped on 28 Nov 2026
-      // (they are in this branch's history). ?variant= is ignored.
-      const variant = () => 'D';
+      // ---------- Wiring. ----------
       let flashMsg = null;
       function flash(t) { flashMsg = t; render(); setTimeout(() => { flashMsg = null; render(); }, 1400); }
-
-      function replayBar() {
-        const s = S.step;
-        const last = s > 0 ? SCRIPT[s - 1] : null;
-        const nextStep = SCRIPT[s];
-        const cap = S.free
-          ? `<span class="free">Free play from step ${s}. Your own moves, canned replies.</span>`
-          : last ? `${last.t} · you ${MOVES.find((m) => m.id === last.move).label} on ${last.piece}: “${esc(last.words.length > 70 ? last.words.slice(0, 69) + '…' : last.words)}”`
-          : '18:28 · Claude opens the viva.';
-        const other = scriptName() === 'smooth' ? 'real' : 'smooth';
-        const source = scriptName() === 'smooth' ? (PARSED ? 'pieces from example-issue.md' : 'pieces built in (issue not loaded)') : 'pieces as they stood tonight';
-        return `<div class="cap" style="margin:0 0 4px;color:#8f8fb0">${source}</div><div class="row"><b>${SCRIPTS[scriptName()][0]}</b><button data-script="${other}" title="Switch script">⇄ ${other === 'real' ? 'as it happened' : 'illustrated'}</button><span style="flex:1"></span><button data-rp="0" title="start">⏮</button><button data-rp="-1" title="[">◀</button><span>${s}/${SCRIPT.length}</span><button data-rp="1" title="]">▶</button><button data-rp="end" title="end">⏭</button></div>
-          <div class="cap">${cap}</div>${!S.free && nextStep ? `<div class="cap" style="color:#8f8fb0">next: ${nextStep.t} ${MOVES.find((m) => m.id === nextStep.move).label} on ${nextStep.piece}  ·  keys [ ]</div>` : ''}`;
+      const param = (k) => new URLSearchParams(location.search).get(k);
+      const source = () => (param('source') === 'fixtures' ? 'fixtures' : 'github');
+      // Bottom bar: where the theory came from, and a way to start the viva again.
+      function sourceBar() {
+        const from = THEORY.fixture ? `fixture ${THEORY.ref}.md` : `issue #${THEORY.number}, from GitHub`;
+        return `<div class="row"><b>${esc(from)}</b><span style="flex:1"></span><button data-restart title="Start the viva again">⟲ restart</button></div>
+          <div class="cap">Claude’s replies are canned placeholders. Nothing is posted or recorded.</div>`;
       }
 
-
-      // ---------- Shelf: every theory by state. ----------
-      // PROTOTYPE: no theory issue exists yet. Only the first entry is real (tonight's #53 map, a draft).
-      // The rest are MOCK theories, invented for illustration and drawn dashed: they propose nothing.
-      // They cite real open questions so the shelf reads naturally. Promising means the designer's 👍, never a label.
-      const SHELF = [
-        { id: 'calm', real: true, num: null, title: THEORY.title, state: 'draft, not posted',
-          meta: ['question map · 3 candidate answers · maps #53', 'H1 H2 · R1 R2 R3 · 0 new terms · ✘ 1 overturns'],
-          rel: 'no relations · viva held 27 Nov · 5 pieces stale', open: true },
-        { id: 'M1', num: 'M1', title: 'Attention follows manifest force', state: 'promising', thumbs: true,
-          meta: ['theory · passed with corrections · answers #182, #167, #168 · 2 earned', 'R1 R2 · 0 new terms · ✘ 1 overturns · ⚠ 2 stretches'],
-          links: [{ to: 'M3', kind: 'rival' }], rel: 'rival of ✧M3 · ✧M2 builds on it', moved: 'Outburst page edited since posting', open: true },
-        { id: 'M2', num: 'M2', title: 'Redirecting is manifest too', state: 'promising', thumbs: true,
-          meta: ['theory · passed · answers #179 · 1 earned', 'R1 · 0 new terms · no overturns'],
-          links: [{ to: 'M1', kind: 'builds' }], rel: 'builds on ✧M1 (its R1)', open: true },
-        { id: 'M3', num: 'M3', title: 'Attention follows a change of mood', state: 'unreviewed',
-          meta: ['question map · 2 candidate answers · maps #182', 'R1 · 1 new term · ✘ 2 overturns'],
-          rel: 'rival of ✧M1', open: true },
-        { id: 'M4', num: 'M4', title: 'Magic works like pressure', state: 'rejected',
-          reason: 'answered #180 · refuted in a viva, with the designer’s reason on the issue', open: false },
-      ];
-      // Relations drawn as a small map. PROTOTYPE: positions are fixed per entry, not laid out.
-      const SHELF_POS = { calm: [140, 50], M1: [450, 50], M2: [760, 50], M3: [450, 150], M4: [760, 150] };
-      function shelfMap() {
-        const W = 250, H = 40;
+      // ---------- Shelf: every theory issue by state. ----------
+      // From /api/theories: every kind:theory issue on GitHub, or fixtures/shelf.json with ?source=fixtures.
+      // State: closed as completed is accepted, any other close rejected; open with the designer's 👍 is
+      // promising, open without it unreviewed. Relations come from each body's **Relations:** line.
+      let SHELF = null;
+      const RELATION = [['rival of', 'rival'], ['builds on', 'builds'], ['would supersede', 'supersedes'], ['supersedes', 'supersedes']];
+      function relations(body) {
+        const line = body.split('\n').find((l) => /^\*\*Relations:?\*\*/.test(l.trim()));
+        if (!line) return [];
+        return line.split(/[;.]/).flatMap((seg) => {
+          const kind = RELATION.find(([w]) => seg.includes(w))?.[1];
+          return kind ? [...seg.matchAll(/✧#(\d+)/g)].map((m) => ({ to: Number(m[1]), kind })) : [];
+        });
+      }
+      function shelfEntry(i) {
+        const h = parseHeader(i.body ?? '');
+        const pieces = parseIssue(i.body ?? '');
+        const n = (k) => pieces.filter((q) => q.kind === k).length;
+        const overturns = pieces.reduce((a, q) => a + q.lines.filter((l) => l.word === 'overturns').length, 0);
+        const state = i.state === 'closed' ? (i.stateReason === 'completed' ? 'accepted' : 'rejected') : i.thumbs ? 'promising' : 'unreviewed';
+        return { ...i, ...h, key: i.ref ?? `n${i.number}`, state, open: i.state !== 'closed', links: relations(i.body ?? ''), label: i.number ? `✧#${i.number}` : '✧',
+          meta: [`${h.map ? `question map${h.maps ? ` for ${h.maps}` : ''}` : 'theory'} · ${h.verdict.toLowerCase()}`,
+            [n('held') && `${n('held')} held`, n('rule') && `${n('rule')} rules`, n('reading') && `${n('reading')} candidate answers`, overturns && `✘ ${overturns} overturns`].filter(Boolean).join(' · ') || 'no pieces parsed'] };
+      }
+      function shelfMap(list) {
+        const W = 250, H = 40, pos = {};
+        list.forEach((t, i) => (pos[t.key] = [150 + 300 * (i % 3), 50 + 100 * Math.floor(i / 3)]));
+        const byNum = (n) => list.find((t) => t.number === n);
         const ends = (a, b) => {
-          const [ax, ay] = SHELF_POS[a], [bx, by] = SHELF_POS[b];
+          const [ax, ay] = pos[a], [bx, by] = pos[b];
           if (ay === by) { const d = Math.sign(bx - ax); return [ax + d * W / 2, ay, bx - d * W / 2, by]; }
           const d = Math.sign(by - ay); return [ax, ay + d * H / 2, bx, by - d * H / 2];
         };
         const LABEL = { rival: 'rival', builds: 'builds on', supersedes: 'supersedes' };
-        const edges = SHELF.flatMap((t) => (t.links ?? []).map((l) => {
-          const [x1, y1, x2, y2] = ends(t.id, l.to);
+        const seen = new Set();
+        const edges = list.flatMap((t) => t.links.map((l) => {
+          const to = byNum(l.to);
+          // A rivalry is written on both issues: draw it once.
+          const key = l.kind === 'rival' ? [t.key, to?.key].sort().join() : `${t.key}>${to?.key}`;
+          if (!to || seen.has(key)) return '';
+          seen.add(key);
+          const [x1, y1, x2, y2] = ends(t.key, to.key);
           const mx = (x1 + x2) / 2, my = (y1 + y2) / 2;
           const arrow = l.kind === 'rival' ? '' : 'marker-end="url(#sh-arrow)"';
           const lbl = y1 === y2 ? `<text x="${mx}" y="${my - 7}" text-anchor="middle">${LABEL[l.kind]}</text>` : `<text x="${mx + 8}" y="${my + 4}">${LABEL[l.kind]}</text>`;
           return `<g class="sh-edge ${l.kind}"><line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" ${arrow}/>${lbl}</g>`;
         })).join('');
-        const nodes = SHELF.map((t) => {
-          const [x, y] = SHELF_POS[t.id];
-          const cls = [t.real ? 'real' : 'mock', t.open ? '' : 'closed', t.thumbs ? 'promising' : ''].join(' ');
-          return `<a href="#sh-${t.id}" class="sh-node ${cls}"><rect x="${x - W / 2}" y="${y - H / 2}" width="${W}" height="${H}" rx="8"/>
-            <text x="${x}" y="${y - 2}" text-anchor="middle" class="nt">✧${t.num ? `${esc(t.num)} ` : ' '}${esc(t.title)}</text>
-            <text x="${x}" y="${y + 13}" text-anchor="middle" class="ns">${t.thumbs ? '👍 ' : ''}${esc(t.state)}</text></a>`;
+        const nodes = list.map((t) => {
+          const [x, y] = pos[t.key];
+          const cls = [t.mock ? 'mock' : '', t.open ? '' : 'closed', t.state === 'promising' ? 'promising' : ''].join(' ');
+          const title = t.title.replace(/^✧\s*/, '');
+          return `<a href="#sh-${esc(t.key)}" class="sh-node ${cls}"><rect x="${x - W / 2}" y="${y - H / 2}" width="${W}" height="${H}" rx="8"/>
+            <text x="${x}" y="${y - 2}" text-anchor="middle" class="nt">${esc(t.label)} ${esc(title.length > 30 ? title.slice(0, 29) + '…' : title)}</text>
+            <text x="${x}" y="${y + 13}" text-anchor="middle" class="ns">${t.state === 'promising' ? '👍 ' : ''}${esc(t.state)}</text></a>`;
         }).join('');
-        return `<svg class="sh-map" viewBox="0 0 900 190" role="img" aria-label="Theories and how they relate">
+        const rows = Math.max(1, Math.ceil(list.length / 3));
+        return `<svg class="sh-map" viewBox="0 0 900 ${rows * 100}" role="img" aria-label="Theories and how they relate">
           <defs><marker id="sh-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z"/></marker></defs>
           ${edges}${nodes}</svg>`;
       }
+      // Suggested order, by rule: promising theories, those others build on first. Unreviewed ones need your 👍 first.
+      function shelfOrder(list) {
+        const builders = (t) => list.filter((u) => u.open && u.links.some((l) => l.kind === 'builds' && l.to === t.number));
+        const promising = list.filter((t) => t.open && t.state === 'promising').sort((a, b) => builders(b).length - builders(a).length || (a.number ?? 0) - (b.number ?? 0));
+        if (!promising.length) return '<p class="mute">Nothing is promising yet: 👍 a theory on its issue to put it up for a viva.</p>';
+        return `<ol>${promising.map((t) => {
+          const b = builders(t);
+          const rivals = t.links.filter((l) => l.kind === 'rival').map((l) => list.find((u) => u.number === l.to)).filter((u) => u && u.open);
+          return `<li><b>${esc(t.label)} ${esc(t.title.replace(/^✧\s*/, ''))}</b>${b.length ? `: ${b.map((u) => esc(u.label)).join(', ')} ${b.length === 1 ? 'builds' : 'build'} on it and would fall if it were rejected` : ''}.
+            ${rivals.length ? `<br><span class="mute">Rival${rivals.length > 1 ? 's' : ''}: ${rivals.map((u) => `${esc(u.label)} (${esc(u.state)})`).join(', ')}. Viva them back to back while the comparison is fresh.</span>` : ''}</li>`;
+        }).join('')}</ol>`;
+      }
       function shelfView() {
-        const th = (t) => `<div id="sh-${t.id}" class="sh-th ${t.real ? '' : 'fixture'} ${t.open ? '' : 'closed'}">
-          <div class="t">✧${t.num ? `${esc(t.num)} ` : ' '}${esc(t.title)}</div>
-          ${(t.meta ?? []).map((m) => `<div class="meta">${esc(m)}</div>`).join('')}
-          ${t.rel ? `<div class="meta">${esc(t.rel)}${t.moved ? ` · <span class="moved">⚠ ${esc(t.moved)}</span>` : ''}</div>` : ''}
-          ${t.reason ? `<div class="meta">${esc(t.reason)}</div>` : ''}
-          <div class="side"><span class="sh-state">${t.thumbs ? '👍 ' : ''}${esc(t.state)}</span>
-            ${t.real ? '<button data-viva="1">open the viva →</button>' : '<span class="mute" style="font-size:.8rem">mock</span>'}</div>
+        const band = `<div class="band"><h1>Lectern</h1><span class="tag">Shelf · every theory by state</span><span class="sp"></span><span class="tag">${source() === 'fixtures' ? 'fixtures/shelf.json' : 'GitHub, kind:theory'}</span></div>`;
+        if (!SHELF) return band + '<div class="shelf"><p class="mute">Loading…</p></div>';
+        if (SHELF.error) return band + `<div class="shelf"><p>Could not load the theories: ${esc(SHELF.error)}</p><p class="mute">Try <a href="?source=fixtures">?source=fixtures</a>.</p></div>`;
+        const list = SHELF.map(shelfEntry);
+        const th = (t) => `<div id="sh-${esc(t.key)}" class="sh-th ${t.mock ? 'fixture' : ''} ${t.open ? '' : 'closed'}">
+          <div class="t">${esc(t.label)} ${esc(t.title.replace(/^✧\s*/, ''))}</div>
+          ${t.meta.map((m) => `<div class="meta">${esc(m)}</div>`).join('')}
+          ${t.links.length ? `<div class="meta">${t.links.map((l) => `${{ rival: 'rival of', builds: 'builds on', supersedes: 'supersedes' }[l.kind]} ✧#${l.to}`).join(' · ')}</div>` : ''}
+          <div class="side"><span class="sh-state">${t.state === 'promising' ? '👍 ' : ''}${esc(t.state)}</span>
+            ${t.ref && !t.mock ? `<button data-viva="${esc(t.ref)}">open the viva →</button>` : '<span class="mute" style="font-size:.8rem">mock, no viva</span>'}</div>
         </div>`;
-        const open = SHELF.filter((t) => t.open), closed = SHELF.filter((t) => !t.open);
-        return `<div class="band"><h1>Lectern</h1><span class="tag">Shelf · every theory by state</span><span class="sp"></span><span class="tag">cache 28 Nov 2026 · [p] pull</span></div>
-          <div class="shelf">
-            <div class="sh-order"><b>➡️ Suggested viva order</b> <span class="mute">Claude’s suggestion, not a decision. You pick.</span>
-              <ol>
-                <li><b>✧ ${esc(THEORY.title)}</b>: unfinished. One defence round on the 5 stale pieces, then a short second viva.</li>
-                <li><b>✧M1</b> next: ✧M2 builds on it and falls if it is rejected. ⚠ A page it cites changed: run <span class="mono">/revisit-theories</span> first.
-                  <br><span class="mute">Its rival ✧M3 answers #182 differently and is unreviewed. 👍 it to viva the two back to back, while the comparison is fresh.</span></li>
-                <li><b>✧M2</b> after ✧M1.</li>
-              </ol>
-            </div>
-            <h2>Relations</h2>${shelfMap()}
-            <h2>Open</h2>${open.map(th).join('')}
-            <h2>Closed</h2>${closed.map(th).join('')}
-            <div class="sh-rel">Dashed: mock theories for illustration; no theory issue exists yet.</div>
+        const open = list.filter((t) => t.open), closed = list.filter((t) => !t.open);
+        if (!list.length) return band + `<div class="shelf"><p>No theory issues yet.</p><p class="mute">Run <span class="mono">/theorise</span>, or try <a href="?source=fixtures">?source=fixtures</a>.</p></div>`;
+        return band + `<div class="shelf">
+            <div class="sh-order"><b>➡️ Suggested viva order</b> <span class="mute">A suggestion, not a decision. You pick.</span>${shelfOrder(list)}</div>
+            <h2>Relations</h2>${shelfMap(list)}
+            <h2>Open</h2>${open.map(th).join('') || '<p class="mute">None.</p>'}
+            <h2>Closed</h2>${closed.map(th).join('') || '<p class="mute">None.</p>'}
+            ${list.some((t) => t.mock) ? '<div class="sh-rel">Dashed: mock theories in the fixture; they propose nothing.</div>' : ''}
           </div>`;
       }
-      const onShelf = () => new URLSearchParams(location.search).get('view') === 'shelf';
-      function setShelf(on) {
-        const u = new URL(location); on ? u.searchParams.set('view', 'shelf') : u.searchParams.delete('view'); history.replaceState(null, '', u);
-        render(); window.scrollTo(0, 0);
+      function loadShelf() {
+        SHELF = null; render();
+        return fetch(`api/theories${source() === 'fixtures' ? '?source=fixtures' : ''}`).then((r) => r.json())
+          .then((d) => { SHELF = Array.isArray(d) ? d : { error: d.error ?? 'bad reply' }; render(); })
+          .catch((e) => { SHELF = { error: e.message }; render(); });
+      }
+      let LOAD_ERROR = null;
+      function loadIssue(ref) {
+        THEORY = null; LOAD_ERROR = null; render();
+        return fetch(`api/issue/${encodeURIComponent(ref)}`).then((r) => r.json())
+          .then((d) => { if (d.error) LOAD_ERROR = d.error; else load(d); render(); })
+          .catch((e) => { LOAD_ERROR = e.message; render(); });
+      }
+      // ?issue=<ref> opens a viva; without it, the Shelf.
+      function go(ref) {
+        const u = new URL(location); ref ? u.searchParams.set('issue', ref) : u.searchParams.delete('issue'); history.replaceState(null, '', u);
+        window.scrollTo(0, 0);
+        return ref ? loadIssue(ref) : loadShelf();
       }
 
       function render() {
-        const v = variant();
         const typed = document.getElementById('words')?.value ?? '';
-        if (onShelf()) {
+        if (!param('issue')) {
           document.getElementById('app').innerHTML = shelfView();
           document.getElementById('replay').innerHTML = '';
           return;
         }
+        if (!THEORY) {
+          document.getElementById('app').innerHTML = `<div class="band"><h1>Lectern</h1><button class="shelf-btn" data-shelf="1">← Shelf</button></div><div class="shelf">${LOAD_ERROR ? `<p>Could not load ${esc(param('issue'))}: ${esc(LOAD_ERROR)}</p>` : '<p class="mute">Loading…</p>'}</div>`;
+          document.getElementById('replay').innerHTML = '';
+          return;
+        }
         document.getElementById('app').innerHTML = VariantD() + (flashMsg ? `<div style="position:fixed;top:60px;left:50%;transform:translateX(-50%);background:var(--red);color:#fff;padding:6px 14px;border-radius:99px;z-index:40">${esc(flashMsg)}</div>` : '');
-        document.getElementById('replay').innerHTML = replayBar();
+        document.getElementById('replay').innerHTML = sourceBar();
         const ta = document.getElementById('words');
         if (ta) { ta.value = typed; if (!ta.disabled && S.move) ta.focus(); }
         const msgs = document.getElementById('msgs');
         if (msgs) msgs.scrollTop = msgs.scrollHeight;
-        document.getElementById('drawer').textContent = JSON.stringify({ variant: v, step: S.step, free: S.free, current: S.done ? 'close' : cur().id, challenged: S.challenged, pieces: Object.fromEntries(S.pieces.map((p) => [p.id, p.status + (p.confidence ? ` (${p.confidence})` : '')])), log: S.log }, null, 2);
+        document.getElementById('drawer').textContent = JSON.stringify({ issue: THEORY.ref, current: S.done ? 'close' : cur().id, challenged: S.challenged, pieces: Object.fromEntries(S.pieces.map((p) => [p.id, p.status + (p.confidence ? ` (${p.confidence})` : '')])), log: S.log }, null, 2);
       }
       function chooseMove(id) {
         const p = cur();
@@ -1209,19 +959,19 @@
       }
 
       document.addEventListener('click', (e) => {
-        const t = e.target.closest('[data-move],[data-send],[data-cancel],[data-confirm],[data-rp],[data-script],[data-round],[data-shelf],[data-viva]');
+        const t = e.target.closest('[data-move],[data-send],[data-cancel],[data-confirm],[data-restart],[data-round],[data-shelf],[data-viva]');
         if (!t) return;
         if (t.dataset.move) chooseMove(t.dataset.move);
         else if (t.hasAttribute('data-send')) send();
         else if (t.hasAttribute('data-cancel')) closeModal();
         else if (t.hasAttribute('data-confirm')) { const c = document.querySelector('input[name=conf]:checked').value; closeModal(); act('accept', '', c); }
-        else if (t.dataset.script) setScript(t.dataset.script);
-        else if (t.hasAttribute('data-shelf')) setShelf(true);
-        else if (t.hasAttribute('data-viva')) setShelf(false);
+        else if (t.hasAttribute('data-restart')) { reset(); render(); }
+        else if (t.hasAttribute('data-shelf')) go(null);
+        else if (t.dataset.viva) go(t.dataset.viva);
         else if (t.hasAttribute('data-round')) { S.afterRound = !S.afterRound; render(); }
-        else if (t.dataset.rp) { const r = t.dataset.rp; replayTo(r === 'end' ? SCRIPT.length : r === '0' ? 0 : S.step + Number(r)); }
       });
       document.addEventListener('keydown', (e) => {
+        if (!THEORY || !param('issue')) return;
         const typing = e.target.closest('input, textarea, [contenteditable]');
         if (document.querySelector('.modal')) {
           if (e.key === 'Escape') closeModal();
@@ -1236,16 +986,14 @@
           if (e.key === 'Escape') { S.move = null; e.target.blur(); render(); }
           return;
         }
-        if (e.key === ']') return replayTo(S.step + 1);
-        if (e.key === '[') return replayTo(S.step - 1);
-        // j and k step the aim through statements and evidence lines in variant D (from candidate 3).
-        if (variant() === 'D' && !S.done && !S.waiting && (e.key === 'j' || e.key === 'k')) {
+        // j and k step the aim through statements and evidence lines.
+        if (!S.done && !S.waiting && (e.key === 'j' || e.key === 'k')) {
           const els = [...document.querySelectorAll('[data-aim]')];
           if (!els.length) return;
           const i = els.findIndex((el) => aimIs(el.dataset.aim));
           const step = e.key === 'j' ? 1 : -1;
           const el = i < 0 ? els[step > 0 ? 0 : els.length - 1] : els[(i + step + els.length) % els.length];
-          S.aim = { label: el.dataset.aim, text: el.dataset.aimtext };
+          S.aim = { label: el.dataset.aim, text: el.dataset.aimtext, ...(el.dataset.line ? { line: Number(el.dataset.line) } : {}) };
           return render();
         }
         const m = MOVES.find((x) => x.key === e.key);
@@ -1253,11 +1001,7 @@
       });
       document.getElementById('drawerBtn').onclick = () => { const d = document.getElementById('drawer'); d.hidden = !d.hidden; };
 
-      replayTo(0);
-      // Load the theory issue; the illustrated viva then rebuilds its pieces from it, at the same step.
-      if (typeof fetch === 'function') {
-        fetch('issue.md').then((r) => (r.ok ? r.text() : null)).then((md) => { if (md) { PARSED = parseIssue(md); replayTo(S.step); } }).catch(() => {});
-      }
+      if (typeof fetch === 'function') go(param('issue'));
     </script>
   </body>
 </html>

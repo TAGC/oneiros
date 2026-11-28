@@ -1,5 +1,5 @@
-<!-- PROTOTYPE example, not posted. Tonight's #53 map as it stood before the viva, laid out in the
-     question-map body of theorise step 7. Title would be: ✧ The excess rests as Calm -->
+<!-- FIXTURE, not posted: the #53 question map as it stood before the viva of 27 Nov 2026, in the
+     question-map body of theorise step 7. title: ✧ The excess rests as Calm -->
 
 A **question map** for #53, Claude's suggestion and not a decision: the settled pages do not decide what becomes of excess force when a spell lands on a will with no capacity for its emotion. Defence: reduced to a question after three rounds and a last word.
 

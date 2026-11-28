@@ -1,12 +1,12 @@
-// PROTOTYPE test, throwaway. Runs the page script under a minimal DOM stub.
-// Run: node scripts/lectern-prototype/test.cjs [smooth|real]
-// For the illustrated viva (smooth) it parses example-issue.md first, as the page does when served.
-// Then it replays every step, tries free play after each, and checks the accept dialog.
+// PROTOTYPE test, throwaway. Runs the page script under a minimal DOM stub, with no server.
+// Run: node scripts/lectern-prototype/test.cjs
+// It loads fixtures/example.md as the server would serve it, checks the parse, plays a viva
+// through every move, tries free play from every point of it, and renders the fixture Shelf.
 const fs = require('fs');
 const html = fs.readFileSync(__dirname + '/index.html', 'utf8');
 const src = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].pop()[1];
-const md = fs.readFileSync(__dirname + '/example-issue.md', 'utf8');
-const script = process.argv[2] || 'smooth';
+const md = fs.readFileSync(__dirname + '/fixtures/example.md', 'utf8');
+const shelf = JSON.parse(fs.readFileSync(__dirname + '/fixtures/shelf.json', 'utf8'));
 
 const els = {};
 const el = (id) =>
@@ -28,104 +28,198 @@ global.document = {
   querySelectorAll: () => [],
   addEventListener: () => {},
 };
-global.location = { search: '?script=' + script, href: 'http://x/' };
+global.location = { search: '?issue=example', href: 'http://x/?issue=example' };
 global.history = { replaceState() {} };
 global.setTimeout = (f) => f();
 global.window = { scrollTo() {} };
+// No server: the page skips its own loading, and the test loads the fixture itself.
+globalThis.fetch = undefined;
 const run = new Function(
   src +
-    '\n;return { replayTo, act, openAcceptD, parseIssue, setParsed: (v) => { PARSED = v; }, get S() { return S; }, SCRIPT };',
+    '\n;return { load, reset, act, openAcceptD, parseIssue, parseHeader, shelfView, render,' +
+    ' setShelf: (v) => { SHELF = v; }, get S() { return S; }, get THEORY() { return THEORY; } };',
 );
 const api = run();
 const errs = [];
+const expect = (cond, what) => {
+  if (!cond) errs.push(what);
+};
+const title = md.match(/title:\s*(.+?)\s*-->/)[1];
+const issue = { ref: 'example', number: null, title, body: md, url: null, fixture: true };
 
 // The issue, parsed.
 const parsed = api.parseIssue(md);
 const ids = parsed.map((p) => p.id).join(' ');
-if (ids !== 'H1 H2 R1 R2 R3 A1 A2 A3') errs.push(`parsed ids: ${ids}`);
+expect(ids === 'H1 H2 R1 R2 R3 A1 A2 A3', `parse: ids ${ids}`);
 const by = (id) => parsed.find((p) => p.id === id) ?? {};
-const expect = (cond, what) => {
-  if (!cond) errs.push(`parse: ${what}`);
-};
-expect(by('R1').needs?.join() === 'H1', 'R1 rests on H1');
-expect(by('R2').needs?.join() === 'H2', 'R2 rests on H2');
-expect(by('A1').needs?.join() === 'R1', 'A1 needs R1');
-expect(by('R2').objection && by('R3').objection, 'open objections attach to R2 and R3');
+expect(by('R1').needs?.join() === 'H1', 'parse: R1 rests on H1');
+expect(by('R2').needs?.join() === 'H2', 'parse: R2 rests on H2');
+expect(by('A1').needs?.join() === 'R1', 'parse: A1 needs R1');
+expect(by('R2').objection && by('R3').objection, 'parse: open objections attach to R2 and R3');
 expect(
   by('R3').lines?.some((l) => l.ref === 'Mood capacity (Tenet)'),
-  'R3 has its Mood capacity line',
+  'parse: R3 has its Mood capacity line',
 );
 expect(
   by('H2').lines?.some((l) => l.word === 'open'),
-  'H2 keeps its ❓ line',
+  'parse: H2 keeps its ❓ line',
 );
-expect(by('A1').play && by('A2').bill, 'readings keep how it plays and the bill');
+expect(by('A1').play && by('A2').bill, 'parse: readings keep how it plays and the bill');
 expect(
   parsed.every((p) => p.lines.every((l) => !/\]\(|\*/.test(l.ref + l.text))),
-  'no markdown left in lines',
+  'parse: markdown left in lines',
+);
+const head = api.parseHeader(md);
+expect(
+  head.map && head.maps === '#53' && head.verdict === 'Reduced to a question',
+  `parse: header ${JSON.stringify(head)}`,
 );
 console.log(
   parsed
     .map(
       (p) =>
-        `${p.id.padEnd(8)} ${p.kind.padEnd(8)} lines ${p.lines.length} needs [${p.needs}]${p.objection ? ' ⚔' : ''}`,
+        `${p.id.padEnd(4)} ${p.kind.padEnd(8)} lines ${p.lines.length} needs [${p.needs}]${p.objection ? ' ⚔' : ''}`,
     )
     .join('\n'),
 );
-if (script === 'smooth') api.setParsed(parsed);
 
 const check = (label) => {
+  api.render();
   const h = el('app').innerHTML;
   if (/undefined|NaN|\[object Object\]/.test(h)) errs.push(`${label}: bad token in HTML`);
   if (h.includes('—')) errs.push(`${label}: em dash`);
   return h;
 };
-for (let n = 0; n <= api.SCRIPT.length; n++) {
+
+// A viva through every move. Each step names the piece it expects to be current.
+const lineOf = (ref) => api.S.pieces[api.S.cur].lines.findIndex((l) => l.ref === ref);
+const VIVA = [
+  {
+    piece: 'H1',
+    move: 'challenge',
+    words: 'A lobe is a motion, not an amount.',
+    aim: () => ({ label: 'Statement 1', text: 'x' }),
+  },
+  { piece: 'H1', move: 'amend', words: 'A lobe is how much of the will moves that way.' },
+  { piece: 'H2', move: 'ask', words: 'Walk me through a Fear memory.' },
+  { piece: 'H2', move: 'accept', conf: 'Tenet' },
+  { piece: 'R1', move: 'park' },
+  { piece: 'R2', move: 'park' },
+  {
+    piece: 'R3',
+    move: 'correct',
+    words: 'I never confirmed that account.',
+    aim: () => ({ label: 'line', text: 'x', line: lineOf('Mood capacity (Tenet)') }),
+  },
+  { piece: 'R3', move: 'refute', words: 'It rests on an account I never agreed.' },
+  { piece: 'A1', move: 'lean', words: 'Lean against.' },
+  {
+    piece: 'A2',
+    move: 'ask',
+    words: 'How do A1 and A2 differ?',
+    aim: () => ({ label: 'Pit', text: 'A2 against A1' }),
+  },
+  { piece: 'A2', move: 'park' },
+  { piece: 'A3', move: 'park' },
+];
+const play = (n) => {
+  api.load(issue);
+  for (let i = 0; i < n; i++) {
+    const s = VIVA[i];
+    const at = api.S.pieces[api.S.cur]?.id;
+    if (at !== s.piece) throw new Error(`step ${i}: expected ${s.piece}, at ${at}`);
+    if (s.aim) api.S.aim = s.aim();
+    api.act(s.move, s.words ?? '', s.conf ?? null);
+  }
+};
+
+// The whole viva, then its close.
+play(VIVA.length);
+const S = api.S;
+const st = (id) => S.pieces.find((p) => p.id === id).status;
+expect(S.done, 'viva: not closed after the last move');
+expect(st('H1') === 'amended' && st('H2') === 'accepted', 'viva: H1 amended, H2 accepted');
+expect(
+  S.pieces.find((p) => p.id === 'R1').wasStale && S.pieces.find((p) => p.id === 'A1').wasStale,
+  'viva: amending H1 makes R1 and A1 stale',
+);
+expect(st('R1') === 'parked' && st('A1') === 'leaned', 'viva: stale R1 parked, A1 leaned');
+expect(
+  S.pieces.find((p) => p.id === 'R3').knocked?.[0]?.ref === 'Mood capacity (Tenet)',
+  'viva: the aimed correction knocks out the Mood capacity line',
+);
+expect(st('R3') === 'refuted', 'viva: R3 refuted');
+const close = check('close');
+for (const want of [
+  '## Pieces',
+  '**A1. It rests as Calm.**',
+  '&gt; It rests on an account I never agreed.',
+  'Went stale in this viva: R1, A1',
+  'Strike through, not deleted: R3',
+  'Mark &quot;Amended by the designer&quot;: H1',
+  'there is nowhere to post it',
+])
+  expect(close.includes(want), `close: missing ${want}`);
+S.afterRound = true;
+check('close after the round');
+
+// Free play from every point: an aimed ask, a challenge, a ruling, then whatever closes the piece.
+for (let n = 0; n <= VIVA.length; n++) {
   try {
-    api.replayTo(n);
+    play(n);
     check(`step ${n}`);
     const S = api.S;
-    if (
-      script === 'smooth' &&
-      n === 0 &&
-      !S.pieces.filter((p) => p.kind !== 'side').every((p) => p.fromIssue)
-    )
-      errs.push('pieces not built from the issue');
-    // Free play from this step: an aimed ask, a challenge, a ruling, then whatever closes the piece.
-    if (!S.done && !S.challenged) {
-      S.aim = { label: 'Statement 1', text: 'x' };
-      api.act('ask', 'free ask');
-      const lastYou = [...S.thread].reverse().find((m) => m.who === 'you');
-      if (lastYou.words !== 'free ask' || lastYou.aim?.label !== 'Statement 1')
-        errs.push(`step ${n}: aim or words not kept apart`);
-      api.act('challenge', 'free challenge');
-      if (S.challenged !== S.pieces[S.cur].id)
-        errs.push(`step ${n}: challenge did not wait for ruling`);
-      check(`step ${n} after challenge`);
-      api.act('stand');
-      const p = S.pieces[S.cur];
-      if (p.status === 'stale') {
-        api.act('accept', '', 'Tenet');
-        if (p.status === 'accepted') errs.push(`step ${n}: stale piece accepted`);
-        api.act('lean', 'free lean');
-      } else api.act('park');
-      check(`step ${n} free play`);
-    }
+    if (S.done || S.challenged) continue;
+    S.aim = { label: 'Statement 1', text: 'x' };
+    api.act('ask', 'free ask');
+    const lastYou = [...S.thread].reverse().find((m) => m.who === 'you');
+    if (lastYou.words !== 'free ask' || lastYou.aim?.label !== 'Statement 1')
+      errs.push(`step ${n}: aim or words not kept apart`);
+    api.act('challenge', 'free challenge');
+    if (S.challenged !== S.pieces[S.cur].id)
+      errs.push(`step ${n}: challenge did not wait for a ruling`);
+    check(`step ${n} after challenge`);
+    api.act('stand');
+    const p = S.pieces[S.cur];
+    if (p.status === 'stale') {
+      api.act('accept', '', 'Tenet');
+      if (p.status === 'accepted') errs.push(`step ${n}: stale piece accepted`);
+      api.act('lean', 'free lean');
+    } else api.act('park');
+    check(`step ${n} free play`);
   } catch (e) {
     errs.push(`step ${n}: ${e.stack}`);
   }
 }
-// The R3 correction must knock out the line it aims at.
-if (script === 'smooth') {
-  api.replayTo(api.SCRIPT.findIndex((s) => s.piece === 'R3' && s.move === 'correct') + 1);
-  if (!api.S.pieces.find((p) => p.id === 'R3').knocked?.length)
-    errs.push('R3 correction knocked nothing out');
-}
+
 // The accept dialog must not pre-select a confidence.
-api.replayTo(script === 'real' ? 3 : 2);
+play(3);
 api.openAcceptD();
-if (/checked/.test(el('modal').innerHTML)) errs.push('accept dialog pre-selects a confidence');
-if (!/disabled>accept/.test(el('modal').innerHTML))
-  errs.push('accept not disabled before a confidence is chosen');
-console.log(errs.length ? 'ERRORS:\n' + errs.join('\n') : `All checks passed (${script}).`);
+expect(!/checked/.test(el('modal').innerHTML), 'accept dialog pre-selects a confidence');
+expect(
+  /disabled>accept/.test(el('modal').innerHTML),
+  'accept not disabled before a confidence is chosen',
+);
+
+// The Shelf, from the fixture, as the server sends it (bodyFrom filled in).
+global.location.search = '?source=fixtures';
+api.setShelf(shelf.map((e) => (e.bodyFrom ? { ...e, body: md } : e)));
+const sh = check('shelf');
+expect(sh.includes('question map for #53 · reduced to a question'), 'shelf: Calm map meta');
+expect(
+  (sh.match(/class="sh-edge /g) ?? []).length === 2,
+  'shelf: one rival and one builds-on edge',
+);
+expect(
+  /<li><b>✧#901 [^<]+<\/b>: ✧#902 builds on it/.test(sh),
+  'shelf: #901 first, with #902 building on it',
+);
+expect(
+  /✧#904 Magic works like pressure[\s\S]*?rejected/.test(sh),
+  'shelf: closed not planned is rejected',
+);
+api.setShelf([]);
+expect(check('empty shelf').includes('No theory issues yet'), 'shelf: empty message');
+
+console.log(errs.length ? 'ERRORS:\n' + errs.join('\n') : 'All checks passed.');
 process.exit(errs.length ? 1 : 0);

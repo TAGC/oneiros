@@ -1,6 +1,6 @@
 # Arena notes: variant D (Cross-examination)
 
-PROTOTYPE notes, throwaway. Variant D of `index.html` (`?variant=D`) was chosen by an arena of three candidates, built on the same brief and replaying the viva of 27 Nov 2026. The candidates are kept for comparison at `/d1`, `/d2` and `/d3` on the same server.
+PROTOTYPE notes, throwaway. Variant D of `index.html` was chosen by an arena of three candidates, built on the same brief and replaying the viva of 27 Nov 2026. The candidates (d1.html to d3.html) are in this branch's history.
 
 ## Convergence
 
@@ -32,12 +32,9 @@ d1's optional "guess the fact-check" (unscored, but it adds a step to every move
 
 d2's "Claude's picks beside your moves" table on the Close view (Zendo). Information only, no count, but the judge thought it sits close to a tally.
 
-## Two scripts
+## Data, not scripts
 
-The replay box switches between two scripts (`?script=smooth` or `?script=real`):
-
-- **Illustrated viva** (default): the same map viva'd as if the process were already smooth, using every move. Tonight's process detours ("how does patching work", "fact-check me", "what does hold mean", "what follows a framing change") are gone: the reach comes with the conceded challenge. Where it goes beyond tonight (a rebutted challenge on Calm with "let it stand", a pit between Ambient and Calm, correcting the evidence and refuting with a reason on Ablaze, amending the side finding's wording) it shows the process, not a decision the designer made.
-- **Tonight's viva, as it happened**: the designer's exact words.
+Since 28 Nov 2026 the page has no demo data. The illustrated and as-it-happened replays, the built-in pieces and the mock Shelf were removed (they are in this branch's history). The page reads theory issues from `serve.ts`: a GitHub issue number (`?issue=53`) through `gh`, or a fixture by name (`?issue=example`). The Shelf lists every `kind:theory` issue, or `fixtures/shelf.json` with `?source=fixtures`. Claude's replies are canned placeholders. `test.cjs` plays a viva through every move against `fixtures/example.md`, with no server.
 
 The engine now follows the skill on stale pieces: no amend and no accept.
 
