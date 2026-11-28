@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "lectern-prototype",
+      "runtimeExecutable": "bun",
+      "runtimeArgs": ["scripts/lectern-prototype/serve.ts"],
+      "port": 4400
+    }
+  ]
+}
