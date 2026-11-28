@@ -22,7 +22,7 @@ Claims every examiner tried and none broke.
 
 New rules the readings need or carry. Everything below cites them by number.
 
-- **R1.** [Mood capacity](https://tagc.github.io/oneiros/wiki/mood-capacity/) caps a lobe only. [Force](https://tagc.github.io/oneiros/wiki/force/) from a spell that lands past the emotion's mood capacity joins the [mood](https://tagc.github.io/oneiros/wiki/mood/) as [Calm](https://tagc.github.io/oneiros/wiki/calm/).
+- **R1.** [Mood capacity](https://tagc.github.io/oneiros/wiki/mood-capacity/) caps a lobe only (H1). [Force](https://tagc.github.io/oneiros/wiki/force/) from a spell that lands past the emotion's mood capacity joins the [mood](https://tagc.github.io/oneiros/wiki/mood/) as [Calm](https://tagc.github.io/oneiros/wiki/calm/).
   - ✔ *from* [Raw magic](https://tagc.github.io/oneiros/wiki/raw-magic/) (Tenet): a Raw spell that lands "grows the target's circle and pinches it its way".
   - ✔ *from* [Calm](https://tagc.github.io/oneiros/wiki/calm/) (Notion): "the part of the circle not pinched towards any emotion".
   - ⚠ *stretches* [Held and manifest](https://tagc.github.io/oneiros/wiki/held-and-manifest/) (Tenet): landed force is "the target's to spend freely", but no page lets a will spend Calm.
@@ -30,7 +30,8 @@ New rules the readings need or carry. Everything below cites them by number.
 - **R2.** When a mood capacity falls beneath a lobe, the lobe falls to it and the difference becomes Calm.
   - ⚠ *stretches* [Mood](https://tagc.github.io/oneiros/wiki/mood/) (Tenet): "capped per emotion" gives that the lobe falls (H2); where the difference goes is new.
 - **R3.** [Burning](https://tagc.github.io/oneiros/wiki/burning/) stays the one exception: while you are [Ablaze](https://tagc.github.io/oneiros/wiki/ablaze/), a falling mood capacity leaves the lobe alone.
-  - ✔ *from* [Ablaze](https://tagc.github.io/oneiros/wiki/ablaze/) (Tenet): at a burn's end "anything above your mood capacity escapes through your body as an outburst". The designer has not confirmed this account of burning.
+  - ✔ *from* [Ablaze](https://tagc.github.io/oneiros/wiki/ablaze/) (Tenet): at a burn's end "anything above your mood capacity escapes through your body as an outburst".
+  - ✔ *from* [Mood capacity](https://tagc.github.io/oneiros/wiki/mood-capacity/) (Tenet): "Force from outside can push you past it for a while: burning a memory, or a spell that lands with more than you have room for." The page notes the designer has not confirmed its account of burning.
 
 ## Candidate answers
 

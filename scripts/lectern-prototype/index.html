@@ -391,6 +391,85 @@
         },
       ];
 
+
+      // ---------- The theory issue, parsed. ----------
+      // The illustrated viva builds its pieces from example-issue.md (served as issue.md), so the
+      // issue format alone has to carry them: What held (H1…), Rules (R1…), Candidate answers and
+      // Open objections. What the issue does not hold stays in PIECES as the session's own data:
+      // Claude's picks, the stale re-expressions, short titles for H and R, and the side finding.
+      // Gap found: candidate answers have no ids in the issue, so the prototype names them by order.
+      const READING_IDS = ['Calm', 'Ambient', 'Harm'];
+      const WORDS = { from: 'from', stretches: 'stretches', needs: 'needs', overturns: 'overturns' };
+      const MARK_WORD = { '✔': 'from', '⚠': 'stretches', '🔗': 'needs', '✘': 'overturns', '❓': 'open', '⚔': 'attack' };
+      const plain = (t) => t.replace(/\[([^\]]+)\]\([^)]+\)/g, '$1').replace(/\*\*|\*/g, '').trim();
+      const idsIn = (t) => [...t.matchAll(/\b([HR]\d+)\b/g)].map((m) => m[1]);
+      function parseLine(raw) {
+        const m = raw.match(/^(✔|⚠|🔗|✘|❓|⚔)\s*(?:\*(from|stretches|needs|overturns)\*\s*)?(.*)$/u);
+        if (!m) return null;
+        const word = m[2] ? WORDS[m[2]] : MARK_WORD[m[1]];
+        const rest = plain(m[3]);
+        if (word === 'open' || word === 'attack') return { word, ref: '', text: rest };
+        if (word === 'needs') { const id = rest.match(/^([HR]\d+)\.?\s*(.*)$/); if (id) return { word, ref: id[1], text: id[2] }; }
+        const c = rest.indexOf(': ');
+        return c < 0 ? { word, ref: rest, text: '' } : { word, ref: rest.slice(0, c), text: rest.slice(c + 2) };
+      }
+      function parseIssue(md) {
+        const sections = {};
+        let name = null;
+        for (const line of md.split('\n')) {
+          const h = line.match(/^## (.+)$/);
+          if (h) { name = h[1].trim(); sections[name] = []; continue; }
+          if (name) sections[name].push(line);
+        }
+        // Top-level bullets with their indented sub-bullets.
+        const items = (lines = []) => {
+          const out = [];
+          for (const l of lines) {
+            if (/^- /.test(l)) out.push({ head: l.slice(2), subs: [] });
+            else if (/^\s+- /.test(l) && out.length) out[out.length - 1].subs.push(l.replace(/^\s+- /, ''));
+          }
+          return out;
+        };
+        const pieces = [];
+        const numbered = (sec, kind) => items(sections[sec]).forEach(({ head, subs }) => {
+          const m = head.match(/^\*\*([HR]\d+)\.\*\*\s*(.*)$/);
+          if (!m) return;
+          const lines = subs.map(parseLine).filter(Boolean);
+          const needs = [...new Set([...idsIn(m[2]), ...lines.flatMap((l) => idsIn(l.ref + ' ' + l.text))])].filter((x) => x !== m[1]);
+          pieces.push({ id: m[1], kind, says: plain(m[2]).replace(/\s*\([HR]\d+\)/g, ''), lines, needs });
+        });
+        numbered('What held', 'held');
+        numbered('Rules', 'rule');
+        items(sections['Candidate answers']).forEach(({ head, subs }, i) => {
+          const m = head.match(/^\[[ x]\]\s*\*\*(.+?)\.\*\*\s*(?:\*([^*]+)\*)?\s*(.*)$/);
+          if (!m) return;
+          const lines = [], extra = {};
+          for (const sub of subs) {
+            const label = sub.match(/^\*([^*:]+):\*\s*(.*)$/);
+            if (label) {
+              const k = label[1].toLowerCase();
+              if (k.startsWith('how it plays')) extra.play = plain(label[2]);
+              else extra.bill = [extra.bill, plain(label[2])].filter(Boolean).join(' ');
+              continue;
+            }
+            const l = parseLine(sub);
+            if (l) lines.push(l);
+          }
+          pieces.push({ id: READING_IDS[i] ?? `A${i + 1}`, kind: 'reading', title: plain(m[1]), says: plain(m[3]), by: m[2] ? plain(m[2]) : null,
+            lines, needs: lines.filter((l) => l.word === 'needs' && /^[HR]\d+$/.test(l.ref)).map((l) => l.ref), ...extra });
+        });
+        // Open objections attach to the piece they name: "⚔ **Against R2: …**".
+        items(sections['Open objections']).forEach(({ head, subs }) => {
+          const m = head.match(/^⚔\s*\*\*Against ([HR]\d+|[A-Z][a-z]+):\s*(.+?)\*\*\s*(?:\*\(([^)]+)\)\*)?\s*(.*)$/u);
+          if (!m) return;
+          const target = pieces.find((q) => q.id === m[1]);
+          const ans = subs.map((x) => x.match(/^\*Author, ([^:]+):\*\s*(.*)$/)).find(Boolean);
+          if (target) target.objection = { who: m[3] ?? 'examiner', text: `${plain(m[2])} ${plain(m[4])}`.trim(), answer: ans ? `${ans[1]}: ${plain(ans[2])}` : 'no answer recorded' };
+        });
+        return pieces;
+      }
+      let PARSED = null;
+
       const SMOOTH_OPENING = [
         'Viva open on “The excess rests as Calm”, a question map for #53. The pages do not decide it.',
         'Cost of the lead reading: R1, no new terms, one overturn. Only #53 depends on it.',
@@ -460,7 +539,7 @@
         { t: '18:33', piece: 'R2', move: 'park', words: 'Park until #53 is decided.',
           reply: ['Parked. Claude’s pick was refute; it stays on the map as R2.'] },
         { t: '18:34', piece: 'R3', move: 'correct', words: 'I never confirmed that account of burning.',
-          aim: { label: '✔ from Mood capacity (Tenet)', text: '“Burning lets you hold more of an emotion than your mood capacity allows” (account not confirmed by you)' },
+          aim: { label: '✔ from Mood capacity (Tenet)', text: '“Force from outside can push you past it for a while: burning a memory, or a spell that lands with more than you have room for.” The page notes the designer has not confirmed its account of burning.' },
           knock: 'Mood capacity (Tenet)',
           reply: ['✔ The page agrees: it notes you have not confirmed this account.', 'Knocks out: ✔ from Mood capacity. Left of the piece: the Ablaze line, and a clause no page gives.', 'A doubt about where a rule came from is a question issue, or a matter for canon-audit. Record it? Say so in chat.'] },
         { t: '18:35', piece: 'R3', move: 'refute', words: 'Refute. It rests on an account of burning I never agreed.',
@@ -476,7 +555,7 @@
           aim: { label: 'Pit', text: 'Ambient against Calm' },
           reply: ['Calm: the ally’s ring grows in Calm. They feel no more Joy, and are calmer.', 'Ambient: the Joy never joins. It spills around them, stays Joy, and can eat a Grief aura nearby. Nobody gets calmer.', 'Bills: Calm overturns one line; Ambient overturns the same line and four landing lines. The pages do not decide between them.'] },
         { t: '18:40', piece: 'Ambient', move: 'ask', words: 'Walk me through two opposite touches on a will at both caps.',
-          reply: ['1. Under this reading both touches stop at the cap and hang at the will as ambient emotion.', '2. ✔ Held and manifest (Tenet): “Held feeling never annihilates; manifest feeling does.” So the pair annihilates on the target, into lucidity.', '3. ✘ That overturns the landing line “even alongside its opposite”.', 'This is the standing attack from Occam, round 2. The theory is unchanged.'] },
+          reply: ['1. Under this reading both touches stop at the cap and hang at the will as ambient emotion.', '2. ✔ Held and manifest (Tenet): “Held feeling never annihilates; manifest feeling does.” So the pair annihilates on the target, into lucidity.', '3. ✘ That overturns the landing line “even alongside its opposite”.', 'It is on this reading’s bill, from Occam in round 2. The theory is unchanged.'] },
         { t: '18:41', piece: 'Ambient', move: 'park', words: 'Park.',
           reply: ['Parked. No lean on Ambient.'] },
         { t: '18:42', piece: 'Harm', move: 'park', words: 'Park. This one belongs with #161 more than #53.',
@@ -519,8 +598,16 @@
       let S;
       function reset() {
         S = {
-          pieces: SCRIPTS[scriptName()][2].map((id) => PIECES.find((p) => p.id === id)).map((p) => {
+          pieces: SCRIPTS[scriptName()][2].map((id) => PIECES.find((p) => p.id === id)).map((hand) => {
             const smooth = scriptName() === 'smooth';
+            // From the issue when it loaded; the session's own data (pick, staleSays, H/R titles) stays.
+            const fromIssue = smooth && PARSED?.find((q) => q.id === hand.id);
+            if (fromIssue) {
+              const note = [fromIssue.by, fromIssue.bill && `Bill: ${fromIssue.bill}`].filter(Boolean).join(' ') || hand.note;
+              return { ...hand, ...fromIssue, title: fromIssue.title ?? hand.title, objection: fromIssue.objection ?? null, play: fromIssue.play ?? null, note,
+                lines: [...fromIssue.lines], fromIssue: true, status: 'todo', ruling: null, confidence: null, reading: null, patched: false };
+            }
+            const p = hand;
             const held = (x) => (smooth && x === 'Held' ? p.heldAs || 'H1' : x);
             const lines = (smooth && p.smoothLines ? p.smoothLines : p.lines).map((l) => ({ ...l, ref: held(l.ref) }));
             const needs = (smooth && p.smoothNeeds ? p.smoothNeeds : p.needs).map(held);
@@ -947,7 +1034,8 @@
           : last ? `${last.t} · you ${MOVES.find((m) => m.id === last.move).label} on ${last.piece}: “${esc(last.words.length > 70 ? last.words.slice(0, 69) + '…' : last.words)}”`
           : '18:28 · Claude opens the viva.';
         const other = scriptName() === 'smooth' ? 'real' : 'smooth';
-        return `<div class="row"><b>${SCRIPTS[scriptName()][0]}</b><button data-script="${other}" title="Switch script">⇄ ${other === 'real' ? 'as it happened' : 'illustrated'}</button><span style="flex:1"></span><button data-rp="0" title="start">⏮</button><button data-rp="-1" title="[">◀</button><span>${s}/${SCRIPT.length}</span><button data-rp="1" title="]">▶</button><button data-rp="end" title="end">⏭</button></div>
+        const source = scriptName() === 'smooth' ? (PARSED ? 'pieces from example-issue.md' : 'pieces built in (issue not loaded)') : 'pieces as they stood tonight';
+        return `<div class="cap" style="margin:0 0 4px;color:#8f8fb0">${source}</div><div class="row"><b>${SCRIPTS[scriptName()][0]}</b><button data-script="${other}" title="Switch script">⇄ ${other === 'real' ? 'as it happened' : 'illustrated'}</button><span style="flex:1"></span><button data-rp="0" title="start">⏮</button><button data-rp="-1" title="[">◀</button><span>${s}/${SCRIPT.length}</span><button data-rp="1" title="]">▶</button><button data-rp="end" title="end">⏭</button></div>
           <div class="cap">${cap}</div>${!S.free && nextStep ? `<div class="cap" style="color:#8f8fb0">next: ${nextStep.t} ${MOVES.find((m) => m.id === nextStep.move).label} on ${nextStep.piece}  ·  keys [ ]</div>` : ''}`;
       }
 
@@ -1080,6 +1168,10 @@
       document.getElementById('drawerBtn').onclick = () => { const d = document.getElementById('drawer'); d.hidden = !d.hidden; };
 
       replayTo(0);
+      // Load the theory issue; the illustrated viva then rebuilds its pieces from it, at the same step.
+      if (typeof fetch === 'function') {
+        fetch('issue.md').then((r) => (r.ok ? r.text() : null)).then((md) => { if (md) { PARSED = parseIssue(md); replayTo(S.step); } }).catch(() => {});
+      }
     </script>
   </body>
 </html>
