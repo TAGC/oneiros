@@ -218,8 +218,12 @@ expect(
   /✧#904 Magic works like pressure[\s\S]*?rejected/.test(sh),
   'shelf: closed not planned is rejected',
 );
+global.location.search = '';
 api.setShelf([]);
-expect(check('empty shelf').includes('No theory issues yet'), 'shelf: empty message');
+expect(
+  check('empty shelf').includes('The shelf is empty') && !/fixtures/.test(el('app').innerHTML),
+  'shelf: empty message',
+);
 
 console.log(errs.length ? 'ERRORS:\n' + errs.join('\n') : 'All checks passed.');
 process.exit(errs.length ? 1 : 0);

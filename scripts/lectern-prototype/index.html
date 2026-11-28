@@ -71,17 +71,39 @@
       /* Shelf: every theory by state, and Claude's suggested viva order. */
       .shelf { max-width: 980px; margin: 0 auto; padding: 18px 20px 120px; }
       .shelf h2 { font-size: 1.2rem; margin: 18px 0 8px; }
+      /* Empty and error states: one quiet card, centred, saying how a theory gets here. */
+      .sh-empty { max-width: 520px; margin: 56px auto 0; text-align: center; padding: 36px 28px 28px; background: var(--page); border: 1px solid var(--line); border-radius: 12px; }
+      .sh-empty .glyph { font-size: 44px; color: var(--link); opacity: 0.75; line-height: 1; }
+      .sh-empty h2 { font-size: 1.6rem; margin: 14px 0 6px; }
+      .sh-empty p { margin: 0 auto 6px; color: var(--mute); max-width: 40ch; }
+      .sh-empty .path { display: flex; justify-content: center; align-items: center; gap: 8px; flex-wrap: wrap; margin: 22px 0 18px; font-size: 0.85rem; }
+      .sh-empty .path span.step { border: 1px solid var(--line); border-radius: 99px; padding: 2px 12px; background: var(--soft); }
+      .sh-empty .path span.to { color: var(--mute); }
+      .sh-empty button { background: var(--soft); border: 1px solid var(--line); border-radius: 99px; padding: 4px 16px; font-size: 0.9rem; }
+      .sh-empty button:hover { border-color: var(--link); }
+      .sh-empty pre { text-align: left; white-space: pre-wrap; font: 0.8rem/1.4 var(--mono); color: var(--red); background: var(--soft); border-radius: var(--radius); padding: 8px 10px; margin: 12px 0 16px; }
       .shelf .note { font-size: 0.85rem; color: var(--mute); margin: 0 0 10px; }
-      .sh-th { border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 14px; margin-bottom: 8px; background: var(--page); display: grid; grid-template-columns: 1fr auto; gap: 2px 16px; }
-      .sh-th .t { font-family: var(--serif); font-size: 1.1rem; font-weight: 600; }
-      .sh-th .meta { grid-column: 1; font-size: 0.86rem; color: var(--mute); }
-      .sh-th .side { grid-column: 2; grid-row: 1 / span 4; text-align: right; display: grid; gap: 6px; align-content: start; justify-items: end; }
+      .sh-th { border: 1px solid var(--line); border-radius: 10px; padding: 14px 18px; margin-bottom: 10px; background: var(--page); display: grid; grid-template-columns: 1fr auto; gap: 4px 20px; align-items: start; transition: border-color 0.15s; }
+      .sh-th:hover { border-color: color-mix(in srgb, var(--link) 45%, var(--line)); }
+      .sh-th .t { font-family: var(--serif); font-size: 1.2rem; font-weight: 600; line-height: 1.25; display: flex; gap: 10px; align-items: baseline; }
+      .sh-th .num { font-family: var(--mono); font-size: 0.78rem; font-weight: 400; color: var(--mute); white-space: nowrap; }
+      .sh-th .meta { grid-column: 1; font-size: 0.88rem; color: var(--mute); }
+      .sh-th .rels { grid-column: 1; display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+      .sh-th .rel { font-size: 0.78rem; border: 1px solid var(--line); border-radius: 99px; padding: 0 9px; color: var(--mute); }
+      .sh-th .side { grid-column: 2; grid-row: 1 / span 4; display: grid; gap: 10px; align-content: space-between; justify-items: end; height: 100%; }
       .sh-th.fixture { border-style: dashed; }
-      .sh-th.closed { opacity: 0.7; }
-      .sh-th .moved { color: var(--amber, #c9892b); }
-      .sh-state { font-size: 0.8rem; border: 1px solid var(--line); border-radius: 99px; padding: 1px 8px; white-space: nowrap; }
-      .sh-order { border: 1px dashed var(--link); border-radius: var(--radius); padding: 10px 14px; margin: 8px 0 4px; }
-      .sh-order ol { margin: 6px 0 0; padding-left: 1.4em; }
+      .sh-th.closed { opacity: 0.65; }
+      .sh-th .moved { color: var(--open); }
+      .sh-th .mock { font-size: 0.78rem; font-style: italic; color: var(--mute); }
+      .sh-state { font-size: 0.78rem; border: 1px solid var(--line); border-radius: 99px; padding: 1px 10px; white-space: nowrap; color: var(--mute); }
+      .sh-state.promising { color: var(--link); border-color: color-mix(in srgb, var(--link) 50%, transparent); background: color-mix(in srgb, var(--link) 12%, transparent); }
+      .sh-state.accepted { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 50%, transparent); }
+      .sh-state.rejected { color: var(--red); border-color: color-mix(in srgb, var(--red) 40%, transparent); }
+      .sh-open { background: var(--link); color: var(--page); border: none; border-radius: 99px; padding: 6px 16px; font-size: 0.9rem; font-weight: 600; white-space: nowrap; transition: filter 0.15s, transform 0.15s; }
+      .sh-open:hover { filter: brightness(1.1); transform: translateX(2px); }
+      .sh-open:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
+      .sh-order { border: 1px solid color-mix(in srgb, var(--link) 40%, var(--line)); background: color-mix(in srgb, var(--link) 6%, var(--page)); border-radius: 10px; padding: 12px 18px; margin: 8px 0 4px; }
+      .sh-order ol { margin: 8px 0 0; padding-left: 1.4em; }
       .sh-order li { margin-bottom: 6px; }
       .sh-map { width: 100%; height: auto; background: var(--page); border: 1px solid var(--line); border-radius: var(--radius); }
       .sh-map .sh-node rect { fill: var(--soft); stroke: var(--line); stroke-width: 1.5; }
@@ -156,6 +178,7 @@
     <style>
       /* Replay bar: prototype chrome. */
       .replay { position: fixed; bottom: 16px; left: 16px; z-index: 30; background: #111; color: #fff; border-radius: 12px; padding: 8px 10px; font: 12px/1.4 var(--mono); box-shadow: 0 4px 20px #0006; max-width: 360px; }
+      .replay:empty { display: none; }
       .replay .row { display: flex; gap: 6px; align-items: center; }
       .replay button { background: #333; border: none; color: #fff; border-radius: 6px; padding: 3px 8px; font: inherit; }
       .replay .cap { margin-top: 6px; color: #cfcfe8; white-space: normal; }
@@ -610,6 +633,7 @@
         rule: '<path d="M12 3v18"/><path d="m19 8 3 8a5 5 0 0 1-6 0zV7"/><path d="M3 7h1a17 17 0 0 0 8-2 17 17 0 0 0 8 2h1"/><path d="m5 8 3 8a5 5 0 0 1-6 0zV7"/><path d="M7 21h10"/>',
         reading: '<path d="M12 5v16"/><path d="M20.001 19A2 2 0 0022 17V5a2 2 0 00-1.999-2L16 3.002A5 5 0 0012 5a5 5 0 00-4-2H4a2 2 0 00-2 2v12a2 2 0 001.999 2H8a5 5 0 014 2 5 5 0 014-2z"/>',
         readingAccepted: '<path d="M12 5v16"/><path d="m16 12 2 2 4-4"/><path d="M22 6V5a2 2 0 00-1.999-2L16 3.002A5 5 0 0012 5a5 5 0 00-4-2H4a2 2 0 00-2 2v12a2 2 0 001.999 2H8a5 5 0 014 2 5 5 0 014-2h4.001A2 2 0 0022 17v-1.344"/>',
+        help: '<circle cx="12" cy="12" r="10"/><path d="M9 9.5a3 2.5 0 016 0c0 2-2 2-3 3.5"/><path d="M12 17h.01"/>',
         accepted: '<path d="M20 6 9 17l-5-5"/>',
         objection: '<path d="m13 19 6-6"/><path d="M14.5 17.5 3.586 6.586A2 2 0 013 5.172V3h2.172a2 2 0 011.414.586L17.5 14.5"/><path d="m14.828 6.172 2.586-2.586A2 2 0 0118.828 3H21v2.172a2 2 0 01-.586 1.414l-2.586 2.586"/><path d="m16 16 4 4"/><path d="m19 21 2-2"/><path d="m5 14 4 4"/><path d="m5 21-2-2"/><path d="M7.5 16.5 4 20"/>',
       };
@@ -831,7 +855,7 @@
         const state = i.state === 'closed' ? (i.stateReason === 'completed' ? 'accepted' : 'rejected') : i.thumbs ? 'promising' : 'unreviewed';
         return { ...i, ...h, key: i.ref ?? `n${i.number}`, state, open: i.state !== 'closed', links: relations(i.body ?? ''), label: i.number ? `✧#${i.number}` : '✧',
           meta: [`${h.map ? `question map${h.maps ? ` for ${h.maps}` : ''}` : 'theory'} · ${h.verdict.toLowerCase()}`,
-            [n('held') && `${n('held')} held`, n('rule') && `${n('rule')} rules`, n('reading') && `${n('reading')} candidate answers`, overturns && `✘ ${overturns} overturns`].filter(Boolean).join(' · ') || 'no pieces parsed'] };
+            [n('held') && `${n('held')} held`, n('rule') && `${n('rule')} ${n('rule') === 1 ? 'rule' : 'rules'}`, n('reading') && `${n('reading')} candidate ${n('reading') === 1 ? 'answer' : 'answers'}`, overturns && `✘ ${overturns} overturns`].filter(Boolean).join(' · ') || 'no pieces parsed'] };
       }
       function shelfMap(list) {
         const W = 250, H = 40, pos = {};
@@ -884,17 +908,23 @@
       function shelfView() {
         const band = `<div class="band"><h1>Lectern</h1><span class="tag">Shelf · every theory by state</span><span class="sp"></span><span class="tag">${source() === 'fixtures' ? 'fixtures/shelf.json' : 'GitHub, kind:theory'}</span></div>`;
         if (!SHELF) return band + '<div class="shelf"><p class="mute">Loading…</p></div>';
-        if (SHELF.error) return band + `<div class="shelf"><p>Could not load the theories: ${esc(SHELF.error)}</p><p class="mute">Try <a href="?source=fixtures">?source=fixtures</a>.</p></div>`;
+        if (SHELF.error) return band + `<div class="shelf"><div class="sh-empty"><div class="glyph">${icon('help')}</div>
+          <h2>Could not load the theories</h2><p>The server asks GitHub for every issue labelled <span class="mono">kind:theory</span>, through <span class="mono">gh</span>.</p>
+          <pre>${esc(SHELF.error)}</pre><button data-reload>Try again</button></div></div>`;
         const list = SHELF.map(shelfEntry);
+        const REL = { rival: '⇄ rival of', builds: '↑ builds on', supersedes: '⤴ supersedes' };
         const th = (t) => `<div id="sh-${esc(t.key)}" class="sh-th ${t.mock ? 'fixture' : ''} ${t.open ? '' : 'closed'}">
-          <div class="t">${esc(t.label)} ${esc(t.title.replace(/^✧\s*/, ''))}</div>
+          <div class="t"><span>${esc(t.title.replace(/^✧\s*/, ''))}</span>${t.number ? `<span class="num">✧#${t.number}</span>` : ''}</div>
           ${t.meta.map((m) => `<div class="meta">${esc(m)}</div>`).join('')}
-          ${t.links.length ? `<div class="meta">${t.links.map((l) => `${{ rival: 'rival of', builds: 'builds on', supersedes: 'supersedes' }[l.kind]} ✧#${l.to}`).join(' · ')}</div>` : ''}
-          <div class="side"><span class="sh-state">${t.state === 'promising' ? '👍 ' : ''}${esc(t.state)}</span>
-            ${t.ref && !t.mock ? `<button data-viva="${esc(t.ref)}">open the viva →</button>` : '<span class="mute" style="font-size:.8rem">mock, no viva</span>'}</div>
+          ${t.links.length ? `<div class="rels">${t.links.map((l) => `<span class="rel">${REL[l.kind]} ✧#${l.to}</span>`).join('')}</div>` : ''}
+          <div class="side"><span class="sh-state ${esc(t.state)}">${t.state === 'promising' ? '👍 ' : ''}${esc(t.state)}</span>
+            ${t.ref && !t.mock ? `<button class="sh-open" data-viva="${esc(t.ref)}">Open the viva →</button>` : '<span class="mock">mock, no viva</span>'}</div>
         </div>`;
         const open = list.filter((t) => t.open), closed = list.filter((t) => !t.open);
-        if (!list.length) return band + `<div class="shelf"><p>No theory issues yet.</p><p class="mute">Run <span class="mono">/theorise</span>, or try <a href="?source=fixtures">?source=fixtures</a>.</p></div>`;
+        if (!list.length) return band + `<div class="shelf"><div class="sh-empty"><div class="glyph">${icon('reading')}</div>
+          <h2>The shelf is empty</h2><p>No theories yet. A theory lands here when <span class="mono">/theorise</span> posts it as an issue labelled <span class="mono">kind:theory</span>.</p>
+          <div class="path"><span class="step">unreviewed</span><span class="to">→</span><span class="step">👍 promising</span><span class="to">→</span><span class="step">viva</span></div>
+          <button data-reload>Check again</button></div></div>`;
         return band + `<div class="shelf">
             <div class="sh-order"><b>➡️ Suggested viva order</b> <span class="mute">A suggestion, not a decision. You pick.</span>${shelfOrder(list)}</div>
             <h2>Relations</h2>${shelfMap(list)}
@@ -959,14 +989,14 @@
       }
 
       document.addEventListener('click', (e) => {
-        const t = e.target.closest('[data-move],[data-send],[data-cancel],[data-confirm],[data-restart],[data-round],[data-shelf],[data-viva]');
+        const t = e.target.closest('[data-move],[data-send],[data-cancel],[data-confirm],[data-restart],[data-round],[data-shelf],[data-viva],[data-reload]');
         if (!t) return;
         if (t.dataset.move) chooseMove(t.dataset.move);
         else if (t.hasAttribute('data-send')) send();
         else if (t.hasAttribute('data-cancel')) closeModal();
         else if (t.hasAttribute('data-confirm')) { const c = document.querySelector('input[name=conf]:checked').value; closeModal(); act('accept', '', c); }
         else if (t.hasAttribute('data-restart')) { reset(); render(); }
-        else if (t.hasAttribute('data-shelf')) go(null);
+        else if (t.hasAttribute('data-shelf') || t.hasAttribute('data-reload')) go(null);
         else if (t.dataset.viva) go(t.dataset.viva);
         else if (t.hasAttribute('data-round')) { S.afterRound = !S.afterRound; render(); }
       });
