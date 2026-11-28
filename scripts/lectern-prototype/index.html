@@ -768,6 +768,51 @@
         const n = S.done ? S.pieces.length : S.cur + 1;
         return `<div class="band"><h1>Lectern</h1><button class="shelf-btn" data-shelf="1" title="Every theory, and which to viva next">← Shelf</button><span class="tag">Viva · ${esc(THEORY.title)} · maps ${THEORY.maps} · ${THEORY.verdict}</span><span class="sp"></span><span class="tag">${S.done ? 'close' : `piece ${n} of ${S.pieces.length}`}</span><span class="listening ${S.waiting ? 'busy' : ''}"><span class="dot"></span>${S.waiting ? 'Claude is reading…' : 'Claude is listening'}</span></div>`;
       }
+      // The viva comment, as it would be posted on the theory's issue (viva skill, step 5):
+      // each piece with its moves, named as the issue names it; the rulings quoted bare, Claude's
+      // readings kept apart; then what the body update would tick, strike and mark.
+      function vivaComment() {
+        const name = (p) => (p.kind === 'reading' ? `**${p.title}.**` : p.kind === 'side' ? '**Side finding.**' : `**${p.id}.**`);
+        const PHRASE = { ask: 'asked', challenge: 'challenged', stand: 'let stand after Claude’s rebuttal', correct: 'corrected the evidence', amend: 'amended', lean: 'leaned', refute: 'refuted', park: 'parked' };
+        const moves = (p) => {
+          const out = [];
+          for (const e of S.log.filter((x) => x.piece === p.id)) {
+            let w = e.move === 'accept'
+              ? (p.kind === 'side' ? 'opened as a question issue' : `accepted ${p.ruling || p.patched ? '' : 'Claude’s proposal '}at ${e.confidence}`)
+              : PHRASE[e.move];
+            if (e.move === 'refute' && !p.ruling) w = 'refuted, on Claude’s proposal';
+            if (e.move === 'challenge' && p.patched) w = 'challenged; the author conceded and patched it in the designer’s wording';
+            if (e.move === 'correct' && p.knocked?.length) w = `corrected the evidence (${p.knocked.map((l) => l.ref).join(', ')} knocked out)`;
+            const last = out[out.length - 1];
+            if (last && last.w === w) last.n++; else out.push({ w, n: 1 });
+          }
+          if (!out.length) return p.status === 'moot' ? 'Moot.' : 'Not reached.';
+          const t = out.map(({ w, n }) => (n > 1 ? `${w} ${n === 2 ? 'twice' : `${n} times`}` : w)).join(', then ');
+          return t[0].toUpperCase() + t.slice(1) + '.';
+        };
+        // Every time the designer's words ruled on the theory or corrected its evidence, in order.
+        const rulings = S.log.filter((e) => e.words && ['challenge', 'correct', 'amend', 'lean', 'refute'].includes(e.move)).flatMap((e) => {
+          const p = P(e.piece);
+          if (e.move === 'refute' && !p.ruling) return [];
+          const reading = p.reading && e.words === p.ruling ? ['', `Claude’s reading: ${p.reading}`] : [];
+          return ['', `${name(p)} ${PHRASE[e.move]}:`, '', `> ${e.words}`, ...reading];
+        });
+        const stale = S.pieces.filter((p) => p.wasStale && !['refuted', 'moot'].includes(p.status)).map((p) => p.id);
+        const tick = S.pieces.filter((p) => p.kind === 'reading' && p.status === 'accepted').map((p) => p.title);
+        const strike = S.pieces.filter((p) => p.status === 'refuted').map((p) => (p.kind === 'reading' ? p.title : p.id));
+        const amended = S.pieces.filter((p) => p.status === 'amended').map((p) => (p.kind === 'side' ? 'the side finding' : p.kind === 'reading' ? p.title : p.id));
+        return [
+          '**Viva, 27 Nov 2026.** The designer examined this map one piece at a time. Nothing here is landed.',
+          '', '## Pieces', '',
+          ...S.pieces.map((p) => `- ${name(p)} ${moves(p)}`),
+          '', '## Rulings', ...(rulings.length ? rulings : ['', 'None.']),
+          ...(stale.length ? ['', '## Stale', '', `Went stale in this viva: ${stale.join(', ')}. Offered: one defence round on the changed parts, then a short second viva.`] : []),
+          '', '## Body update', '',
+          `- Tick: ${tick.length ? tick.join(', ') : 'nothing'}.`,
+          `- Strike through, not deleted: ${strike.length ? strike.join(', ') : 'nothing'}.`,
+          `- Mark "Amended by the designer": ${amended.length ? amended.join(', ') : 'nothing'}.`,
+        ].join('\n');
+      }
       function closeView() {
         const t = {};
         S.pieces.forEach((p) => (t[p.status] = (t[p.status] || 0) + 1));
@@ -775,7 +820,7 @@
         const yes = S.pieces.filter((p) => ['accepted', 'refuted'].includes(p.status) && !p.ruling).map((p) => `<div><b class="mono">${p.id}</b> ${p.kind === 'side' ? 'Question issue opened, on Claude’s proposal' : `${p.status === 'refuted' ? 'Refuted' : 'Accepted'} Claude’s proposal${p.confidence ? `, ${p.confidence}` : ''}`}</div>`).join('');
         const readings = S.pieces.filter((p) => p.reading).map((p) => `<div><b class="mono">${p.id}</b> ${esc(p.reading)}</div>`).join('') || '<div class="mute">None.</div>';
         const stale = S.pieces.filter((p) => p.wasStale).map((p) => p.id);
-        const draft = ['Viva, 27 Nov 2026', '', ...S.pieces.map((p) => `- ${p.id}: ${p.status}${p.confidence ? ` (${p.confidence})` : ''}${p.ruling ? `\n  > ${p.ruling}` : ''}`)].join('\n');
+        const draft = vivaComment();
         return `<div class="close"><h2>Close</h2>
           <p>${['accepted', 'refuted', 'parked', 'leaned', 'moot'].map((k) => `${k} ${t[k] || 0}`).join(' · ')}</p>
           ${stale.length ? `<p>◌ Went stale in this viva: ${stale.join(', ')}. Offer: revise the map in your framing, one defence round, then a short second viva.</p>` : ''}
