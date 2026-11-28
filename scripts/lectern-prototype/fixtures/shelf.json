@@ -9,14 +9,14 @@
     "bodyFrom": "example"
   },
   {
-    "ref": null,
+    "ref": "theory-example",
     "mock": true,
     "number": 901,
     "title": "✧ Attention follows manifest force",
     "state": "open",
     "stateReason": null,
     "thumbs": true,
-    "body": "A **theory**, Claude's suggestion and not a decision. Defence: passed with corrections.\n\n**Relations:** rival of ✧#903.\n\n## Rules\n\n- **R1.** MOCK rule one.\n  - ⚠ *stretches* Attention (Tenet): mock.\n- **R2.** MOCK rule two.\n  - ✘ *overturns* Outburst (Tenet): mock."
+    "bodyFrom": "theory-example"
   },
   {
     "ref": null,

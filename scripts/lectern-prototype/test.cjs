@@ -36,7 +36,7 @@ global.window = { scrollTo() {} };
 globalThis.fetch = undefined;
 const run = new Function(
   src +
-    '\n;return { load, reset, act, openAcceptD, parseIssue, parseHeader, shelfView, render, dStage,' +
+    '\n;return { load, reset, act, openAcceptD, parseIssue, parseHeader, shelfView, render, dStage, vivaComment, parseRecord,' +
     ' setShelf: (v) => { SHELF = v; }, get S() { return S; }, get THEORY() { return THEORY; } };',
 );
 const api = run();
@@ -257,11 +257,90 @@ api.load(fromJson('example-landed'));
   check('landed issue');
 }
 
+// A theory, not a question map: new terms, new rules and answers by issue number.
+const tmd = fs.readFileSync(__dirname + '/fixtures/theory-example.md', 'utf8');
+const tp = api.parseIssue(tmd);
+const tby = (id) => tp.find((p) => p.id === id) ?? {};
+expect(
+  tp.map((p) => p.id).join(' ') === 'pull R1 R2 #182 #167',
+  `theory: ids ${tp.map((p) => p.id).join(' ')}`,
+);
+expect(
+  tp.map((p) => p.kind).join(' ') === 'term rule rule answer answer',
+  `theory: kinds ${tp.map((p) => p.kind).join(' ')}`,
+);
+expect(/How strongly/.test(tby('pull').says ?? ''), 'theory: the term keeps its definition');
+expect(
+  tby('#182').needs?.join() === 'R1' && tby('#167').needs?.join() === 'R2',
+  'theory: answers need their rules',
+);
+expect(
+  /strongest manifest force/.test(tby('#182').says ?? '') &&
+    /What draws Attention/.test(tby('#182').title ?? ''),
+  'theory: an answer keeps its title and its answer',
+);
+expect(tby('#167').lines?.length === 2, 'theory: #167 keeps its two source lines');
+expect(tby('R2').objection, 'theory: the open objection attaches to R2');
+const th = api.parseHeader(tmd);
+expect(
+  !th.map && th.verdict === 'Passed with open objections',
+  `theory: header ${JSON.stringify(th)}`,
+);
+api.load({
+  ref: 'theory-example',
+  number: null,
+  title: '✧ MOCK',
+  body: tmd,
+  url: null,
+  fixture: true,
+});
+{
+  const S = api.S;
+  const q = (id) => S.pieces.find((p) => p.id === id);
+  expect(
+    /Why no existing term fits/.test(check('theory at the start')),
+    'theory: the term shows why no existing term fits',
+  );
+  api.act('accept', '', 'Notion'); // pull
+  api.act('park'); // R1
+  api.act('refute', 'No.'); // R2: #167 needs it, so it goes moot
+  expect(q('#167').status === 'moot', 'theory: refuting R2 makes #167 moot');
+  api.act('accept', '', 'Tenet'); // #182 brings R1 with it
+  expect(
+    q('#182').status === 'accepted' && q('R1').status === 'accepted',
+    'theory: accepting #182 accepts R1',
+  );
+  expect(S.done, 'theory: the viva closes');
+  const draft = api.vivaComment();
+  check('theory close');
+  // The draft, posted, must read back as the same record.
+  const rec = api.parseRecord([draft]);
+  const got = Object.entries(rec.pieces)
+    .map(([id, r]) => `${id}:${r.status}`)
+    .sort()
+    .join(' ');
+  expect(
+    got === '#182:accepted R1:accepted R2:refuted pull:accepted',
+    `theory: record round trip ${got}`,
+  );
+}
+
 // The Shelf, from the fixture, as the server sends it (bodyFrom filled in).
 global.location.search = '?source=fixtures';
-api.setShelf(shelf.map((e) => (e.bodyFrom ? { ...e, body: md } : e)));
+api.setShelf(
+  shelf.map((e) =>
+    e.bodyFrom
+      ? { ...e, body: fs.readFileSync(`${__dirname}/fixtures/${e.bodyFrom}.md`, 'utf8') }
+      : e,
+  ),
+);
 const sh = check('shelf');
 expect(sh.includes('question map for #53 · reduced to a question'), 'shelf: Calm map meta');
+expect(
+  sh.includes('theory · passed with open objections') &&
+    sh.includes('1 new term · 2 rules · 2 answers'),
+  'shelf: theory meta',
+);
 expect(
   (sh.match(/class="sh-edge /g) ?? []).length === 2,
   'shelf: one rival and one builds-on edge',

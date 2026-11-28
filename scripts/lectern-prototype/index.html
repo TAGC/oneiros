@@ -280,7 +280,7 @@
       // writes them. Local only.
       // THEORY is filled from the issue when it loads (see load()).
       let THEORY = null;
-      const KIND_LABEL = { held: 'What held', reading: 'Candidate answer', rule: 'New rule' };
+      const KIND_LABEL = { held: 'What held', term: 'New term', rule: 'New rule', answer: 'Answer', reading: 'Candidate answer' };
       const MARK = { from: '✔', stretches: '⚠', needs: '🔗', overturns: '✘', open: '❓', attack: '⚔' };
 
 
@@ -328,8 +328,37 @@
           const needs = [...new Set([...idsIn(m[2]), ...lines.flatMap((l) => idsIn(l.ref + ' ' + l.text))])].filter((x) => x !== m[1]);
           pieces.push({ id: m[1], kind, says: plain(m[2]).replace(/\s*\([HR]\d+\)/g, ''), lines, needs });
         });
+        // A labelled sub-bullet ("*Answer:* …") feeds a field; the rest are source lines.
+        const labelled = (subs) => {
+          const lines = [], fields = {};
+          for (const sub of subs) {
+            const label = sub.match(/^\*([^*:]+):\*\s*(.*)$/);
+            if (label) fields[label[1].toLowerCase()] = plain(label[2]);
+            else { const l = parseLine(sub); if (l) lines.push(l); }
+          }
+          return { lines, fields };
+        };
+        const needsOf = (text, lines) => [...new Set([...idsIn(text), ...lines.filter((l) => l.word === 'needs').flatMap((l) => idsIn(l.ref))])];
         numbered('What held', 'held');
+        // A theory's new terms: "- **_term_.** definition", with "*Why no existing term fits:* …" beneath.
+        items(sections['New terms']).forEach(({ head, subs }) => {
+          const m = head.match(/^\*\*_(.+?)_\.\*\*\s*(.*)$/);
+          if (!m) return;
+          const { lines, fields } = labelled(subs);
+          const why = Object.entries(fields).find(([k]) => k.startsWith('why'))?.[1];
+          pieces.push({ id: m[1], kind: 'term', title: m[1], says: plain(m[2]), lines, needs: needsOf(m[2], lines), note: why ? `Why no existing term fits: ${why}` : null });
+        });
+        // A question map's Rules; a theory's New rules.
         numbered('Rules', 'rule');
+        numbered('New rules', 'rule');
+        // A theory's answers: "- [ ] **#182** title", with "*Answer:* …" and source lines beneath.
+        items(sections['Answers']).forEach(({ head, subs }) => {
+          const m = head.match(/^\[[ x]\]\s*\*\*(#\d+)\*\*\s*(.*)$/);
+          if (!m) return;
+          const { lines, fields } = labelled(subs);
+          const answer = fields.answer ?? '';
+          pieces.push({ id: m[1], kind: 'answer', title: plain(m[2]), says: answer.replace(/\s*\([HR]\d+\)/g, ''), lines, needs: needsOf(answer, lines) });
+        });
         items(sections['Candidate answers']).forEach(({ head, subs }, i) => {
           const m = head.match(/^\[[ x]\]\s*\*\*(?:(A\d+)\.\s*)?(.+?)\.\*\*\s*(?:\*([^*]+)\*)?\s*(.*)$/);
           if (!m) return;
@@ -350,7 +379,7 @@
         });
         // Open objections attach to the piece they name: "⚔ **Against R2: …**".
         items(sections['Open objections']).forEach(({ head, subs }) => {
-          const m = head.match(/^⚔\s*\*\*Against ([HRA]\d+):\s*(.+?)\*\*\s*(?:\*\(([^)]+)\)\*)?\s*(.*)$/u);
+          const m = head.match(/^⚔\s*\*\*Against (.+?):\s*(.+?)\*\*\s*(?:\*\(([^)]+)\)\*)?\s*(.*)$/u);
           if (!m) return;
           const target = pieces.find((q) => q.id === m[1]);
           const ans = subs.map((x) => x.match(/^\*Author, ([^:]+):\*\s*(.*)$/)).find(Boolean);
@@ -395,8 +424,10 @@
             const h = line.match(/^## (.+)$/);
             if (h) { section = h[1].trim(); continue; }
             if (section === 'Pieces') {
-              const m = line.match(/^- \*\*([HRA]\d+)\.[^*]*\*\*\s*(.+)$/);
-              if (!m) continue;
+              const m0 = line.match(/^- \*\*(.+?)\*\*\s*(.+)$/);
+              if (!m0) continue;
+              // "A1. Its name.", "H1.", "#182" or "term.": the id is what comes before the first dot.
+              const m = [null, m0[1].match(/^([HRA]\d+)\./)?.[1] ?? m0[1].replace(/\.$/, ''), m0[2]];
               const last = m[2].replace(/\.$/, '').split(', then ').pop().toLowerCase();
               const acc = last.match(/^accepted at (\w+)/);
               const status = acc ? 'accepted' : last.startsWith('refuted') ? 'refuted' : last.startsWith('amended') ? 'amended' : null;
@@ -419,7 +450,7 @@
       }
       function reset() {
         S = {
-          pieces: THEORY.pieces.map((q) => ({ ...q, lines: [...q.lines], note: [q.by, q.bill && `Bill: ${q.bill}`].filter(Boolean).join(' ') || null,
+          pieces: THEORY.pieces.map((q) => ({ ...q, lines: [...q.lines], note: q.note ?? ([q.by, q.bill && `Bill: ${q.bill}`].filter(Boolean).join(' ') || null),
             status: 'todo', ruling: null, confidence: null, reading: null })),
           cur: 0, log: [], thread: [], challenged: null, waiting: false, move: null, done: false, afterRound: false, aim: null,
         };
@@ -523,7 +554,7 @@
         } else if (move === 'accept') {
           p.status = 'accepted'; p.confidence = conf;
           const brought = needed(p).filter((id) => !['accepted', 'amended'].includes(P(id).status));
-          brought.forEach((id) => { P(id).status = 'accepted'; P(id).confidence = conf; });
+          brought.forEach((id) => { P(id).status = 'accepted'; P(id).confidence = conf; P(id).broughtBy = p.id; });
           say([`Accepted${conf ? ` at ${conf}` : ''}.` + (brought.length ? ` Also accepted with it: ${brought.join(', ')}.` : '')]);
           advance(t);
         } else if (move === 'park') {
@@ -577,7 +608,7 @@
       // each piece with its moves, named as the issue names it; the rulings quoted bare, Claude's
       // readings kept apart; then what the body update would tick, strike and mark.
       function vivaComment() {
-        const name = (p) => (p.kind === 'reading' ? `**${p.id}. ${p.title}.**` : `**${p.id}.**`);
+        const name = (p) => (p.kind === 'reading' ? `**${p.id}. ${p.title}.**` : p.kind === 'answer' ? `**${p.id}**` : `**${p.id}.**`);
         const PHRASE = { ask: 'asked', challenge: 'challenged', stand: 'let stand after Claude’s rebuttal', correct: 'corrected the evidence', amend: 'amended', lean: 'leaned', refute: 'refuted', park: 'parked' };
         const moves = (p) => {
           const out = [];
@@ -589,6 +620,8 @@
             const last = out[out.length - 1];
             if (last && last.w === w) last.n++; else out.push({ w, n: 1 });
           }
+          // Accepted along with a piece that needs it: say so, or the record would miss it.
+          if (p.broughtBy && p.status === 'accepted') out.push({ w: `accepted at ${p.confidence} with ${p.broughtBy}`, n: 1 });
           if (!out.length) return p.recorded ? `As recorded on ${p.recorded.date}.` : p.status === 'moot' ? 'Moot.' : 'Not reached.';
           const t = out.map(({ w, n }) => (n > 1 ? `${w} ${n === 2 ? 'twice' : `${n} times`}` : w)).join(', then ');
           return t[0].toUpperCase() + t.slice(1) + '.';
@@ -600,7 +633,7 @@
           return ['', `${name(p)} ${PHRASE[e.move]}:`, '', `> ${e.words}`, ...reading];
         });
         const stale = S.pieces.filter((p) => p.wasStale && !['refuted', 'moot'].includes(p.status)).map((p) => p.id);
-        const tick = S.pieces.filter((p) => p.kind === 'reading' && p.status === 'accepted').map((p) => p.id);
+        const tick = S.pieces.filter((p) => ['reading', 'answer'].includes(p.kind) && p.status === 'accepted').map((p) => p.id);
         const strike = S.pieces.filter((p) => p.status === 'refuted').map((p) => p.id);
         const amended = S.pieces.filter((p) => p.status === 'amended').map((p) => p.id);
         return [
@@ -672,7 +705,7 @@
         return 'viva';
       }
       // Kind marks as Lucide icons (ISC licence, as on the wiki's Quality styles page), paths inlined:
-      // held shield, rule scale, reading book-open, objection swords.
+      // held shield, term tag, rule scale, answer message-square-text, reading book-open, objection swords.
       // A check only once a piece is accepted; accepted held claims and readings get shield-check and book-open-check.
       const LUCIDE = {
         held: '<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/>',
@@ -682,6 +715,8 @@
         readingAccepted: '<path d="M12 5v16"/><path d="m16 12 2 2 4-4"/><path d="M22 6V5a2 2 0 00-1.999-2L16 3.002A5 5 0 0012 5a5 5 0 00-4-2H4a2 2 0 00-2 2v12a2 2 0 001.999 2H8a5 5 0 014 2 5 5 0 014-2h4.001A2 2 0 0022 17v-1.344"/>',
         help: '<circle cx="12" cy="12" r="10"/><path d="M9 9.5a3 2.5 0 016 0c0 2-2 2-3 3.5"/><path d="M12 17h.01"/>',
         refresh: '<path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/>',
+        term: '<path d="M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z"/><circle cx="7.5" cy="7.5" r=".5" fill="currentColor"/>',
+        answer: '<path d="M22 17a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 21.286V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2z"/><path d="M7 11h10"/><path d="M7 15h6"/><path d="M7 7h8"/>',
         accepted: '<path d="M20 6 9 17l-5-5"/>',
         objection: '<path d="m13 19 6-6"/><path d="M14.5 17.5 3.586 6.586A2 2 0 013 5.172V3h2.172a2 2 0 011.414.586L17.5 14.5"/><path d="m14.828 6.172 2.586-2.586A2 2 0 0118.828 3H21v2.172a2 2 0 01-.586 1.414l-2.586 2.586"/><path d="m16 16 4 4"/><path d="m19 21 2-2"/><path d="m5 14 4 4"/><path d="m5 21-2-2"/><path d="M7.5 16.5 4 20"/>',
       };
@@ -748,7 +783,7 @@
         const knocked = (p.knocked ?? []).length ? `<div class="d-hint" style="margin-top:6px">Knocked out by your correction:</div>${knockedHtml(p)}` : '';
         const atk = knocked + (p.objection ? `<div class="d-attack">⚔ <b>attack</b> <span class="mute">(${esc(p.objection.who)})</span> ${esc(p.objection.text)}<br><span class="mute">Author: ${esc(p.objection.answer)}.</span></div>` : '');
         return `<div class="d-card"><h3>Evidence <span class="mute" style="font-size:.85rem;font-family:var(--sans)">what the piece rests on and costs</span></h3>
-          ${ev}${atk}
+          ${ev || '<div class="mute" style="font-size:.9rem">No source lines.</div>'}${atk}
           ${p.note ? `<div class="mute" style="font-size:.9rem;margin-top:6px">${esc(p.note)}</div>` : ''}
           ${p.play ? `<div class="play"><b>IN PLAY</b> ${esc(p.play)}</div>` : ''}</div>`;
       }
@@ -903,7 +938,7 @@
         const state = i.state === 'closed' ? (i.stateReason === 'completed' ? 'accepted' : 'rejected') : i.thumbs ? 'promising' : 'unreviewed';
         return { ...i, ...h, key: i.ref ?? `n${i.number}`, state, open: i.state !== 'closed', links: relations(i.body ?? ''), label: i.number ? `✧#${i.number}` : '✧',
           meta: [`${h.map ? `question map${h.maps ? ` for ${h.maps}` : ''}` : 'theory'} · ${h.verdict.toLowerCase()}`,
-            [n('held') && `${n('held')} held`, n('rule') && `${n('rule')} ${n('rule') === 1 ? 'rule' : 'rules'}`, n('reading') && `${n('reading')} candidate ${n('reading') === 1 ? 'answer' : 'answers'}`, overturns && `✘ ${overturns} overturns`].filter(Boolean).join(' · ') || 'no pieces parsed'] };
+            [n('held') && `${n('held')} held`, n('term') && `${n('term')} new ${n('term') === 1 ? 'term' : 'terms'}`, n('rule') && `${n('rule')} ${n('rule') === 1 ? 'rule' : 'rules'}`, n('answer') && `${n('answer')} ${n('answer') === 1 ? 'answer' : 'answers'}`, n('reading') && `${n('reading')} candidate ${n('reading') === 1 ? 'answer' : 'answers'}`, overturns && `✘ ${overturns} overturns`].filter(Boolean).join(' · ') || 'no pieces parsed'] };
       }
       function shelfMap(list) {
         const W = 250, H = 40, pos = {};
@@ -966,7 +1001,7 @@
           ${t.meta.map((m) => `<div class="meta">${esc(m)}</div>`).join('')}
           ${t.links.length ? `<div class="rels">${t.links.map((l) => `<span class="rel">${REL[l.kind]} ✧#${l.to}</span>`).join('')}</div>` : ''}
           <div class="side"><span class="sh-state ${esc(t.state)}">${t.state === 'promising' ? '👍 ' : ''}${esc(t.state)}</span>
-            ${t.ref && !t.mock ? `<button class="sh-open" data-viva="${esc(t.ref)}">Open the viva →</button>` : '<span class="mock">mock, no viva</span>'}</div>
+            ${t.ref ? `<button class="sh-open" data-viva="${esc(t.ref)}">Open the viva →</button>` : '<span class="mock">mock, no viva</span>'}</div>
         </div>`;
         const open = list.filter((t) => t.open), closed = list.filter((t) => !t.open);
         if (!list.length) return band + `<div class="shelf"><div class="sh-empty"><div class="glyph">${icon('reading')}</div>
