@@ -192,6 +192,14 @@ for (let n = 0; n <= VIVA.length; n++) {
   }
 }
 
+// H1's first two lines share a label: aiming at one must light up only that one.
+play(0);
+api.S.aim = { label: '✔ from Mood (Tenet)', text: 'x', line: 0 };
+expect(
+  (check('aim one of two same-labelled lines').match(/class="d-ev aimed/g) ?? []).length === 1,
+  'aim: two lines with one label both lit',
+);
+
 // The accept dialog must not pre-select a confidence.
 play(3);
 api.openAcceptD();

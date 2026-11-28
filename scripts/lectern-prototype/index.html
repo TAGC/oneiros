@@ -602,7 +602,9 @@
       const D_GAME = { ask: 'press' };
       const D_NAME = (id) => MOVES.find((m) => m.id === id).label;
       const statements = (p) => says(p).split(/(?<=[.:!?”])\s+(?=[A-Z“])/).filter(Boolean);
-      const aimIs = (label) => S.aim && S.aim.label === label;
+      // Two source lines can share a label (two quotes from one page), so a line's aim also matches its index.
+      const aimIs = (label, line = null) => !!S.aim && S.aim.label === label && (S.aim.line ?? null) === line;
+      const lineOf = (el) => (el.dataset.line ? Number(el.dataset.line) : null);
       const bill = (p) => ['from', 'stretches', 'needs', 'overturns', 'open'].map((w) => [w, p.lines.filter((l) => l.word === w).length]).filter(([, n]) => n).map(([w, n]) => `${MARK[w]} ${n} ${WORD[w]}`).join(' · ');
       // The move Claude's pick suggests, read from its first word. Shown only beside the move made.
       function pickMove(p) {
@@ -698,7 +700,7 @@
           const label = `${MARK[l.word]} ${WORD[l.word]}${l.ref ? ` ${l.ref}` : ''}`;
           const text = l.text || l.ref;
           const i = p.lines.indexOf(l);
-          return `<div class="d-ev ${aimIs(label) ? 'aimed' : ''}"><div data-aim="${esc(label)}" data-aimtext="${esc(text)}" data-line="${i}" title="Aim your next move at this line">${lineHtml(l)}</div>
+          return `<div class="d-ev ${aimIs(label, i) ? 'aimed' : ''}"><div data-aim="${esc(label)}" data-aimtext="${esc(text)}" data-line="${i}" title="Aim your next move at this line">${lineHtml(l)}</div>
             <div class="acts"><button class="d-mini" data-dispute="${esc(label)}" data-aimtext="${esc(text)}" data-line="${i}" ${allowed(p).includes('correct') && !S.waiting ? '' : 'disabled'} title="That page is wrong, or I never agreed that">correct the evidence</button></div></div>`;
         }).join('');
         const knocked = (p.knocked ?? []).length ? `<div class="d-hint" style="margin-top:6px">Knocked out by your correction:</div>${knockedHtml(p)}` : '';
@@ -818,7 +820,7 @@
           if (!allowed(cur()).includes('ask')) return;
           S.aim = { label: 'Pit', text: `${cur().id} against ${t.dataset.pit}` }; S.move = 'ask';
         } else if (t.hasAttribute('data-unaim')) S.aim = null;
-        else S.aim = aimIs(t.dataset.aim) ? null : { label: t.dataset.aim, text: t.dataset.aimtext, ...(t.dataset.line ? { line: Number(t.dataset.line) } : {}) };
+        else S.aim = aimIs(t.dataset.aim, lineOf(t)) ? null : { label: t.dataset.aim, text: t.dataset.aimtext, ...(t.dataset.line ? { line: Number(t.dataset.line) } : {}) };
         render();
       });
 
@@ -1024,7 +1026,7 @@
         if (!S.done && !S.waiting && (e.key === 'j' || e.key === 'k')) {
           const els = [...document.querySelectorAll('[data-aim]')];
           if (!els.length) return;
-          const i = els.findIndex((el) => aimIs(el.dataset.aim));
+          const i = els.findIndex((el) => aimIs(el.dataset.aim, lineOf(el)));
           const step = e.key === 'j' ? 1 : -1;
           const el = i < 0 ? els[step > 0 ? 0 : els.length - 1] : els[(i + step + els.length) % els.length];
           S.aim = { label: el.dataset.aim, text: el.dataset.aimtext, ...(el.dataset.line ? { line: Number(el.dataset.line) } : {}) };
