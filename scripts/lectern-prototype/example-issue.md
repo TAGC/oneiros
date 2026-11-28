@@ -37,12 +37,12 @@ New rules the readings need or carry. Everything below cites them by number.
 
 The pages do not decide between these. Each bill is on the same terms.
 
-- [ ] **It rests as Calm.** *Proposed by the Occam examiner, round 2, and adopted by the author.* The excess joins the will. The circle grows, the lobe cannot, so the new area is [Calm](https://tagc.github.io/oneiros/wiki/calm/).
+- [ ] **A1. It rests as Calm.** *Proposed by the Occam examiner, round 2, and adopted by the author.* The excess joins the will. The circle grows, the lobe cannot, so the new area is [Calm](https://tagc.github.io/oneiros/wiki/calm/).
   - *How it plays:* an ally touches you with Joy while you are at your mood capacity for Joy. Your Joy lobe does not grow; your [ring](https://tagc.github.io/oneiros/wiki/ring/) does, in Calm's white. Hit a being made of Joy with Hate and it grows larger and calmer.
   - 🔗 *needs* R1. It also carries R2 and R3, which no answer needs.
   - *Bill:* R1's ✘ overturn of [Force](https://tagc.github.io/oneiros/wiki/force/) and its ⚠ stretch; every spell feeds its target; Calm becomes cheap, a short road to [Wonder](https://tagc.github.io/oneiros/wiki/wonder/).
 
-- [ ] **It leaves as ambient emotion.** *The author's own reading from round 1.* The excess never joins the mood. It hangs at the will as [ambient emotion](https://tagc.github.io/oneiros/wiki/ambient-emotion/).
+- [ ] **A2. It leaves as ambient emotion.** *The author's own reading from round 1.* The excess never joins the mood. It hangs at the will as [ambient emotion](https://tagc.github.io/oneiros/wiki/ambient-emotion/).
   - *How it plays:* Joy on an ally at their cap spills around them, stays Joy, and eats a Grief [aura](https://tagc.github.io/oneiros/wiki/aura/) nearby. Nobody gets calmer.
   - ✔ *from* [Ambient emotion](https://tagc.github.io/oneiros/wiki/ambient-emotion/) (Tenet): "feeling no will holds".
   - ⚠ *stretches* [Ambient emotion](https://tagc.github.io/oneiros/wiki/ambient-emotion/) (Tenet): the page lists its sources; this adds one.
@@ -50,7 +50,7 @@ The pages do not decide between these. Each bill is on the same terms.
   - ✘ *overturns* four landing lines: "joins its mood", "what you send, they carry", "grows the target's circle", and "On hit, a bolt joins the target's mood" (closed #153).
   - *In play, it costs:* a new term for the excess; ambient emotion after every such spell; two opposite [touches](https://tagc.github.io/oneiros/wiki/touch/) on a will at its caps annihilate on it.
 
-- [ ] **It harms its target.** *Raised by the Occam examiner in the final round.* As the Force page is written: the excess damages the will.
+- [ ] **A3. It harms its target.** *Raised by the Occam examiner in the final round.* As the Force page is written: the excess damages the will.
   - *How it plays:* the wrong emotion is a weapon against single-feeling beings.
   - ✔ *from* [Force](https://tagc.github.io/oneiros/wiki/force/) (Tenet): "all of it is excess, so beings made of one feeling are fragile to any other". The only reading that keeps this line whole.
   - 🔗 *needs* a new rule: how excess turns into [Coherence](https://tagc.github.io/oneiros/wiki/coherence/) damage, and how much.

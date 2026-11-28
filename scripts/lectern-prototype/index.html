@@ -319,7 +319,7 @@
           needs: ['Held'], pick: { text: 'Park. It stands or falls with the Calm reading; decide that first.', conf: 'Notion' },
         },
         {
-          id: 'Calm', kind: 'reading', title: 'The excess rests as Calm',
+          id: 'Calm', issueId: 'A1', kind: 'reading', title: 'The excess rests as Calm',
           says: 'A spell lands on a will that cannot move that way any further. Its force still joins the will. The circle grows, the lobe does not. That force circles at rest: Calm.',
           staleSays: 'A spell brings force moving as an emotion. The target cannot move that way any further. The force still joins the will, but it cannot keep that motion, so it circles at rest: Calm.',
           // In the illustrated viva the reading cites R1; its source lines live on R1.
@@ -340,7 +340,7 @@
           needs: ['Held'], pick: { text: 'Lean only. Do not accept until you have seen all three readings.', conf: 'Notion' },
         },
         {
-          id: 'Ambient', kind: 'reading', title: 'The excess leaves as ambient emotion',
+          id: 'Ambient', issueId: 'A2', kind: 'reading', title: 'The excess leaves as ambient emotion',
           says: 'The excess never joins the mood. It hangs at the will as ambient emotion, and so does the difference when a mood capacity falls.',
           staleSays: 'A spell brings force moving as an emotion. The target cannot move that way any further. So that force never joins the will. It keeps its motion and hangs at the target as ambient emotion.',
           lines: [
@@ -354,7 +354,7 @@
           needs: ['Held'], pick: { text: 'Park until reading three.', conf: 'Notion' },
         },
         {
-          id: 'Harm', kind: 'reading', title: 'The excess harms its target',
+          id: 'Harm', issueId: 'A3', kind: 'reading', title: 'The excess harms its target',
           says: 'As the Force page is written: the excess harms its target.',
           staleSays: 'Force the target cannot move with does not rest and does not spill. It strains the will. The target loses Coherence.',
           lines: [
@@ -408,8 +408,7 @@
       // issue format alone has to carry them: What held (H1…), Rules (R1…), Candidate answers and
       // Open objections. What the issue does not hold stays in PIECES as the session's own data:
       // Claude's picks, the stale re-expressions, short titles for H and R, and the side finding.
-      // Gap found: candidate answers have no ids in the issue, so the prototype names them by order.
-      const READING_IDS = ['Calm', 'Ambient', 'Harm'];
+      // Candidate answers carry ids A1, A2 in the issue ("- [ ] **A1. Its name.**").
       const WORDS = { from: 'from', stretches: 'stretches', needs: 'needs', overturns: 'overturns' };
       const MARK_WORD = { '✔': 'from', '⚠': 'stretches', '🔗': 'needs', '✘': 'overturns', '❓': 'open', '⚔': 'attack' };
       const plain = (t) => t.replace(/\[([^\]]+)\]\([^)]+\)/g, '$1').replace(/\*\*|\*/g, '').trim();
@@ -452,7 +451,7 @@
         numbered('What held', 'held');
         numbered('Rules', 'rule');
         items(sections['Candidate answers']).forEach(({ head, subs }, i) => {
-          const m = head.match(/^\[[ x]\]\s*\*\*(.+?)\.\*\*\s*(?:\*([^*]+)\*)?\s*(.*)$/);
+          const m = head.match(/^\[[ x]\]\s*\*\*(?:(A\d+)\.\s*)?(.+?)\.\*\*\s*(?:\*([^*]+)\*)?\s*(.*)$/);
           if (!m) return;
           const lines = [], extra = {};
           for (const sub of subs) {
@@ -466,12 +465,12 @@
             const l = parseLine(sub);
             if (l) lines.push(l);
           }
-          pieces.push({ id: READING_IDS[i] ?? `A${i + 1}`, kind: 'reading', title: plain(m[1]), says: plain(m[3]), by: m[2] ? plain(m[2]) : null,
+          pieces.push({ id: m[1] ?? `A${i + 1}`, kind: 'reading', title: plain(m[2]), says: plain(m[4]), by: m[3] ? plain(m[3]) : null,
             lines, needs: lines.filter((l) => l.word === 'needs' && /^[HR]\d+$/.test(l.ref)).map((l) => l.ref), ...extra });
         });
         // Open objections attach to the piece they name: "⚔ **Against R2: …**".
         items(sections['Open objections']).forEach(({ head, subs }) => {
-          const m = head.match(/^⚔\s*\*\*Against ([HR]\d+|[A-Z][a-z]+):\s*(.+?)\*\*\s*(?:\*\(([^)]+)\)\*)?\s*(.*)$/u);
+          const m = head.match(/^⚔\s*\*\*Against ([HRA]\d+):\s*(.+?)\*\*\s*(?:\*\(([^)]+)\)\*)?\s*(.*)$/u);
           if (!m) return;
           const target = pieces.find((q) => q.id === m[1]);
           const ans = subs.map((x) => x.match(/^\*Author, ([^:]+):\*\s*(.*)$/)).find(Boolean);
@@ -534,11 +533,11 @@
       const SMOOTH_SCRIPT = [
         { t: '18:28', piece: 'H1', move: 'challenge', words: 'A lobe isn’t an amount of force. Emotions are motions of the will, so the cap is on how much of the will can move that way.',
           aim: { label: 'Statement 1', text: 'Mood capacity caps a lobe of the mood, and a lobe is an amount of force.' },
-          reply: ['✔ The pages agree with you. Force (Tenet): “Force is the amount of a will’s motion”; “Emotions are force’s motions, and Calm is force circling at rest.”', 'Conceded and patched: the piece now uses your wording. The wiki is untouched.', 'Reach: framing. #53 becomes “what happens to motion a will cannot make”. Stale: R1, R2, R3, Calm, Ambient, Harm. Re-expressed by Claude, not examined; accept is closed on them.'],
+          reply: ['✔ The pages agree with you. Force (Tenet): “Force is the amount of a will’s motion”; “Emotions are force’s motions, and Calm is force circling at rest.”', 'Conceded and patched: the piece now uses your wording. The wiki is untouched.', 'Reach: framing. #53 becomes “what happens to motion a will cannot make”. Stale: R1, R2, R3, A1, A2, A3. Re-expressed by Claude, not examined; accept is closed on them.'],
           patch: { says: 'A lobe is how much of the will’s force is moving as that emotion. Mood capacity caps how much of it can move that way at once.',
             lines: [L('from', 'Force (Tenet)', '“Force is the amount of a will’s motion”'), L('from', 'Force (Tenet)', '“Emotions are force’s motions, and Calm is force circling at rest.”'), L('from', 'Material (Tenet)', '“Material is force in a particular motion”'), L('stretches', 'Mood capacity (Tenet)', 'defined for “you” only, not things or creatures')],
             reading: 'a lobe is how much of the will’s force moves as that emotion; mood capacity caps how much can move that way at once.' },
-          stale: ['R1', 'R2', 'R3', 'Calm', 'Ambient', 'Harm'] },
+          stale: ['R1', 'R2', 'R3', 'A1', 'A2', 'A3'] },
         { t: '18:29', piece: 'H1', move: 'accept', words: 'Accept.', conf: 'Tenet',
           reply: ['Accepted at Tenet, in your wording. It brings one stretch with it: mood capacity is defined for “you” only.'] },
         { t: '18:30', piece: 'H2', move: 'ask', words: 'Walk me through a case: I recount a Fear memory into a bead while my Fear is at its cap.',
@@ -555,21 +554,21 @@
           reply: ['✔ The page agrees: it notes you have not confirmed this account.', 'Knocks out: ✔ from Mood capacity. Left of the piece: the Ablaze line, and a clause no page gives.', 'A doubt about where a rule came from is a question issue, or a matter for canon-audit. Record it? Say so in chat.'] },
         { t: '18:35', piece: 'R3', move: 'refute', words: 'Refute. It rests on an account of burning I never agreed.',
           reply: ['Struck, with your reason. Nothing else falls.', 'One question: is the reason itself a rule to record? It reads as a doubt about provenance, so the suggestion is a canon-audit note, not a rule.'] },
-        { t: '18:36', piece: 'Calm', move: 'challenge', words: 'Calm can’t be where the excess goes. Calm is force at rest, not something a spell brings.',
+        { t: '18:36', piece: 'A1', move: 'challenge', words: 'Calm can’t be where the excess goes. Calm is force at rest, not something a spell brings.',
           aim: { label: 'Statement 3', text: 'The force still joins the will, but it cannot keep that motion, so it circles at rest: Calm.' },
           reply: ['Rebuttal, from the pages: ✔ Force (Tenet): “Emotions are force’s motions, and Calm is force circling at rest.”', 'Under this reading the spell’s force arrives but cannot keep its motion, so it circles at rest. By that line, that is Calm.', '✔ Calm (Notion): “the part of the circle not pinched towards any emotion”.', 'Replied once. Your ruling: refute, correct the evidence, or let it stand. (Amend waits: the piece is stale.)'] },
-        { t: '18:37', piece: 'Calm', move: 'stand', words: '',
+        { t: '18:37', piece: 'A1', move: 'stand', words: '',
           reply: ['It stands as written. Your move on the piece.'] },
-        { t: '18:38', piece: 'Calm', move: 'lean', words: 'Lean against. Adding Joy to a will at its Joy cap shouldn’t make it calmer.',
+        { t: '18:38', piece: 'A1', move: 'lean', words: 'Lean against. Adding Joy to a will at its Joy cap shouldn’t make it calmer.',
           reply: ['Lean against noted, in your words. It decides nothing.', '✔ Your reading is right: the Joy lobe stays the same and only Calm grows, so Joy’s share of the circle falls.', '❓ No page says what a spell does at the cap either way. Mood capacity covers only a stimulus: “a wolf’s snarl makes you no more afraid”.'] },
-        { t: '18:39', piece: 'Ambient', move: 'ask', words: 'How do these two differ for Joy cast on an ally at their Joy cap?',
-          aim: { label: 'Pit', text: 'Ambient against Calm' },
+        { t: '18:39', piece: 'A2', move: 'ask', words: 'How do these two differ for Joy cast on an ally at their Joy cap?',
+          aim: { label: 'Pit', text: 'A2 against A1' },
           reply: ['Calm: the ally’s ring grows in Calm. They feel no more Joy, and are calmer.', 'Ambient: the Joy never joins. It spills around them, stays Joy, and can eat a Grief aura nearby. Nobody gets calmer.', 'Bills: Calm overturns one line; Ambient overturns the same line and four landing lines. The pages do not decide between them.'] },
-        { t: '18:40', piece: 'Ambient', move: 'ask', words: 'Walk me through two opposite touches on a will at both caps.',
+        { t: '18:40', piece: 'A2', move: 'ask', words: 'Walk me through two opposite touches on a will at both caps.',
           reply: ['1. Under this reading both touches stop at the cap and hang at the will as ambient emotion.', '2. ✔ Held and manifest (Tenet): “Held feeling never annihilates; manifest feeling does.” So the pair annihilates on the target, into lucidity.', '3. ✘ That overturns the landing line “even alongside its opposite”.', 'It is on this reading’s bill, from Occam in round 2. The theory is unchanged.'] },
-        { t: '18:41', piece: 'Ambient', move: 'park', words: 'Park.',
+        { t: '18:41', piece: 'A2', move: 'park', words: 'Park.',
           reply: ['Parked. No lean on Ambient.'] },
-        { t: '18:42', piece: 'Harm', move: 'park', words: 'Park. This one belongs with #161 more than #53.',
+        { t: '18:42', piece: 'A3', move: 'park', words: 'Park. This one belongs with #161 more than #53.',
           reply: ['Parked. ✔ The defence agrees: Occam placed the harm reading with #161. Noted for the revised map.'] },
         { t: '18:43', piece: 'Side', move: 'ask', words: 'What would the question be?',
           reply: ['Draft, as a conflict: “What happens when burning or recounting would put a will’s force above its maximum Coherence?”', 'Kind: conflict. Area: World. Page: Force. Related: #53.', 'Open it with this wording, change the wording, or park?'] },
@@ -581,7 +580,7 @@
       // Each script has its own piece order and opening: tonight R1 was folded into Calm, and the
       // rules came after the readings; the illustrated viva follows the skill's order.
       const SCRIPTS = {
-        smooth: ['Illustrated viva', SMOOTH_SCRIPT, ['H1', 'H2', 'R1', 'R2', 'R3', 'Calm', 'Ambient', 'Harm', 'Side'], SMOOTH_OPENING],
+        smooth: ['Illustrated viva', SMOOTH_SCRIPT, ['H1', 'H2', 'R1', 'R2', 'R3', 'A1', 'A2', 'A3', 'Side'], SMOOTH_OPENING],
         real: ['Tonight’s viva, as it happened', REAL_SCRIPT, ['Held', 'Calm', 'Ambient', 'Harm', 'R2', 'R3', 'Side'], OPENING],
       };
       const scriptName = () => { const s = new URLSearchParams(location.search).get('script'); return SCRIPTS[s] ? s : 'smooth'; };
@@ -609,8 +608,10 @@
       let S;
       function reset() {
         S = {
-          pieces: SCRIPTS[scriptName()][2].map((id) => PIECES.find((p) => p.id === id)).map((hand) => {
+          pieces: SCRIPTS[scriptName()][2].map((id) => PIECES.find((p) => p.id === id || p.issueId === id)).map((hand0) => {
             const smooth = scriptName() === 'smooth';
+            // The illustrated viva names readings by the issue's ids (A1…); tonight's used words.
+            const hand = smooth && hand0.issueId ? { ...hand0, id: hand0.issueId, smoothNeeds: hand0.smoothNeeds } : hand0;
             // From the issue when it loaded; the session's own data (pick, staleSays, H/R titles) stays.
             const fromIssue = smooth && PARSED?.find((q) => q.id === hand.id);
             if (fromIssue) {
