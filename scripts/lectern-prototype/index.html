@@ -381,9 +381,40 @@
 
       // ---------- State, in memory. ----------
       let S;
-      // Build the session from a loaded issue: { ref, number, title, body, url, fixture }.
+      // The record a viva leaves on the issue: its comment ("**Viva, <date>.**", then "## Pieces" with
+      // one line per piece). A piece's last move there decides: accepted, refuted or amended are
+      // recorded; parked, leaned and asked pieces come back. A later viva overrides an earlier one.
+      function parseRecord(comments = []) {
+        const rec = { date: null, pieces: {}, stale: [] };
+        for (const c of comments) {
+          const date = c.match(/^\*\*Viva, ([^.]+)\.\*\*/)?.[1];
+          if (!date) continue;
+          rec.date = date;
+          let section = null;
+          for (const line of c.split('\n')) {
+            const h = line.match(/^## (.+)$/);
+            if (h) { section = h[1].trim(); continue; }
+            if (section === 'Pieces') {
+              const m = line.match(/^- \*\*([HRA]\d+)\.[^*]*\*\*\s*(.+)$/);
+              if (!m) continue;
+              const last = m[2].replace(/\.$/, '').split(', then ').pop().toLowerCase();
+              const acc = last.match(/^accepted at (\w+)/);
+              const status = acc ? 'accepted' : last.startsWith('refuted') ? 'refuted' : last.startsWith('amended') ? 'amended' : null;
+              if (status) rec.pieces[m[1]] = { status, confidence: acc ? acc[1][0].toUpperCase() + acc[1].slice(1) : null, date };
+              else delete rec.pieces[m[1]];
+            }
+            if (section === 'Stale') {
+              const m = line.match(/^Went stale in this viva: ([^.]+)\./);
+              if (m) rec.stale = m[1].split(/,\s*/).map((x) => x.trim());
+            }
+          }
+        }
+        return rec;
+      }
+      // Build the session from a loaded issue: { ref, number, title, body, url, state, stateReason, comments, fixture }.
       function load(issue) {
-        THEORY = { ...parseHeader(issue.body), ref: issue.ref, number: issue.number, url: issue.url, fixture: issue.fixture, title: issue.title.replace(/^✧\s*/, ''), pieces: parseIssue(issue.body) };
+        THEORY = { ...parseHeader(issue.body), ref: issue.ref, number: issue.number, url: issue.url, fixture: issue.fixture, title: issue.title.replace(/^✧\s*/, ''), pieces: parseIssue(issue.body),
+          record: parseRecord(issue.comments), landed: issue.state === 'closed' && issue.stateReason === 'completed' };
         reset();
       }
       function reset() {
@@ -392,14 +423,23 @@
             status: 'todo', ruling: null, confidence: null, reading: null })),
           cur: 0, log: [], thread: [], challenged: null, waiting: false, move: null, done: false, afterRound: false, aim: null,
         };
+        // What earlier vivas recorded stays recorded; what went stale then waits stale.
+        const rec = THEORY.record;
+        S.pieces.forEach((p) => {
+          const r = rec.pieces[p.id];
+          if (r) { p.status = r.status; p.confidence = r.confidence; p.recorded = r; }
+          else if (rec.stale.includes(p.id)) { p.status = 'stale'; p.wasStale = true; }
+        });
         const count = (k) => S.pieces.filter((p) => p.kind === k).length;
         const parts = [[count('held'), 'claim that held', 'claims that held'], [count('rule'), 'rule', 'rules'], [count('reading'), 'candidate answer', 'candidate answers']]
           .filter(([n]) => n).map(([n, one, many]) => `${n} ${n === 1 ? one : many}`);
         S.thread.push({ who: 'claude', kind: 'reply', piece: null, t: now(), lines: [
           `Viva open on “${THEORY.title}”${THEORY.maps ? `, a question map for ${THEORY.maps}` : ''}. ${THEORY.verdict}.`,
           S.pieces.length ? `${S.pieces.length} pieces, in order: ${parts.join(', ')}.` : 'No pieces found on the issue.',
+          ...(rec.date ? [`From the viva of ${rec.date}: recorded ${Object.keys(rec.pieces).join(', ') || 'nothing'}${rec.stale.length ? `; stale since then ${rec.stale.join(', ')}` : ''}. The rest comes back.`] : []),
         ] });
-        if (S.pieces.length) present(0, now()); else S.done = true;
+        const first = S.pieces.findIndex((p) => p.status === 'todo' || p.status === 'stale');
+        if (first >= 0) present(first, now()); else S.done = true;
       }
       const P = (id) => S.pieces.find((p) => p.id === id);
       const cur = () => S.pieces[S.cur];
@@ -549,7 +589,7 @@
             const last = out[out.length - 1];
             if (last && last.w === w) last.n++; else out.push({ w, n: 1 });
           }
-          if (!out.length) return p.status === 'moot' ? 'Moot.' : 'Not reached.';
+          if (!out.length) return p.recorded ? `As recorded on ${p.recorded.date}.` : p.status === 'moot' ? 'Moot.' : 'Not reached.';
           const t = out.map(({ w, n }) => (n > 1 ? `${w} ${n === 2 ? 'twice' : `${n} times`}` : w)).join(', then ');
           return t[0].toUpperCase() + t.slice(1) + '.';
         };
@@ -625,6 +665,8 @@
       function dStage(q) {
         const i = S.pieces.indexOf(q);
         if (!S.done && i === S.cur) return 'viva';
+        // Recorded on the issue by an earlier viva, and landed once the issue closed as completed.
+        if (q.recorded && q.status === q.recorded.status) return THEORY.landed && q.status !== 'refuted' ? 'landed' : 'recorded';
         if (q.status === 'accepted') return 'accepted';
         if (q.wasStale && !['refuted', 'moot'].includes(q.status)) return S.afterRound ? 'viva' : 'round';
         return 'viva';
@@ -664,8 +706,8 @@
           S.afterRound ? ['here', 'Viva', 'second viva, on the changed parts', at('viva')] : [S.done ? 'past' : 'here', 'Viva', S.done ? 'closed' : 'you are here', at('viva')],
           [S.afterRound ? 'past' : 'later', 'Defence round', S.afterRound ? 'run on the changed parts' : 'offered at the close, on the changed parts', at('round')],
           ['later', 'Accepted in this viva', 'not recorded, not landed', at('accepted')],
-          ['later', 'Recorded on the issue', THEORY.number ? `#${THEORY.number}, only when you say “post”` : 'a fixture: nothing to post to', ''],
-          ['later', 'Landed', 'only on your go-ahead', ''],
+          ['later', 'Recorded on the issue', THEORY.record.date ? `from the viva of ${THEORY.record.date}` : THEORY.number ? `#${THEORY.number}, only when you say “post”` : 'a fixture: nothing to post to', at('recorded')],
+          ['later', 'Landed', THEORY.landed ? 'issue closed as completed' : 'only on your go-ahead', at('landed')],
         ];
         const roundBtn = S.done && S.pieces.some((q) => q.wasStale) ? `<div style="text-align:right;margin-top:6px"><button data-round>${S.afterRound ? '← Back to the close' : 'Show the board after the defence round →'}</button></div>` : '';
         return `<div class="d-track">${stages.map(([c, t, sub, toks]) => `<div class="d-stage ${c}"><div class="d-head"><span class="pip"></span><b>${t}</b></div><small>${esc(sub)}</small><div class="d-toks">${toks}</div></div>`).join('')}</div>${roundBtn}
@@ -834,7 +876,7 @@
       const source = () => (param('source') === 'fixtures' ? 'fixtures' : 'github');
       // Bottom bar: where the theory came from, and a way to start the viva again.
       function sourceBar() {
-        const from = THEORY.fixture ? `fixture ${THEORY.ref}.md` : `issue #${THEORY.number}, from GitHub`;
+        const from = THEORY.fixture ? `fixture ${THEORY.ref}` : `issue #${THEORY.number}, from GitHub`;
         return `<div class="row"><b>${esc(from)}</b><span style="flex:1"></span><button data-restart title="Start the viva again">⟲ restart</button></div>
           <div class="cap">Claude’s replies are canned placeholders. Nothing is posted or recorded.</div>`;
       }

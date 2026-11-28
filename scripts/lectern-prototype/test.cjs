@@ -36,7 +36,7 @@ global.window = { scrollTo() {} };
 globalThis.fetch = undefined;
 const run = new Function(
   src +
-    '\n;return { load, reset, act, openAcceptD, parseIssue, parseHeader, shelfView, render,' +
+    '\n;return { load, reset, act, openAcceptD, parseIssue, parseHeader, shelfView, render, dStage,' +
     ' setShelf: (v) => { SHELF = v; }, get S() { return S; }, get THEORY() { return THEORY; } };',
 );
 const api = run();
@@ -208,6 +208,54 @@ expect(
   /disabled>accept/.test(el('modal').innerHTML),
   'accept not disabled before a confidence is chosen',
 );
+
+// An issue that already had a viva: its record comes back as stages, not as a fresh start.
+const fromJson = (name) => {
+  const j = JSON.parse(fs.readFileSync(`${__dirname}/fixtures/${name}.json`, 'utf8'));
+  return { ...j, ref: name, number: null, body: md, url: null, fixture: true };
+};
+api.load(fromJson('example-posted'));
+{
+  const S = api.S;
+  const q = (id) => S.pieces.find((p) => p.id === id);
+  const stage = (id) => api.dStage(q(id));
+  expect(
+    q('H1').status === 'amended' && q('H2').status === 'accepted' && q('H2').confidence === 'Tenet',
+    'record: H1 amended, H2 accepted at Tenet',
+  );
+  expect(q('R3').status === 'refuted', 'record: R3 refuted');
+  expect(
+    ['H1', 'H2', 'R3'].every((id) => stage(id) === 'recorded'),
+    `record: H1 H2 R3 at Recorded, got ${['H1', 'H2', 'R3'].map(stage)}`,
+  );
+  expect(
+    q('R1').status === 'stale' && q('A1').status === 'stale',
+    'record: R1 and A1 come back stale',
+  );
+  expect(
+    ['R2', 'A2', 'A3'].every((id) => q(id).status === 'todo'),
+    'record: parked pieces come back to the viva',
+  );
+  expect(
+    S.pieces[S.cur].id === 'R1' && !S.done,
+    `record: the viva starts at R1, not ${S.pieces[S.cur]?.id}`,
+  );
+  const h = check('posted issue');
+  expect(
+    /Recorded on the issue[\s\S]*?H1[\s\S]*?Landed/.test(h),
+    'record: H1 drawn under Recorded',
+  );
+}
+api.load(fromJson('example-landed'));
+{
+  const q = (id) => api.S.pieces.find((p) => p.id === id);
+  expect(
+    api.dStage(q('H1')) === 'landed' && api.dStage(q('H2')) === 'landed',
+    'landed: accepted and amended pieces land when the issue closes as completed',
+  );
+  expect(api.dStage(q('R3')) === 'recorded', 'landed: a struck piece stays at Recorded');
+  check('landed issue');
+}
 
 // The Shelf, from the fixture, as the server sends it (bodyFrom filled in).
 global.location.search = '?source=fixtures';
