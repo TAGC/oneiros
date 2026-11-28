@@ -76,11 +76,14 @@
       .sh-empty .glyph { font-size: 44px; color: var(--link); opacity: 0.75; line-height: 1; }
       .sh-empty h2 { font-size: 1.6rem; margin: 14px 0 6px; }
       .sh-empty p { margin: 0 auto 6px; color: var(--mute); max-width: 40ch; }
-      .sh-empty .path { display: flex; justify-content: center; align-items: center; gap: 8px; flex-wrap: wrap; margin: 22px 0 18px; font-size: 0.85rem; }
-      .sh-empty .path span.step { border: 1px solid var(--line); border-radius: 99px; padding: 2px 12px; background: var(--soft); }
-      .sh-empty .path span.to { color: var(--mute); }
-      .sh-empty button { background: var(--soft); border: 1px solid var(--line); border-radius: 99px; padding: 4px 16px; font-size: 0.9rem; }
-      .sh-empty button:hover { border-color: var(--link); }
+      /* The way a theory comes in, as a quiet stepper: dots on a line, labels beneath. Not clickable. */
+      .sh-empty .path { list-style: none; display: grid; grid-template-columns: repeat(3, 1fr); margin: 26px 0 24px; padding: 0; position: relative; }
+      .sh-empty .path::before { content: ''; position: absolute; top: 5px; left: 16.7%; right: 16.7%; border-top: 1px dashed var(--line); }
+      .sh-empty .path li { display: grid; justify-items: center; gap: 6px; font-size: 0.82rem; color: var(--mute); position: relative; }
+      .sh-empty .path li::before { content: ''; width: 11px; height: 11px; border-radius: 50%; background: var(--page); border: 2px solid var(--line); }
+      .sh-empty .path li:last-child::before { border-color: var(--link); }
+      .sh-empty button { background: transparent; color: var(--link); border: 1px solid color-mix(in srgb, var(--link) 55%, transparent); border-radius: 8px; padding: 6px 16px; font-size: 0.9rem; font-weight: 600; display: inline-flex; gap: 8px; align-items: center; }
+      .sh-empty button:hover { background: color-mix(in srgb, var(--link) 12%, transparent); }
       .sh-empty pre { text-align: left; white-space: pre-wrap; font: 0.8rem/1.4 var(--mono); color: var(--red); background: var(--soft); border-radius: var(--radius); padding: 8px 10px; margin: 12px 0 16px; }
       .shelf .note { font-size: 0.85rem; color: var(--mute); margin: 0 0 10px; }
       .sh-th { border: 1px solid var(--line); border-radius: 10px; padding: 14px 18px; margin-bottom: 10px; background: var(--page); display: grid; grid-template-columns: 1fr auto; gap: 4px 20px; align-items: start; transition: border-color 0.15s; }
@@ -634,6 +637,7 @@
         reading: '<path d="M12 5v16"/><path d="M20.001 19A2 2 0 0022 17V5a2 2 0 00-1.999-2L16 3.002A5 5 0 0012 5a5 5 0 00-4-2H4a2 2 0 00-2 2v12a2 2 0 001.999 2H8a5 5 0 014 2 5 5 0 014-2z"/>',
         readingAccepted: '<path d="M12 5v16"/><path d="m16 12 2 2 4-4"/><path d="M22 6V5a2 2 0 00-1.999-2L16 3.002A5 5 0 0012 5a5 5 0 00-4-2H4a2 2 0 00-2 2v12a2 2 0 001.999 2H8a5 5 0 014 2 5 5 0 014-2h4.001A2 2 0 0022 17v-1.344"/>',
         help: '<circle cx="12" cy="12" r="10"/><path d="M9 9.5a3 2.5 0 016 0c0 2-2 2-3 3.5"/><path d="M12 17h.01"/>',
+        refresh: '<path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/>',
         accepted: '<path d="M20 6 9 17l-5-5"/>',
         objection: '<path d="m13 19 6-6"/><path d="M14.5 17.5 3.586 6.586A2 2 0 013 5.172V3h2.172a2 2 0 011.414.586L17.5 14.5"/><path d="m14.828 6.172 2.586-2.586A2 2 0 0118.828 3H21v2.172a2 2 0 01-.586 1.414l-2.586 2.586"/><path d="m16 16 4 4"/><path d="m19 21 2-2"/><path d="m5 14 4 4"/><path d="m5 21-2-2"/><path d="M7.5 16.5 4 20"/>',
       };
@@ -910,7 +914,7 @@
         if (!SHELF) return band + '<div class="shelf"><p class="mute">Loading…</p></div>';
         if (SHELF.error) return band + `<div class="shelf"><div class="sh-empty"><div class="glyph">${icon('help')}</div>
           <h2>Could not load the theories</h2><p>The server asks GitHub for every issue labelled <span class="mono">kind:theory</span>, through <span class="mono">gh</span>.</p>
-          <pre>${esc(SHELF.error)}</pre><button data-reload>Try again</button></div></div>`;
+          <pre>${esc(SHELF.error)}</pre><button data-reload>${icon('refresh')} Try again</button></div></div>`;
         const list = SHELF.map(shelfEntry);
         const REL = { rival: '⇄ rival of', builds: '↑ builds on', supersedes: '⤴ supersedes' };
         const th = (t) => `<div id="sh-${esc(t.key)}" class="sh-th ${t.mock ? 'fixture' : ''} ${t.open ? '' : 'closed'}">
@@ -923,8 +927,8 @@
         const open = list.filter((t) => t.open), closed = list.filter((t) => !t.open);
         if (!list.length) return band + `<div class="shelf"><div class="sh-empty"><div class="glyph">${icon('reading')}</div>
           <h2>The shelf is empty</h2><p>No theories yet. A theory lands here when <span class="mono">/theorise</span> posts it as an issue labelled <span class="mono">kind:theory</span>.</p>
-          <div class="path"><span class="step">unreviewed</span><span class="to">→</span><span class="step">👍 promising</span><span class="to">→</span><span class="step">viva</span></div>
-          <button data-reload>Check again</button></div></div>`;
+          <ol class="path" aria-label="How a theory comes to a viva"><li>posted, unreviewed</li><li>your 👍: promising</li><li>viva</li></ol>
+          <button data-reload>${icon('refresh')} Check again</button></div></div>`;
         return band + `<div class="shelf">
             <div class="sh-order"><b>➡️ Suggested viva order</b> <span class="mute">A suggestion, not a decision. You pick.</span>${shelfOrder(list)}</div>
             <h2>Relations</h2>${shelfMap(list)}
