@@ -104,14 +104,6 @@ const VIVA = [
   { piece: 'H2', move: 'ask', words: 'Walk me through a Fear memory.' },
   { piece: 'H2', move: 'accept', conf: 'Tenet' },
   { piece: 'R1', move: 'park' },
-  { piece: 'R2', move: 'park' },
-  {
-    piece: 'R3',
-    move: 'correct',
-    words: 'I never confirmed that account.',
-    aim: () => ({ label: 'line', text: 'x', line: lineOf('Mood capacity (Tenet)') }),
-  },
-  { piece: 'R3', move: 'refute', words: 'It rests on an account I never agreed.' },
   { piece: 'A1', move: 'lean', words: 'Lean against.' },
   {
     piece: 'A2',
@@ -121,6 +113,14 @@ const VIVA = [
   },
   { piece: 'A2', move: 'park' },
   { piece: 'A3', move: 'park' },
+  { piece: 'R2', move: 'park' },
+  {
+    piece: 'R3',
+    move: 'correct',
+    words: 'I never confirmed that account.',
+    aim: () => ({ label: 'line', text: 'x', line: lineOf('Mood capacity (Tenet)') }),
+  },
+  { piece: 'R3', move: 'refute', words: 'It rests on an account I never agreed.' },
 ];
 const play = (n) => {
   api.load(issue);
@@ -132,6 +132,28 @@ const play = (n) => {
     api.act(s.move, s.words ?? '', s.conf ?? null);
   }
 };
+
+// A map is examined like a thesis: what held, then each answer after its rules; leftovers last.
+api.load(issue);
+expect(
+  api.S.pieces.map((p) => p.id).join(' ') === 'H1 H2 R1 A1 A2 A3 R2 R3',
+  `order: ${api.S.pieces.map((p) => p.id).join(' ')}`,
+);
+expect(
+  api.S.pieces.map((p) => p.group ?? '-').join(' ') === '- - A1 A1 A2 A3 loose loose',
+  `groups: ${api.S.pieces.map((p) => p.group ?? '-').join(' ')}`,
+);
+expect(
+  /Coherence damage/.test(api.S.pieces.find((p) => p.id === 'A3').missing ?? ''),
+  'A3 shows its missing rule',
+);
+const board = check('grouped board');
+expect(
+  /class="d-grp">A1<[\s\S]*?R1[\s\S]*?class="d-grp">A2</.test(board) &&
+    board.includes('needed by no answer') &&
+    board.includes('R?'),
+  'board: groups, the loose group and R?',
+);
 
 // The whole viva, then its close.
 play(VIVA.length);

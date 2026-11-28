@@ -212,6 +212,10 @@
       .d-toks .d-chip { font-size: 0.72rem; padding: 2px 8px; border-radius: 8px; white-space: nowrap; max-width: 100%; }
       .d-toks .d-chip .nd { display: block; margin-left: 1.4em; }
       .d-toks .d-chip .nd:empty { display: none; }
+      /* Groups in a map's Viva stage: a thin labelled rule, no box. */
+      .d-toks .d-grp { align-self: stretch; display: flex; align-items: center; gap: 6px; margin: 8px 0 0; font: 0.66rem var(--mono); letter-spacing: 0.06em; color: var(--mute); }
+      .d-toks .d-grp::after { content: ''; flex: 1; border-top: 1px solid var(--line); }
+      .d-toks .d-chip.missing { border: 1px dashed var(--mute); color: var(--mute); background: transparent; }
       .d-chip .km { display: inline-block; width: 1.1em; text-align: center; vertical-align: -0.15em; }
       .d-chip .km svg { display: block; margin: auto; }
       .d-chip.st-accepted { background: color-mix(in srgb, var(--ok) 14%, var(--page)); border-color: var(--ok); }
@@ -444,9 +448,37 @@
       }
       // Build the session from a loaded issue: { ref, number, title, body, url, state, stateReason, comments, fixture }.
       function load(issue) {
-        THEORY = { ...parseHeader(issue.body), ref: issue.ref, number: issue.number, url: issue.url, fixture: issue.fixture, title: issue.title.replace(/^✧\s*/, ''), pieces: parseIssue(issue.body),
+        const head = parseHeader(issue.body);
+        const parsed = parseIssue(issue.body);
+        THEORY = { ...head, ref: issue.ref, number: issue.number, url: issue.url, fixture: issue.fixture, title: issue.title.replace(/^✧\s*/, ''),
+          pieces: head.map ? mapOrder(parsed) : parsed,
           record: parseRecord(issue.comments), landed: issue.state === 'closed' && issue.stateReason === 'completed' };
         reset();
+      }
+      // A question map is examined like a thesis: the shared ground first (what held), then each
+      // candidate answer as a chapter, its rules just before it, since refuting a rule makes the
+      // answer moot. A rule several answers need comes once, before the first. A rule no answer
+      // needs is a leftover, put last in a group of its own. Each piece gets its group: the id of
+      // its answer, "loose", or none for what held.
+      function mapOrder(pieces) {
+        const by = (id) => pieces.find((q) => q.id === id);
+        const out = pieces.filter((q) => q.kind === 'held').map((q) => ({ ...q, group: null }));
+        const placed = new Set(out.map((q) => q.id));
+        const rulesOf = (q, seen = new Set()) => q.needs.flatMap((id) => {
+          const r = by(id);
+          if (!r || r.kind !== 'rule' || seen.has(id)) return [];
+          seen.add(id);
+          return [...rulesOf(r, seen), r];
+        });
+        for (const a of pieces.filter((q) => q.kind === 'reading')) {
+          for (const r of rulesOf(a)) if (!placed.has(r.id)) { out.push({ ...r, group: a.id }); placed.add(r.id); }
+          // A rule the answer needs but nobody wrote ("🔗 needs a new rule: …"): drawn as a dashed R?.
+          const missing = a.lines.find((l) => l.word === 'needs' && !/^([HR]\d+|✧#\d+)/.test(l.ref));
+          out.push({ ...a, group: a.id, missing: missing ? [missing.ref, missing.text].filter(Boolean).join(': ') : null });
+          placed.add(a.id);
+        }
+        for (const q of pieces) if (!placed.has(q.id)) out.push({ ...q, group: 'loose' });
+        return out;
       }
       function reset() {
         S = {
@@ -735,10 +767,22 @@
       }
       function dTrack() {
         const at = (s) => S.pieces.filter((q) => dStage(q) === s).map(dToken).join('');
+        // The Viva stage of a question map, in groups: what held, then each answer after its rules.
+        const atViva = () => {
+          if (!THEORY.map) return at('viva');
+          let last;
+          return S.pieces.filter((q) => dStage(q) === 'viva').map((q) => {
+            let h = '';
+            if (q.group !== last && q.group) h += `<div class="d-grp">${q.group === 'loose' ? 'needed by no answer' : esc(q.group)}</div>`;
+            last = q.group;
+            if (q.missing) h += `<span class="d-chip missing" title="${esc(`Needs a rule nobody has written: ${q.missing}`)}"><span class="km">${icon('rule')}</span> R?</span>`;
+            return h + dToken(q);
+          }).join('');
+        };
         const stages = [
           // Always empty: every piece arrives written and defended. Kept as one greyed stage for the verdict.
           ['past', 'Written and defended', THEORY.verdict.toLowerCase(), ''],
-          S.afterRound ? ['here', 'Viva', 'second viva, on the changed parts', at('viva')] : [S.done ? 'past' : 'here', 'Viva', S.done ? 'closed' : 'you are here', at('viva')],
+          S.afterRound ? ['here', 'Viva', 'second viva, on the changed parts', atViva()] : [S.done ? 'past' : 'here', 'Viva', S.done ? 'closed' : 'you are here', atViva()],
           [S.afterRound ? 'past' : 'later', 'Defence round', S.afterRound ? 'run on the changed parts' : 'offered at the close, on the changed parts', at('round')],
           ['later', 'Accepted in this viva', 'not recorded, not landed', at('accepted')],
           ['later', 'Recorded on the issue', THEORY.record.date ? `from the viva of ${THEORY.record.date}` : THEORY.number ? `#${THEORY.number}, only when you say “post”` : 'a fixture: nothing to post to', at('recorded')],
