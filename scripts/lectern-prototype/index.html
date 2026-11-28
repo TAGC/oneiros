@@ -118,66 +118,11 @@
       .compose textarea { flex: 1; min-height: 42px; resize: vertical; padding: 8px; border-radius: var(--radius); border: 1px solid var(--line); background: var(--page); }
       .send { background: var(--link); color: var(--page); border: none; border-radius: var(--radius); padding: 0 16px; font-weight: 600; }
 
-      /* Variant A: desk. */
-      .a-wrap { max-width: 980px; margin: 0 auto; padding: 18px; display: grid; gap: 14px; }
-      .a-rail { display: flex; flex-wrap: wrap; gap: 6px; }
-      .a-chip { font-family: var(--mono); font-size: 0.82rem; border: 1px solid var(--line); background: var(--page); padding: 3px 8px; border-radius: 99px; }
-      .a-chip.now { border-color: var(--link); box-shadow: 0 0 0 2px color-mix(in srgb, var(--link) 30%, transparent); }
-      .a-card { background: var(--page); border: 1px solid var(--line); border-radius: 10px; padding: 22px 26px; }
-      .a-card .kind { font-family: var(--mono); font-size: 0.78rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--mute); }
-      .a-card h2 { font-size: 1.7rem; margin: 2px 0 8px; }
-      .a-card .says { font-family: var(--serif); font-size: 1.2rem; margin-bottom: 12px; }
-      .a-claude { background: var(--soft); border: 1px solid var(--line); border-radius: 10px; padding: 14px 18px; min-height: 64px; }
-      .a-claude .who { font-family: var(--mono); font-size: 0.75rem; color: var(--mute); letter-spacing: 0.08em; }
-      .a-bar { background: var(--page); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; margin-bottom: 70px; }
-
-      /* Variant B: graph. */
-      .b-wrap { display: grid; grid-template-columns: 1fr 400px; gap: 0; min-height: calc(100vh - 52px); }
-      .b-left { padding: 16px 20px; display: grid; align-content: start; gap: 10px; }
-      .b-bill { display: flex; gap: 22px; flex-wrap: wrap; font-size: 0.92rem; }
-      .b-bill .bar { display: inline-block; height: 8px; border-radius: 4px; vertical-align: middle; margin: 0 6px; }
-      .b-svg { width: 100%; height: auto; background: var(--page); border: 1px solid var(--line); border-radius: 10px; }
-      .b-svg .col { font-family: var(--mono); font-size: 11px; fill: var(--mute); letter-spacing: 0.1em; }
-      .b-svg .edge { fill: none; stroke: var(--line); stroke-width: 2; }
-      .b-svg .edge.falls { stroke: var(--red); stroke-dasharray: 5 4; }
-      .b-svg .node rect { fill: var(--soft); stroke: var(--line); stroke-width: 1.5; }
-      .b-svg .node text { font-family: var(--sans); font-size: 12px; fill: var(--ink); }
-      .b-svg .node .nid { font-family: var(--mono); font-weight: 600; font-size: 12px; }
-      .b-svg .node { cursor: pointer; }
-      .b-svg .node.now rect { stroke: var(--link); stroke-width: 3; }
-      .b-svg .node.accepted rect { fill: color-mix(in srgb, var(--ok) 22%, var(--page)); stroke: var(--ok); }
-      .b-svg .node.amended rect { fill: color-mix(in srgb, var(--link) 18%, var(--page)); }
-      .b-svg .node.refuted rect { fill: color-mix(in srgb, var(--red) 18%, var(--page)); stroke: var(--red); }
-      .b-svg .node.stale rect { stroke: var(--open); stroke-dasharray: 4 3; }
-      .b-svg .node.moot { opacity: 0.35; }
-      .b-svg .node.parked rect, .b-svg .node.leaned rect { fill: var(--page); stroke-dasharray: 2 3; }
-      .b-svg .node.falls rect { stroke: var(--red); stroke-width: 2.5; }
-      .b-svg .node.preview rect { stroke: var(--ink); stroke-width: 2; }
-      .b-cap { min-height: 1.4em; font-size: 0.92rem; }
-      .b-panel { background: var(--page); border-left: 1px solid var(--line); padding: 18px; display: grid; align-content: start; gap: 12px; padding-bottom: 90px; }
-      .b-panel h2 { font-size: 1.4rem; }
-      .b-note { font-size: 0.85rem; background: var(--soft); padding: 6px 10px; border-radius: var(--radius); }
-      .b-legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 0.82rem; color: var(--mute); }
-
-      /* Variant C: document and thread. */
-      .c-wrap { display: grid; grid-template-columns: 1fr 420px; min-height: calc(100vh - 52px); }
-      .c-doc { padding: 22px 34px 100px; max-width: 760px; }
-      .c-doc h2 { font-size: 1.05rem; font-family: var(--mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--mute); margin: 22px 0 6px; }
-      .c-legend { font-size: 0.85rem; color: var(--mute); margin: 6px 0 10px; }
-      .c-piece { border-left: 3px solid var(--line); padding: 6px 12px; margin: 6px 0; border-radius: 0 var(--radius) var(--radius) 0; }
-      .c-piece.now { border-left-color: var(--link); background: var(--page); box-shadow: 0 1px 6px #0002; padding: 12px 16px; }
-      .c-piece.future { opacity: 0.6; }
-      .c-piece .row { display: flex; gap: 10px; align-items: baseline; cursor: pointer; }
-      .c-piece .row .t { font-family: var(--serif); font-size: 1.12rem; flex: 1; }
-      .c-piece .chip { font-size: 0.78rem; font-family: var(--mono); }
-      .c-thread { background: var(--soft); border-left: 1px solid var(--line); display: grid; grid-template-rows: 1fr auto; height: calc(100vh - 52px); position: sticky; top: 0; }
-      .c-msgs { overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
       .msg { padding: 8px 12px; border-radius: 10px; max-width: 92%; font-size: 0.93rem; }
       .msg.claude { background: var(--page); border: 1px solid var(--line); align-self: flex-start; }
       .msg.you { background: color-mix(in srgb, var(--link) 16%, var(--page)); align-self: flex-end; }
       .msg.present { background: transparent; border: 1px dashed var(--line); align-self: stretch; color: var(--mute); }
       .msg .who { font-family: var(--mono); font-size: 0.7rem; color: var(--mute); letter-spacing: 0.08em; display: block; }
-      .c-composer { padding: 12px 14px 80px; border-top: 1px solid var(--line); background: var(--page); }
 
       /* Close view, shared. */
       .close { max-width: 900px; margin: 18px auto; background: var(--page); border: 1px solid var(--line); border-radius: 10px; padding: 22px 26px; }
@@ -190,20 +135,15 @@
       .modal .conf { display: flex; gap: 14px; margin: 12px 0; flex-wrap: wrap; }
       .modal .row { display: flex; justify-content: space-between; margin-top: 14px; }
 
-      /* Prototype chrome: switcher and state drawer, deliberately not part of the design. */
-      .switcher { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); background: #111; color: #fff; border-radius: 99px; padding: 6px 8px; display: flex; gap: 6px; align-items: center; box-shadow: 0 4px 20px #0006; z-index: 30; font: 600 13px var(--mono); }
-      .switcher button { background: #333; border: none; color: #fff; width: 30px; height: 30px; border-radius: 50%; }
-      .switcher span { padding: 0 10px; }
+      /* Prototype chrome: replay bar and state drawer, deliberately not part of the design. */
       .drawer-btn { position: fixed; bottom: 16px; right: 16px; z-index: 30; background: #111; color: #fff; border: none; border-radius: 99px; padding: 8px 14px; font: 600 12px var(--mono); }
       .drawer { position: fixed; right: 16px; bottom: 60px; width: 380px; max-height: 60vh; overflow: auto; background: #111; color: #d6f5d6; font: 11px/1.4 var(--mono); padding: 12px; border-radius: 10px; z-index: 30; white-space: pre; }
       @media (max-width: 900px) {
-        .b-wrap, .c-wrap { grid-template-columns: 1fr; }
-        .c-thread { position: static; height: auto; }
         .close .cols { grid-template-columns: 1fr; }
       }
     </style>
     <style>
-      /* Replay bar: prototype chrome, like the switcher. */
+      /* Replay bar: prototype chrome. */
       .replay { position: fixed; bottom: 16px; left: 16px; z-index: 30; background: #111; color: #fff; border-radius: 12px; padding: 8px 10px; font: 12px/1.4 var(--mono); box-shadow: 0 4px 20px #0006; max-width: 360px; }
       .replay .row { display: flex; gap: 6px; align-items: center; }
       .replay button { background: #333; border: none; color: #fff; border-radius: 6px; padding: 3px 8px; font: inherit; }
@@ -212,8 +152,6 @@
       .play { margin-top: 8px; font-size: 0.93rem; }
       .play b { font-family: var(--mono); font-size: 0.75rem; color: var(--mute); letter-spacing: 0.08em; }
       .time { font-family: var(--mono); font-size: 0.7rem; color: var(--mute); margin-left: 6px; }
-      .a-claude .you { color: var(--link); margin: 4px 0; }
-      .a-claude .entry + .entry { border-top: 1px solid var(--line); margin-top: 8px; padding-top: 8px; }
     </style>
     <style>
       /* Variant D: cross-examination. Statements, evidence, rivals side by side, a track to landing. */
@@ -295,7 +233,6 @@
     <div id="app"></div>
     <div id="modal"></div>
     <div class="replay" id="replay"></div>
-    <div class="switcher" id="switcher"></div>
     <button class="drawer-btn" id="drawerBtn">state</button>
     <div class="drawer" id="drawer" hidden></div>
 
@@ -726,20 +663,6 @@
       }
       // Source lines the designer's "correct the evidence" knocked out: shown struck, not deleted.
       const knockedHtml = (p) => (p.knocked ?? []).map((l) => `<div style="text-decoration:line-through;opacity:.55" title="Knocked out by your correction of the evidence">${lineHtml(l)}</div>`).join('');
-      function pieceBody(p, { pick = true } = {}) {
-        let h = '';
-        if (p.status === 'stale') h += `<div class="stale-banner">◌ Stale. Re-expressed by Claude in your framing, not examined. Accept is closed until one more defence round.</div>`;
-        if (p.patched) h += `<div class="stale-banner" style="border-color:var(--link);background:color-mix(in srgb,var(--link) 10%,transparent)">◆ Patched after your challenge: the wording is yours, conceded by the author.</div>`;
-        h += sortedLines(p).map(lineHtml).join('');
-        if (p.objection) h += `<div class="ln"><span class="mk">⚔</span><span class="wd">${esc(p.objection.who)}</span><span>${esc(p.objection.text)} <span class="mute">· author: ${esc(p.objection.answer)}</span></span></div>`;
-        h += knockedHtml(p);
-        if (p.note) h += `<div class="mute" style="font-size:.9rem;margin-top:4px">${esc(p.note)}</div>`;
-        if (p.play) h += `<div class="play"><b>IN PLAY</b> ${esc(p.play)}</div>`;
-        if (pick && !isDone(p)) h += `<div class="pick">➡️ <b>Pick:</b> ${esc(p.pick.text)} <span class="mute">A suggestion.</span></div>`;
-        if (p.ruling) h += `<div style="margin-top:8px"><span class="mute">Your words:</span> <span class="ruling">“${esc(p.ruling)}”</span></div>`;
-        if (p.reading) h += `<div class="reading">Claude’s reading: ${esc(p.reading)}</div>`;
-        return h;
-      }
       function sincePresent(id) {
         const out = [];
         for (let i = S.thread.length - 1; i >= 0; i--) {
@@ -753,18 +676,6 @@
       function entryHtml(m) {
         if (m.who === 'you') return `<div class="you">▸ <b>you, ${moveLabel(m)}${m.conf ? ` at ${m.conf}` : ''}</b><span class="time">${m.t}</span>${m.words ? ` “${esc(m.words)}”` : ''}${m.kind === 'pending' ? ' <span class="mute">…</span>' : ''}</div>`;
         return m.lines.map((l) => `<div>${esc(l)}</div>`).join('');
-      }
-      function moveKeys(p) {
-        const ok = allowed(p);
-        return `<div class="keys">` + MOVES.filter((m) => ok.includes(m.id)).map((m) => {
-          const dis = (m.id === 'accept' && !canAccept(p)) || S.waiting;
-          const label = m.id === 'accept' && p.kind === 'side' ? 'open the question' : m.label;
-          return `<button class="key ${m.danger ? 'danger' : ''} ${S.move === m.id ? 'sel' : ''}" data-move="${m.id}" ${dis ? 'disabled' : ''}><kbd>${m.key}</kbd>${label}${m.id === 'accept' && p.status === 'stale' ? ' ⊘ stale' : ''}</button>`;
-        }).join('') + `</div>`;
-      }
-      function composer(placeholder = 'Your words, quoted bare…') {
-        const m = MOVES.find((x) => x.id === S.move);
-        return `<div class="compose"><textarea id="words" placeholder="${m ? `${m.label}: ${placeholder}` : 'Pick a move first'}" ${!m || !m.words || S.waiting ? 'disabled' : ''}></textarea><button class="send" data-send ${!m || S.waiting ? 'disabled' : ''}>send ⏎</button></div>`;
       }
       function band() {
         const n = S.done ? S.pieces.length : S.cur + 1;
@@ -784,113 +695,6 @@
           <div class="cols"><div><h3>The designer’s words</h3>${words}${yes}</div><div><h3>Claude’s readings <span class="mute">(Claude’s, not yours)</span></h3>${readings}</div></div>
           <h3>Draft comment</h3><pre>${esc(draft)}</pre>
           <p><b>Nothing is posted.</b> No theory issue exists yet; the record lives in the log. Say “post” in chat to post it.</p></div>`;
-      }
-
-      // ---------- Variant A: desk. One piece fills the screen. ----------
-      function VariantA() {
-        if (S.done) return band() + closeView();
-        const p = cur();
-        const rail = S.pieces.map((q, i) => {
-          const st = i === S.cur ? 'now' : q.status;
-          return `<span class="a-chip st-${st} ${i === S.cur ? 'now' : ''}" title="${q.status}">${GLYPH[st]} ${esc(q.id)}</span>`;
-        }).join('');
-        const entries = sincePresent(p.id);
-        let prev = '';
-        if (!entries.some((e) => e.piece === p.id)) {
-          const last = [...S.thread].reverse().find((m) => m.who === 'claude' && m.kind === 'reply');
-          if (last) prev = `<div class="mute" style="font-size:.9rem">${last.piece ? `${esc(last.piece)}: ` : ''}${last.lines.map(esc).join(' ')}</div>`;
-        }
-        const shown = entries.filter((e) => e.piece === p.id);
-        return band() + `<div class="a-wrap">
-          <div class="a-rail">${rail}</div>
-          <div class="a-card">
-            <div class="kind">${KIND_LABEL[p.kind]} · ${esc(p.id)}</div>
-            <h2>${esc(p.title)}</h2><div class="says">${esc(says(p))}</div>
-            ${pieceBody(p)}
-          </div>
-          <div class="a-claude"><div class="who">THIS PIECE</div>${shown.length ? shown.map((e) => `<div class="entry">${entryHtml(e)}</div>`).join('') : prev || '<span class="mute">Waiting for your move.</span>'}</div>
-          <div class="a-bar">${moveKeys(p)}${composer()}</div>
-        </div>`;
-      }
-
-      // ---------- Variant B: graph. What rests on what. ----------
-      function VariantB() {
-        if (S.done) return band() + closeView();
-        const colX = [30, 215, 400, 585];
-        const W = 150, H = 50;
-        const byCol = COLUMNS.map(() => []);
-        S.pieces.forEach((p) => byCol[COLUMNS.findIndex(([k]) => k === p.kind)].push(p));
-        const pos = {};
-        byCol.forEach((list, c) => list.forEach((p, i) => (pos[p.id] = { x: colX[c], y: 50 + i * 78 + (c === 0 || c === 3 ? 78 : 0) })));
-        const svgH = 50 + 3 * 78 + 10;
-        const hover = S.hover;
-        const falls = hover ? dependents(hover) : [];
-        let edges = '';
-        S.pieces.forEach((p) => p.needs.forEach((n) => {
-          const a = pos[n], b = pos[p.id];
-          const x1 = a.x + W, y1 = a.y + H / 2, x2 = b.x, y2 = b.y + H / 2, mx = (x1 + x2) / 2;
-          const f = hover && (n === hover || falls.includes(n)) && falls.includes(p.id);
-          edges += `<path class="edge ${f ? 'falls' : ''}" d="M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2},${y2}"/>`;
-        }));
-        const nodes = S.pieces.map((p, i) => {
-          const st = i === S.cur ? 'now' : p.status;
-          const { x, y } = pos[p.id];
-          const title = p.title.length > 22 ? p.title.slice(0, 21) + '…' : p.title;
-          return `<g class="node ${st} ${falls.includes(p.id) ? 'falls' : ''} ${S.preview === p.id ? 'preview' : ''}" data-node="${esc(p.id)}" transform="translate(${x},${y})">
-            <rect width="${W}" height="${H}" rx="8"/><text class="nid" x="10" y="20">${GLYPH[st]} ${esc(p.id)}</text><text x="10" y="38">${esc(title)}</text></g>`;
-        }).join('');
-        const heads = COLUMNS.map(([, t], c) => `<text class="col" x="${colX[c]}" y="26">${t.toUpperCase()}</text>`).join('');
-        const sel = S.preview ? P(S.preview) : cur();
-        const isCur = sel === cur();
-        const bar = (n, c) => `<span class="bar" style="width:${n * 18}px;background:${c}"></span>`;
-        const cap = hover ? (falls.length ? `Falls or goes stale if ${hover} changes: ${falls.join(', ')}` : `Nothing rests on ${hover}.`) : '<span class="mute">Hover a piece to see what rests on it. Click to read it.</span>';
-        const entries = sincePresent(sel.id).filter((e) => e.piece === sel.id);
-        return band() + `<div class="b-wrap"><div class="b-left">
-            <div class="b-bill"><span>LEAD READING new rules${bar(1, 'var(--link)')}1 · terms 0 · ✘${bar(1, 'var(--red)')}1 · ⚠${bar(3, 'var(--open)')}3</span><span>REACH earned${bar(1, 'var(--ok)')}1 (#53, disputed)</span></div>
-            <svg class="b-svg" viewBox="0 0 760 ${svgH}">${heads}${edges}${nodes}</svg>
-            <div><div class="b-cap">${cap}</div><div class="b-legend">${Object.entries(GLYPH).map(([k, g]) => `<span class="st-${k}">${g} ${k}</span>`).join('')}</div></div>
-          </div>
-          <div class="b-panel">
-            ${!isCur ? `<div class="b-note">Reading ${esc(sel.id)}. Moves act on the current piece, ${esc(cur().id)}. <button class="key" data-back>back to ${esc(cur().id)}</button></div>` : ''}
-            <div class="mono mute">${KIND_LABEL[sel.kind].toUpperCase()} · ${esc(sel.id)} · ${isCur ? 'now' : sel.status}</div>
-            <h2>${esc(sel.title)}</h2><div style="font-family:var(--serif);font-size:1.1rem">${esc(says(sel))}</div>
-            ${pieceBody(sel, { pick: isCur })}
-            ${isCur ? `<div class="a-claude" style="padding:10px 12px"><div class="who mono mute" style="font-size:.7rem">THIS PIECE</div>${entries.map((e) => `<div class="entry">${entryHtml(e)}</div>`).join('') || '<span class="mute">Waiting for your move.</span>'}</div>${moveKeys(sel)}${composer()}` : ''}
-          </div></div>`;
-      }
-
-      // ---------- Variant C: document and thread. ----------
-      function VariantC() {
-        const doc = COLUMNS.map(([k, label]) => {
-          const items = S.pieces.filter((p) => p.kind === k).map((p) => {
-            const i = S.pieces.indexOf(p);
-            const isNow = !S.done && i === S.cur;
-            const st = isNow ? 'now' : p.status;
-            const future = !isNow && !isDone(p) && i > S.cur;
-            const expanded = isNow || S.open.has(p.id);
-            const box = p.kind === 'reading' ? (p.status === 'accepted' ? '☑ ' : '☐ ') : '';
-            return `<div class="c-piece ${isNow ? 'now' : ''} ${future ? 'future' : ''}">
-              <div class="row" data-toggle="${esc(p.id)}"><span class="mono st-${st}">${GLYPH[st]}</span><span class="t" ${p.status === 'refuted' ? 'style="text-decoration:line-through"' : ''}>${box}<b class="mono">${esc(p.id)}</b> ${esc(p.title)}</span><span class="chip st-${st}">${isNow ? 'now' : p.status === 'todo' ? '' : p.status}${p.confidence ? ` · ${p.confidence}` : ''}</span></div>
-              <div style="font-family:var(--serif);font-size:1.05rem;margin:2px 0 4px 1.6em">${esc(says(p))}</div>
-              ${expanded ? `<div style="margin-left:1.6em">${pieceBody(p, { pick: isNow })}</div>` : ''}
-            </div>`;
-          }).join('');
-          return `<h2>${label}</h2>${items}`;
-        }).join('');
-        const msgs = S.thread.map((m) => {
-          if (m.kind === 'present') { const p = P(m.piece); return `<div class="msg present">▶ <b class="mono">${esc(p.id)}</b> up: ${esc(p.title)}. ➡️ ${esc(p.pick.text)}<span class="time">${m.t}</span></div>`; }
-          if (m.who === 'you') return `<div class="msg you"><span class="who">YOU · ${moveLabel(m).toUpperCase()} ${esc(m.piece)}${m.conf ? ` · ${m.conf}` : ''} · ${m.t}</span>${m.words ? `“${esc(m.words)}”` : ''}${m.kind === 'pending' ? ' …' : ''}</div>`;
-          return `<div class="msg claude"><span class="who">CLAUDE${m.piece ? ` · ${esc(m.piece)}` : ''} · ${m.t}</span>${m.lines.map((l) => `<div>${esc(l)}</div>`).join('')}</div>`;
-        }).join('');
-        return band() + `<div class="c-wrap"><div class="c-doc">
-            <div class="mute">Claude’s suggestion, not a decision. A question map: the pages do not decide #53. Source: ${THEORY.source}.</div>
-            <div class="c-legend">✔ from · ⚠ stretches · 🔗 needs · ✘ overturns · ❓ open or not said · ⚔ standing attack</div>
-            <div class="mono" style="font-size:.85rem">Lead reading: 1 rule · 0 terms · 1 ✘ · 3 ⚠ · earned answers 1 (#53, disputed)</div>
-            ${doc}${S.done ? closeView() : ''}
-          </div>
-          <div class="c-thread"><div class="c-msgs" id="msgs">${msgs}</div>
-            <div class="c-composer">${S.done ? '<span class="mute">The viva is closed.</span>' : `<div class="mono mute" style="font-size:.75rem;margin-bottom:6px">ON ${esc(cur().id)}</div>${moveKeys(cur())}${composer('type as you would in chat…')}`}</div>
-          </div></div>`;
       }
 
       // ---------- Variant D: cross-examination. ----------
@@ -1097,7 +901,7 @@
         const over = [p, ...req.map(P)].flatMap((q) => q.lines.filter((l) => l.word === 'overturns').map((l) => ({ q, l })));
         const brings = req.map((id) => `<div class="ln"><span class="mk">🔗</span><span class="wd">needs</span><span><span class="ref">${esc(id)}</span> ${esc(P(id).title)} <span class="mute">(${P(id).status === 'todo' ? 'not yet moved' : P(id).status})</span></span></div>`).join('')
           + over.map(({ q, l }) => `<div class="ln"><span class="mk">✘</span><span class="wd">overturns</span><span><span class="ref">${esc(l.ref)}</span><span class="q">${esc(l.text)}</span> <span class="mute">via ${esc(q.id)}</span></span></div>`).join('');
-        const confs = ['Notion', 'Tenet', 'Certainty', 'Dogma'].map((c) => `<label><input type="radio" name="conf" value="${c}"/> ${c}</label>`).join('');
+        const confs = ['Notion', 'Tenet', 'Certainty', 'Dogma'].map((c, i) => `<label><input type="radio" name="conf" value="${c}"/> <kbd class="mono mute">${i + 1}</kbd> ${c}</label>`).join('');
         document.getElementById('modal').innerHTML = `<div class="modal"><div class="box">
           <h3>Accept ${esc(p.id)}</h3>
           ${brings ? `<p class="mute" style="margin:8px 0 4px">Accepting it also accepts:</p>${brings}` : '<p class="mute">It brings nothing else with it.</p>'}
@@ -1125,31 +929,12 @@
       });
 
       // ---------- Accept dialog. ----------
-      function openAccept() {
-        const p = cur();
-        if (!canAccept(p)) return;
-        if (p.kind === 'side') return act('accept', 'Open', null);
-        const req = needed(p);
-        const over = [p, ...req.map(P)].flatMap((q) => q.lines.filter((l) => l.word === 'overturns').map((l) => ({ q, l })));
-        const brings = req.map((id) => `<div class="ln"><span class="mk">🔗</span><span class="wd">needs</span><span><span class="ref">${esc(id)}</span> ${esc(P(id).title)} <span class="mute">(${P(id).status === 'todo' ? 'not yet moved' : P(id).status})</span></span></div>`).join('')
-          + over.map(({ q, l }) => `<div class="ln"><span class="mk">✘</span><span class="wd">overturns</span><span><span class="ref">${esc(l.ref)}</span><span class="q">${esc(l.text)}</span> <span class="mute">via ${esc(q.id)}</span></span></div>`).join('');
-        // No confidence is pre-selected: a pick is a suggestion. Confirm waits for a choice.
-        const confs = ['Notion', 'Tenet', 'Certainty', 'Dogma'].map((c) => `<label><input type="radio" name="conf" value="${c}"/> ${c}</label>`).join('');
-        document.getElementById('modal').innerHTML = `<div class="modal"><div class="box">
-          <h3>Accept ${esc(p.id)}</h3>
-          ${brings ? `<p class="mute" style="margin:8px 0 4px">This also accepts:</p>${brings}` : '<p class="mute">It brings nothing else with it.</p>'}
-          <div><b>How sure?</b> <span class="mute">${p.pick.conf ? `Claude’s pick says ${p.pick.conf}, a suggestion.` : ''}</span></div><div class="conf">${confs}</div>
-          <div class="row"><button class="key" data-cancel><kbd>esc</kbd>cancel</button><button class="send" data-confirm style="padding:8px 16px" disabled>accept ⏎</button></div>
-        </div></div>`;
-      }
       const closeModal = () => (document.getElementById('modal').innerHTML = '');
 
       // ---------- Switcher, replay and wiring. ----------
-      const VARIANTS = { A: ['Desk', VariantA], B: ['Graph', VariantB], C: ['Document and thread', VariantC], D: ['Cross-examination', VariantD] };
-      const keys = Object.keys(VARIANTS);
-      const variant = () => { const v = new URLSearchParams(location.search).get('variant'); return VARIANTS[v] ? v : 'A'; };
-      function setVariant(v) { const u = new URL(location); u.searchParams.set('variant', v); history.replaceState(null, '', u); render(); }
-      function cycle(d) { const i = keys.indexOf(variant()); setVariant(keys[(i + d + keys.length) % keys.length]); }
+      // One layout: D, Cross-examination, chosen by the arena. A to C were dropped on 28 Nov 2026
+      // (they are in this branch's history). ?variant= is ignored.
+      const variant = () => 'D';
       let flashMsg = null;
       function flash(t) { flashMsg = t; render(); setTimeout(() => { flashMsg = null; render(); }, 1400); }
 
@@ -1223,12 +1008,10 @@
         const typed = document.getElementById('words')?.value ?? '';
         if (onShelf()) {
           document.getElementById('app').innerHTML = shelfView();
-          document.getElementById('switcher').innerHTML = '';
           document.getElementById('replay').innerHTML = '';
           return;
         }
-        document.getElementById('app').innerHTML = VARIANTS[v][1]() + (flashMsg ? `<div style="position:fixed;top:60px;left:50%;transform:translateX(-50%);background:var(--red);color:#fff;padding:6px 14px;border-radius:99px;z-index:40">${esc(flashMsg)}</div>` : '');
-        document.getElementById('switcher').innerHTML = `<button data-prev>‹</button><span>${v} (${VARIANTS[v][0]})</span><button data-next>›</button>`;
+        document.getElementById('app').innerHTML = VariantD() + (flashMsg ? `<div style="position:fixed;top:60px;left:50%;transform:translateX(-50%);background:var(--red);color:#fff;padding:6px 14px;border-radius:99px;z-index:40">${esc(flashMsg)}</div>` : '');
         document.getElementById('replay').innerHTML = replayBar();
         const ta = document.getElementById('words');
         if (ta) { ta.value = typed; if (!ta.disabled && S.move) ta.focus(); }
@@ -1239,7 +1022,7 @@
       function chooseMove(id) {
         const p = cur();
         if (S.done || S.waiting || !allowed(p).includes(id)) return;
-        if (id === 'accept') return variant() === 'D' ? openAcceptD() : openAccept();
+        if (id === 'accept') return openAcceptD();
         if (id === 'park' || id === 'stand') return act(id);
         S.move = id; render();
       }
@@ -1252,15 +1035,10 @@
       }
 
       document.addEventListener('click', (e) => {
-        const t = e.target.closest('[data-move],[data-send],[data-prev],[data-next],[data-node],[data-back],[data-toggle],[data-cancel],[data-confirm],[data-rp],[data-script],[data-round],[data-shelf],[data-viva]');
+        const t = e.target.closest('[data-move],[data-send],[data-cancel],[data-confirm],[data-rp],[data-script],[data-round],[data-shelf],[data-viva]');
         if (!t) return;
         if (t.dataset.move) chooseMove(t.dataset.move);
         else if (t.hasAttribute('data-send')) send();
-        else if (t.hasAttribute('data-prev')) cycle(-1);
-        else if (t.hasAttribute('data-next')) cycle(1);
-        else if (t.dataset.node) { S.preview = t.dataset.node === cur().id ? null : t.dataset.node; render(); }
-        else if (t.hasAttribute('data-back')) { S.preview = null; render(); }
-        else if (t.dataset.toggle) { const id = t.dataset.toggle; S.open.has(id) ? S.open.delete(id) : S.open.add(id); render(); }
         else if (t.hasAttribute('data-cancel')) closeModal();
         else if (t.hasAttribute('data-confirm')) { const c = document.querySelector('input[name=conf]:checked').value; closeModal(); act('accept', '', c); }
         else if (t.dataset.script) setScript(t.dataset.script);
@@ -1269,16 +1047,14 @@
         else if (t.hasAttribute('data-round')) { S.afterRound = !S.afterRound; render(); }
         else if (t.dataset.rp) { const r = t.dataset.rp; replayTo(r === 'end' ? SCRIPT.length : r === '0' ? 0 : S.step + Number(r)); }
       });
-      document.addEventListener('mouseover', (e) => {
-        const n = e.target.closest('[data-node]');
-        const id = n ? n.dataset.node : null;
-        if (id !== S.hover) { S.hover = id; render(); }
-      });
       document.addEventListener('keydown', (e) => {
         const typing = e.target.closest('input, textarea, [contenteditable]');
         if (document.querySelector('.modal')) {
           if (e.key === 'Escape') closeModal();
-          if (e.key === 'Enter') document.querySelector('[data-confirm]').click();
+          // 1 to 4 pick Notion, Tenet, Certainty or Dogma. Nothing is pre-selected.
+          const r = /^[1-4]$/.test(e.key) && document.querySelectorAll('input[name=conf]')[Number(e.key) - 1];
+          if (r) { r.checked = true; r.dispatchEvent(new Event('change', { bubbles: true })); }
+          if (e.key === 'Enter' && !document.querySelector('[data-confirm]').disabled) document.querySelector('[data-confirm]').click();
           return;
         }
         if (typing) {
@@ -1286,8 +1062,6 @@
           if (e.key === 'Escape') { S.move = null; e.target.blur(); render(); }
           return;
         }
-        if (e.key === 'ArrowLeft') return cycle(-1);
-        if (e.key === 'ArrowRight') return cycle(1);
         if (e.key === ']') return replayTo(S.step + 1);
         if (e.key === '[') return replayTo(S.step - 1);
         // j and k step the aim through statements and evidence lines in variant D (from candidate 3).
