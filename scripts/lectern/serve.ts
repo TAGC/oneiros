@@ -1,8 +1,9 @@
 // Lectern: the viva desk. Serves the page on 127.0.0.1:4400 (or $PORT).
 // Run: bun run lectern
 // /                          -> index.html (the Shelf; ?issue=<ref> opens a viva)
-// /api/issue/<ref>           -> one theory issue: a number from GitHub, or a fixture by name
-// /api/theories              -> every kind:theory issue on GitHub
+// /api/issue/<ref>           -> one theory issue: a number from GitHub, or a fixture by name,
+//                               with its pieces read through the theory format module (pieces.ts)
+// /api/theories              -> every kind:theory issue on GitHub, each read the same way
 // /api/theories?source=fixtures -> fixtures/shelf.json instead
 // POST /api/viva/<ref>/move  -> Claude's reply to one move, from headless Claude Code: { lines } or { error }
 // POST /api/viva/<ref>/restart -> forget the viva's Claude conversation; the next move starts a new one
@@ -11,6 +12,7 @@
 // comment "<!-- … title: ✧ Title -->"; <name>.json is an issue with a history (state and
 // comments), its body taken from the .md named by "bodyFrom".
 import { mkdir, rm } from 'node:fs/promises';
+import { readFixture, readIssue } from './pieces';
 
 const dir = new URL('./', import.meta.url);
 const fixtures = new URL('fixtures/', dir);
@@ -83,8 +85,7 @@ async function issue(ref: string): Promise<Issue> {
   // <ref>.md: a fresh issue body, its title in the first-line comment.
   const file = Bun.file(new URL(`${ref}.md`, fixtures));
   if (!(await file.exists())) throw new Error(`no fixture ${ref}`);
-  const body = await file.text();
-  const title = body.match(/title:\s*(.+?)\s*-->/)?.[1] ?? ref;
+  const { title, body } = readFixture(await file.text(), ref);
   return {
     ref,
     number: null,
@@ -101,11 +102,14 @@ async function issue(ref: string): Promise<Issue> {
 async function theories(source: string | null) {
   if (source === 'fixtures') {
     // An entry with "bodyFrom" takes its body from that fixture's .md file.
-    const list: { bodyFrom?: string; body?: string }[] = await Bun.file(
+    const list: { title: string; bodyFrom?: string; body?: string }[] = await Bun.file(
       new URL('shelf.json', fixtures),
     ).json();
     return Promise.all(
-      list.map(async (e) => (e.bodyFrom ? { ...e, body: (await issue(e.bodyFrom)).body } : e)),
+      list.map(async (e) => {
+        const body = e.bodyFrom ? (await issue(e.bodyFrom)).body : (e.body ?? '');
+        return { ...e, body, ...readIssue({ title: e.title, body }) };
+      }),
     );
   }
   const list = await gh([
@@ -136,6 +140,7 @@ async function theories(source: string | null) {
       stateReason: i.stateReason?.toLowerCase() || null,
       thumbs: i.reactionGroups.some((r) => r.content === 'THUMBS_UP' && r.users.totalCount > 0),
       body: i.body,
+      ...readIssue(i),
     }),
   );
 }
@@ -348,7 +353,10 @@ const server = Bun.serve({
     if (move && req.method === 'POST') return viva(decodeURIComponent(move[1]), move[2], req);
     try {
       const ref = url.pathname.match(/^\/api\/issue\/([^/]+)$/)?.[1];
-      if (ref) return json(await issue(decodeURIComponent(ref)));
+      if (ref) {
+        const i = await issue(decodeURIComponent(ref));
+        return json({ ...i, ...readIssue(i) });
+      }
       if (url.pathname === '/api/theories') {
         return json(await theories(url.searchParams.get('source')));
       }

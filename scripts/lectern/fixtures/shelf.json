@@ -26,7 +26,7 @@
     "state": "open",
     "stateReason": null,
     "thumbs": true,
-    "body": "A **theory**, Claude's suggestion and not a decision. Defence: passed.\n\n**Relations:** builds on ✧#901.\n\n## Rules\n\n- **R1.** MOCK rule.\n  - 🔗 *needs* ✧#901 R1."
+    "body": "A **theory**, Claude's suggestion and not a decision. Defence: passed.\n\n✔ from · ⚠ stretches · 🔗 needs · ✘ overturns · ❓ open or not said · ⚔ standing attack\n\n**Relations:** builds on ✧#901.\n\n## New rules\n\n- **R1.** MOCK rule.\n  - 🔗 *needs* ✧#901 R1."
   },
   {
     "ref": null,
@@ -36,7 +36,7 @@
     "state": "open",
     "stateReason": null,
     "thumbs": false,
-    "body": "A **question map** for #182, Claude's suggestion and not a decision. Defence: reduced to a question.\n\n**Relations:** rival of ✧#901.\n\n## Candidate answers\n\n- [ ] **A1. MOCK reading one.** Mock.\n- [ ] **A2. MOCK reading two.** Mock."
+    "body": "A **question map** for #182, Claude's suggestion and not a decision. Defence: reduced to a question.\n\n✔ from · ⚠ stretches · 🔗 needs · ✘ overturns · ❓ open or not said · ⚔ standing attack\n\n**Relations:** rival of ✧#901.\n\n## Candidate answers\n\n- [ ] **A1. MOCK reading one.** Mock.\n- [ ] **A2. MOCK reading two.** Mock."
   },
   {
     "ref": null,
@@ -46,6 +46,6 @@
     "state": "closed",
     "stateReason": "not_planned",
     "thumbs": false,
-    "body": "A **theory**, Claude's suggestion and not a decision. Defence: passed with open objections.\n\n**Relations:** Independent."
+    "body": "A **theory**, Claude's suggestion and not a decision. Defence: passed with open objections.\n\n✔ from · ⚠ stretches · 🔗 needs · ✘ overturns · ❓ open or not said · ⚔ standing attack\n\n**Relations:** Independent."
   }
 ]

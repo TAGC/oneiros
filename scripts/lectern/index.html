@@ -278,7 +278,7 @@
     <script>
       // The viva engine, with no demo data: the theory comes from a theory issue,
       // fetched from the server (/api/issue/<ref>: a GitHub issue number, or a fixture by name),
-      // and parsed into pieces. Claude's replies come from headless Claude Code through the server
+      // already read into pieces. Claude's replies come from headless Claude Code through the server
       // (/api/viva/<ref>/move); with no server, or ?fake=1 for a rehearsal, they are canned placeholders.
       // Local only.
       // THEORY is filled from the issue when it loads (see load()).
@@ -287,142 +287,12 @@
       const MARK = { from: '✔', stretches: '⚠', needs: '🔗', overturns: '✘', open: '❓', attack: '⚔' };
 
 
-      // ---------- The theory issue, parsed. ----------
-      // The issue format alone carries the pieces: What held (H1…), Rules (R1…), Candidate answers
-      // ("- [ ] **A1. Its name.**") and Open objections. Question maps only: a theory's own body
-      // (Answers by issue number, New terms) is not parsed yet. Claude's picks and re-expressions
-      // of stale pieces are not on the issue: a real viva would have Claude write them.
-      const WORDS = { from: 'from', stretches: 'stretches', needs: 'needs', overturns: 'overturns' };
-      const MARK_WORD = { '✔': 'from', '⚠': 'stretches', '🔗': 'needs', '✘': 'overturns', '❓': 'open', '⚔': 'attack' };
-      const plain = (t) => t.replace(/\[([^\]]+)\]\([^)]+\)/g, '$1').replace(/\*\*|\*/g, '').trim();
-      const idsIn = (t) => [...t.matchAll(/\b([HR]\d+)\b/g)].map((m) => m[1]);
-      function parseLine(raw) {
-        const m = raw.match(/^(✔|⚠|🔗|✘|❓|⚔)\s*(?:\*(from|stretches|needs|overturns)\*\s*)?(.*)$/u);
-        if (!m) return null;
-        const word = m[2] ? WORDS[m[2]] : MARK_WORD[m[1]];
-        const rest = plain(m[3]);
-        if (word === 'open' || word === 'attack') return { word, ref: '', text: rest };
-        if (word === 'needs') { const id = rest.match(/^([HR]\d+)\.?\s*(.*)$/); if (id) return { word, ref: id[1], text: id[2] }; }
-        const c = rest.indexOf(': ');
-        return c < 0 ? { word, ref: rest, text: '' } : { word, ref: rest.slice(0, c), text: rest.slice(c + 2) };
-      }
-      function parseIssue(md) {
-        const sections = {};
-        let name = null;
-        for (const line of md.split('\n')) {
-          const h = line.match(/^## (.+)$/);
-          if (h) { name = h[1].trim(); sections[name] = []; continue; }
-          if (name) sections[name].push(line);
-        }
-        // Top-level bullets with their indented sub-bullets.
-        const items = (lines = []) => {
-          const out = [];
-          for (const l of lines) {
-            if (/^- /.test(l)) out.push({ head: l.slice(2), subs: [] });
-            else if (/^\s+- /.test(l) && out.length) out[out.length - 1].subs.push(l.replace(/^\s+- /, ''));
-          }
-          return out;
-        };
-        const pieces = [];
-        const numbered = (sec, kind) => items(sections[sec]).forEach(({ head, subs }) => {
-          const m = head.match(/^\*\*([HR]\d+)\.\*\*\s*(.*)$/);
-          if (!m) return;
-          const lines = subs.map(parseLine).filter(Boolean);
-          const needs = [...new Set([...idsIn(m[2]), ...lines.flatMap((l) => idsIn(l.ref + ' ' + l.text))])].filter((x) => x !== m[1]);
-          pieces.push({ id: m[1], kind, says: plain(m[2]).replace(/\s*\([HR]\d+\)/g, ''), lines, needs });
-        });
-        // A labelled sub-bullet ("*Answer:* …", or "**Bill.** …" as theorise step 7 writes it)
-        // feeds a field; the rest are source lines.
-        const labelOf = (sub) => sub.match(/^\*([^*:]+):\*\s*(.*)$/) ?? sub.match(/^\*\*([^*]+?)[.:]\*\*\s*(.*)$/);
-        const labelled = (subs) => {
-          const lines = [], fields = {};
-          for (const sub of subs) {
-            const label = labelOf(sub);
-            if (label) fields[label[1].toLowerCase()] = plain(label[2]);
-            else { const l = parseLine(sub); if (l) lines.push(l); }
-          }
-          return { lines, fields };
-        };
-        const needsOf = (text, lines) => [...new Set([...idsIn(text), ...lines.filter((l) => l.word === 'needs').flatMap((l) => idsIn(l.ref))])];
-        numbered('What held', 'held');
-        // theorise step 7's wording: "What is settled", a bold claim per bullet, numbered H1… here.
-        items(sections['What is settled']).forEach(({ head, subs }) => {
-          if (!/^\*\*/.test(head)) return;
-          const n = pieces.filter((q) => q.kind === 'held').length + 1;
-          pieces.push({ id: `H${n}`, kind: 'held', says: plain(head), lines: subs.map(parseLine).filter(Boolean), needs: [] });
-        });
-        // A theory's new terms: "- **_term_.** definition", with "*Why no existing term fits:* …" beneath.
-        items(sections['New terms']).forEach(({ head, subs }) => {
-          const m = head.match(/^\*\*_(.+?)_\.\*\*\s*(.*)$/);
-          if (!m) return;
-          const { lines, fields } = labelled(subs);
-          const why = Object.entries(fields).find(([k]) => k.startsWith('why'))?.[1];
-          pieces.push({ id: m[1], kind: 'term', title: m[1], says: plain(m[2]), lines, needs: needsOf(m[2], lines), note: why ? `Why no existing term fits: ${why}` : null });
-        });
-        // A question map's Rules; a theory's New rules.
-        numbered('Rules', 'rule');
-        numbered('New rules', 'rule');
-        // A theory's answers: "- [ ] **#182** title", with "*Answer:* …" and source lines beneath.
-        items(sections['Answers']).forEach(({ head, subs }) => {
-          const m = head.match(/^\[[ x]\]\s*\*\*(#\d+)\*\*\s*(.*)$/);
-          if (!m) return;
-          const { lines, fields } = labelled(subs);
-          const answer = fields.answer ?? '';
-          pieces.push({ id: m[1], kind: 'answer', title: plain(m[2]), says: answer.replace(/\s*\([HR]\d+\)/g, ''), lines, needs: needsOf(answer, lines) });
-        });
-        items(sections['Candidate answers']).forEach(({ head, subs }, i) => {
-          // "**A1. Name.** *by* says" or, as theorise step 7 writes it, "**A. Name.** says *by*".
-          const m = head.match(/^\[[ x]\]\s*\*\*(?:([A-Z]\d*)\.\s+)?(.+?)\.\*\*\s*(.*)$/);
-          if (!m) return;
-          const by = m[3].match(/^\*([^*]+)\*\s*(.*)$/) ?? m[3].match(/^(.*?)\s*\*([^*]+)\*$/)?.map((x, i, a) => (i === 1 ? a[2] : i === 2 ? a[1] : x));
-          const [byText, says] = by ? [by[1], by[2]] : [null, m[3]];
-          const lines = [], extra = {};
-          const addBill = (t) => { extra.bill = [extra.bill, t].filter(Boolean).join(' '); };
-          for (const sub of subs) {
-            const label = labelOf(sub);
-            if (label) {
-              const k = label[1].toLowerCase();
-              if (k.startsWith('how it plays')) extra.play = plain(label[2]);
-              else addBill(k === 'bill' ? plain(label[2]) : `${plain(label[1])}: ${plain(label[2])}`);
-              continue;
-            }
-            const l = parseLine(sub);
-            if (l) lines.push(l);
-            else addBill(plain(sub));
-          }
-          pieces.push({ id: m[1] ?? `A${i + 1}`, kind: 'reading', title: plain(m[2]), says: plain(says), by: byText ? plain(byText) : null,
-            lines, needs: lines.filter((l) => l.word === 'needs' && /^[HR]\d+$/.test(l.ref)).map((l) => l.ref), ...extra });
-        });
-        // Open objections attach to the piece they name: "⚔ **Against R2: …**".
-        // A map's objection, as theorise step 7 writes it, is a paragraph naming the readings it
-        // weighs: "⚔ **Reading B answers #170 for less than reading A** (Occam, …). … The author …"
-        const objections = sections['Open objections'] ?? sections['Open objection'] ?? [];
-        const heads = [...items(objections), ...objections.filter((l) => /^⚔/u.test(l)).map((head) => ({ head, subs: [] }))];
-        heads.forEach(({ head, subs }) => {
-          const m = head.match(/^⚔\s*\*\*Against (.+?):\s*(.+?)\*\*\s*(?:\*\(([^)]+)\)\*)?\s*(.*)$/u);
-          if (m) {
-            const target = pieces.find((q) => q.id === m[1]);
-            const ans = subs.map((x) => x.match(/^\*Author, ([^:]+):\*\s*(.*)$/)).find(Boolean);
-            if (target) target.objection = { who: m[3] ?? 'examiner', text: `${plain(m[2])} ${plain(m[4])}`.trim(), answer: ans ? `${ans[1]}: ${plain(ans[2])}` : 'no answer recorded' };
-            return;
-          }
-          const p = head.match(/^⚔\s*\*\*(.+?)\*\*\s*(?:\*?\(([^)]+)\)\*?)?\s*(.*)$/u);
-          if (!p) return;
-          const [before, after] = p[3].split(/(?=\bThe author\b)/);
-          const objection = { who: p[2] ?? 'examiner', text: `${plain(p[1])}. ${plain(before)}`.trim(), answer: after ? plain(after).replace(/\.$/, '') : 'no answer recorded' };
-          const named = [...p[1].matchAll(/\breading ([A-Z]\d*)\b/gi)].map((x) => x[1]);
-          pieces.filter((q) => q.kind === 'reading' && named.includes(q.id)).forEach((q) => { q.objection = objection; });
-        });
-        return pieces;
-      }
-      // The first line names what the issue is, in either wording: "A **question map** for #53 …
-      // Defence: <verdict> …" or "This is a question map … It maps #170 … Defence verdict: <verdict>."
-      function parseHeader(md) {
-        const first = md.split('\n').find((l) => l.trim() && !l.startsWith('<!--') && !/^\s/.test(l)) ?? '';
-        const verdict = first.match(/Defence(?: verdict)?:\s*([^.]+?)(?:\s+after\b[^.]*)?\./)?.[1] ?? 'verdict not stated';
-        const maps = first.match(/question map\**\s+for (#\d+)/)?.[1] ?? first.match(/\bmaps (#\d+)/)?.[1] ?? null;
-        return { map: /question map/i.test(first), maps, verdict: verdict[0].toUpperCase() + verdict.slice(1) };
-      }
+      // ---------- The theory issue, as the server reads it. ----------
+      // serve.ts reads each issue body through the theory format module (pieces.ts) and sends
+      // the header facts ({ map, maps, verdict }), the pieces ({ id, kind, title, says, lines,
+      // needs, by, play, bill, note, objection }) and, for the Shelf, the relations ({ to, kind }).
+      // Claude's picks and re-expressions of stale pieces are not on the issue: a real viva would
+      // have Claude write them.
 
 
       const GLYPH = { todo: '○', now: '▶', accepted: '●', amended: '◆', refuted: '✕', parked: '⏸', leaned: '◇', stale: '◌', moot: '‒' };
@@ -472,12 +342,11 @@
         }
         return rec;
       }
-      // Build the session from a loaded issue: { ref, number, title, body, url, state, stateReason, comments, fixture }.
+      // Build the session from a loaded issue: { ref, number, title, url, state, stateReason, comments, fixture, head, pieces }.
       function load(issue) {
-        const head = parseHeader(issue.body);
-        const parsed = parseIssue(issue.body);
+        const head = issue.head;
         THEORY = { ...head, ref: issue.ref, number: issue.number, url: issue.url, fixture: issue.fixture, title: issue.title.replace(/^✧\s*/, ''),
-          pieces: head.map ? mapOrder(parsed) : parsed,
+          pieces: head.map ? mapOrder(issue.pieces) : issue.pieces,
           record: parseRecord(issue.comments), landed: issue.state === 'closed' && issue.stateReason === 'completed' };
         reset();
       }
@@ -1031,24 +900,15 @@
       // ---------- Shelf: every theory issue by state. ----------
       // From /api/theories: every kind:theory issue on GitHub, or fixtures/shelf.json with ?source=fixtures.
       // State: closed as completed is accepted, any other close rejected; open with the designer's 👍 is
-      // promising, open without it unreviewed. Relations come from each body's **Relations:** line.
+      // promising, open without it unreviewed. Each entry comes with its header, pieces and relations
+      // (links), read by the server like an issue.
       let SHELF = null;
-      const RELATION = [['rival of', 'rival'], ['builds on', 'builds'], ['would supersede', 'supersedes'], ['supersedes', 'supersedes']];
-      function relations(body) {
-        const line = body.split('\n').find((l) => /^\*\*Relations:?\*\*/.test(l.trim()));
-        if (!line) return [];
-        return line.split(/[;.]/).flatMap((seg) => {
-          const kind = RELATION.find(([w]) => seg.includes(w))?.[1];
-          return kind ? [...seg.matchAll(/✧#(\d+)/g)].map((m) => ({ to: Number(m[1]), kind })) : [];
-        });
-      }
       function shelfEntry(i) {
-        const h = parseHeader(i.body ?? '');
-        const pieces = parseIssue(i.body ?? '');
+        const { head: h, pieces } = i;
         const n = (k) => pieces.filter((q) => q.kind === k).length;
         const overturns = pieces.reduce((a, q) => a + q.lines.filter((l) => l.word === 'overturns').length, 0);
         const state = i.state === 'closed' ? (i.stateReason === 'completed' ? 'accepted' : 'rejected') : i.thumbs ? 'promising' : 'unreviewed';
-        return { ...i, ...h, key: i.ref ?? `n${i.number}`, state, open: i.state !== 'closed', links: relations(i.body ?? ''), label: i.number ? `✧#${i.number}` : '✧',
+        return { ...i, ...h, key: i.ref ?? `n${i.number}`, state, open: i.state !== 'closed', links: i.links, label: i.number ? `✧#${i.number}` : '✧',
           meta: [`${h.map ? `question map${h.maps ? ` for ${h.maps}` : ''}` : 'theory'} · ${h.verdict.toLowerCase()}`,
             [n('held') && `${n('held')} held`, n('term') && `${n('term')} new ${n('term') === 1 ? 'term' : 'terms'}`, n('rule') && `${n('rule')} ${n('rule') === 1 ? 'rule' : 'rules'}`, n('answer') && `${n('answer')} ${n('answer') === 1 ? 'answer' : 'answers'}`, n('reading') && `${n('reading')} candidate ${n('reading') === 1 ? 'answer' : 'answers'}`, overturns && `✘ ${overturns} overturns`].filter(Boolean).join(' · ') || 'no pieces parsed'] };
       }

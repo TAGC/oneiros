@@ -1,35 +1,23 @@
-// Runs the page script under a minimal DOM stub, with no server: the parse, a viva through every
-// move, free play from every point of it, the Shelf, and the live and canned replies.
+// Runs the page script under a minimal DOM stub, with no server: the pieces as the server reads
+// them (pieces.ts), a viva through every move, free play from every point of it, the Shelf, and
+// the live and canned replies.
 import { beforeEach, describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
+import type { IssueText } from '../../src/lib/theories/theory-format';
+import { type PageIssue, type PageLine, type PagePiece, readFixture, readIssue } from './pieces';
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
 const html = read('./index.html');
 const src = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].at(-1)![1];
 
-interface Line {
-  word: string;
-  ref: string;
-  text: string;
-}
-interface Piece {
-  id: string;
-  kind: string;
-  title?: string;
-  says: string;
-  lines: Line[];
-  needs: string[];
-  by?: string | null;
-  play?: string;
-  bill?: string;
-  objection?: { who: string; text: string; answer: string };
+type Piece = PagePiece & {
   group?: string | null;
   missing?: string | null;
   status: string;
   confidence?: string | null;
   wasStale?: boolean;
-  knocked?: Line[];
-}
+  knocked?: PageLine[];
+};
 interface Aim {
   label: string;
   text: string;
@@ -53,30 +41,28 @@ interface State {
   waiting: boolean;
   move: string | null;
 }
-interface Issue {
+/** An issue as the server sends it to the page. */
+type Issue = PageIssue & {
   ref: string;
   number: number | null;
   title: string;
-  body: string;
   url: string | null;
   fixture: boolean;
   state?: string;
   stateReason?: string | null;
   comments?: string[];
-}
+};
 type Fetch = (url: string, init?: { body?: string }) => Promise<{ json(): Promise<unknown> }>;
 interface Page {
   load(issue: Issue): void;
   reset(): void;
   act(move: string, words?: string, conf?: string | null): void;
   openAcceptD(): void;
-  parseIssue(md: string): Piece[];
-  parseHeader(md: string): { map: boolean; maps: string | null; verdict: string };
   render(): void;
   dStage(p: Piece): string;
   vivaComment(): string;
   parseRecord(comments: string[]): { pieces: Record<string, { status: string }> };
-  mapOrder(pieces: Piece[]): Piece[];
+  mapOrder(pieces: PagePiece[]): Piece[];
   setShelf(list: unknown[]): void;
   setFetch(f: Fetch | undefined): void;
   readonly S: State;
@@ -131,7 +117,7 @@ const stubs = {
 // No server: fetch starts undefined, so the page skips its own loading; the live checks set it.
 const boot = new Function(
   ...Object.keys(stubs),
-  `let fetch;\n${src}\n;return { load, reset, act, openAcceptD, parseIssue, parseHeader, shelfView, render, dStage, vivaComment, parseRecord, mapOrder,
+  `let fetch;\n${src}\n;return { load, reset, act, openAcceptD, shelfView, render, dStage, vivaComment, parseRecord, mapOrder,
     setShelf: (v) => { SHELF = v; }, setFetch: (f) => { fetch = f; }, get S() { return S; } };`,
 );
 const api: Page = boot(...Object.values(stubs));
@@ -147,83 +133,109 @@ function check(): string {
 }
 const isBad = (h: string) => BAD.test(h) || h.includes('—');
 
-const md = read('./fixtures/example.md');
-const title = md.match(/title:\s*(.+?)\s*-->/)![1];
-const issue: Issue = { ref: 'example', number: null, title, body: md, url: null, fixture: true };
-const tmd = read('./fixtures/theory-example.md');
-const parsed = api.parseIssue(md);
-const pieceIn = (list: Piece[]) => (id: string) => list.find((p) => p.id === id)!;
+const fixture = (name: string) => readFixture(read(`./fixtures/${name}.md`), name);
+/** An issue as the server serves it: its text read into pieces by pieces.ts. */
+const served = (ref: string, text: IssueText, more: Partial<Issue> = {}): Issue => ({
+  ref,
+  number: null,
+  url: null,
+  fixture: true,
+  ...text,
+  ...readIssue(text),
+  ...more,
+});
+const example = fixture('example');
+const issue = served('example', example);
+const parsed = issue.pieces;
+const pieceIn = (list: PagePiece[]) => (id: string) => list.find((p) => p.id === id)!;
 const q = (id: string) => api.S.pieces.find((p) => p.id === id)!;
-const ids = (list: Piece[]) => list.map((p) => p.id).join(' ');
+const ids = (list: PagePiece[]) => list.map((p) => p.id).join(' ');
+const kinds = (list: PagePiece[]) => list.map((p) => p.kind).join(' ');
 
 beforeEach(() => {
   location.search = '?issue=example';
   api.setFetch(undefined);
 });
 
-describe('the issue, parsed', () => {
+describe('the issue, read by the server', () => {
+  test('the fixtures are in the format, with no departures', () => {
+    expect(issue.problems).toEqual([]);
+    expect(readIssue(fixture('theory-example')).problems).toEqual([]);
+    expect(example.title).toBe('✧ The excess rests as Calm');
+    expect(example.body.startsWith('A **question map**')).toBe(true);
+  });
+
   test('a question map', () => {
     const by = pieceIn(parsed);
     expect(ids(parsed)).toBe('H1 H2 R1 A1 A2 A3');
     expect(by('R1').needs).toEqual(['H1']);
+    expect(by('R1').says).not.toMatch(/\(H1\)/);
     expect(by('A1').needs).toEqual(['R1']);
     expect(by('H2').lines.some((l) => l.ref === 'Bead (Tenet)')).toBe(true);
-    expect(by('H2').lines.some((l) => l.word === 'open')).toBe(true);
     expect(by('A1').play).toBeTruthy();
-    expect(by('A2').bill).toBeTruthy();
+    expect(by('A1').by).toMatch(/Occam/);
+    expect(by('A2').bill).toMatch(/^Costs in play: /);
     for (const p of parsed) for (const l of p.lines) expect(l.ref + l.text).not.toMatch(/\]\(|\*/);
-    expect(api.parseHeader(md)).toEqual({
-      map: true,
-      maps: '#53',
-      verdict: 'Reduced to a question',
-    });
+    expect(issue.head).toEqual({ map: true, maps: '#53', verdict: 'Reduced to a question' });
+    expect(issue.links).toEqual([]);
   });
 
-  test('the first line as theorise step 7 words it on a posted map (#189)', () => {
-    expect(
-      api.parseHeader(
-        "**This is a question map, Claude's suggestion and not a decision.** It maps #170 (what happens). The settled pages do not decide it. Defence verdict: reduced to a question.",
+  test('issue #189, the first posted map', () => {
+    const m189 = readIssue({
+      title: '✧ The fallen cap',
+      body: readFileSync(
+        new URL('../../src/lib/theories/fixtures/issue-189.md', import.meta.url),
+        'utf8',
       ),
-    ).toEqual({ map: true, maps: '#170', verdict: 'Reduced to a question' });
-  });
-
-  test("a posted map in theorise step 7's wording (#189)", () => {
-    // "What is settled", lettered readings with bold labels, and an open objection as a paragraph.
-    const m189 = api.parseIssue(read('./fixtures/map-189.md'));
-    const by = pieceIn(m189);
-    expect(ids(m189)).toBe('H1 H2 H3 A B');
-    expect(m189.map((p) => p.kind).join(' ')).toBe('held held held reading reading');
-    expect(by('H1').says).toMatch(/never causes an outburst/);
+    });
+    const by = pieceIn(m189.pieces);
+    expect(m189.problems).toEqual([]);
+    expect(m189.head).toEqual({ map: true, maps: '#170', verdict: 'Reduced to a question' });
+    expect(ids(m189.pieces)).toBe('H1 H2 H3 R1 A1 A2');
+    expect(kinds(m189.pieces)).toBe('held held held rule reading reading');
+    expect(by('H1').says).toMatch(/^The maximum never causes an outburst\./);
     expect(by('H1').lines).toHaveLength(3);
-    expect(by('A').title).toBe('The surplus leaves at once');
-    expect(by('A').by).toMatch(/theorycrafter/);
-    expect(by('A').says).not.toMatch(/Proposed by/);
-    expect(by('A').play).toMatch(/Fed full/);
-    expect(by('A').bill).toMatch(/One new rule/);
-    expect(by('A').bill).toMatch(/Gains/);
-    expect(by('A').lines.some((l) => l.word === 'overturns')).toBe(true);
-    expect(by('B').bill).toMatch(/No other overturn/);
-    expect(by('A').objection).toBeTruthy();
-    expect(by('B').objection).toBeTruthy();
-    expect(by('A').objection!.who).toMatch(/Occam/);
-    expect(by('A').objection!.answer).toMatch(/conceded the count/);
+    expect(by('R1').lines.some((l) => l.word === 'overturns')).toBe(true);
+    expect(by('A1').title).toBe('The surplus leaves at once');
+    expect(by('A1').by).toMatch(/^the theorycrafter/);
+    expect(by('A1').says).not.toMatch(/Proposed by/);
+    expect(by('A1').play).toMatch(/^Fed full/);
+    expect(by('A1').needs).toEqual(['R1']);
+    expect(by('A1').bill).toMatch(
+      /^Gains: The maximum really bounds[\s\S]* Costs in play: A fed will/,
+    );
+    expect(by('A2').needs).toEqual([]);
+    expect(by('A2').bill).toMatch(/^Gains: No new rule/);
+    // The open objection is against A1 alone.
+    expect(by('A1').objection).toEqual({
+      who: 'Occam, rounds 2 and 3',
+      text: expect.stringMatching(/^Reading A2 answers\. A count from the text/),
+      answer: expect.stringMatching(
+        /^conceded: "Rival-2 answers #170[\s\S]*a map and not a theory$/,
+      ),
+    });
+    expect(by('A2').objection).toBeUndefined();
   });
 
   test('a theory: new terms, new rules and answers by issue number', () => {
-    const tp = api.parseIssue(tmd);
-    const by = pieceIn(tp);
-    expect(ids(tp)).toBe('pull R1 R2 #182 #167');
-    expect(tp.map((p) => p.kind).join(' ')).toBe('term rule rule answer answer');
+    const t = readIssue(fixture('theory-example'));
+    const by = pieceIn(t.pieces);
+    expect(ids(t.pieces)).toBe('pull R1 R2 #182 #167');
+    expect(kinds(t.pieces)).toBe('term rule rule answer answer');
     expect(by('pull').says).toMatch(/How strongly/);
+    expect(by('pull').note).toMatch(/^Why no existing term fits: /);
     expect(by('#182').needs).toEqual(['R1']);
     expect(by('#167').needs).toEqual(['R2']);
     expect(by('#182').says).toMatch(/strongest manifest force/);
     expect(by('#182').title).toMatch(/What draws Attention/);
     expect(by('#167').lines).toHaveLength(2);
-    expect(by('R2').objection).toBeTruthy();
-    const head = api.parseHeader(tmd);
-    expect(head.map).toBe(false);
-    expect(head.verdict).toBe('Passed with open objections');
+    expect(by('R2').objection).toEqual({
+      who: 'Exploiter',
+      text: 'it hides every held feeling. MOCK. Hold everything and nothing notices you.',
+      answer: 'conceded: MOCK. A real cost of R2',
+    });
+    expect(t.head).toEqual({ map: false, maps: null, verdict: 'Passed with open objections' });
+    expect(t.links).toEqual([{ to: 903, kind: 'rival' }]);
   });
 });
 
@@ -266,20 +278,17 @@ function play(n: number) {
     api.act(s.move, s.words ?? '', s.conf ?? null);
   }
 }
-const fixtureIssue = (name: string): Issue => ({
-  ...JSON.parse(read(`./fixtures/${name}.json`)),
-  ref: name,
-  number: null,
-  body: md,
-  url: null,
-  fixture: true,
-});
+// <name>.json: an issue with a history, its body from the fixture named by "bodyFrom".
+const fixtureIssue = (name: string): Issue => {
+  const { bodyFrom: _, ...j } = JSON.parse(read(`./fixtures/${name}.json`));
+  return served(name, { title: j.title, body: example.body }, j);
+};
 
 describe('the viva', () => {
   test('a rule no reading needs goes last, in a group of its own', () => {
     const loose = api.mapOrder([
       ...parsed,
-      { id: 'R9', kind: 'rule', says: 'x', lines: [], needs: [], status: 'todo' },
+      { id: 'R9', kind: 'rule', says: 'x', lines: [], needs: [] },
     ]);
     expect(loose.at(-1)!.id).toBe('R9');
     expect(loose.at(-1)!.group).toBe('loose');
@@ -403,14 +412,7 @@ describe('the viva', () => {
   });
 
   test('a theory viva, and its record read back', () => {
-    api.load({
-      ref: 'theory-example',
-      number: null,
-      title: '✧ MOCK',
-      body: tmd,
-      url: null,
-      fixture: true,
-    });
+    api.load(served('theory-example', fixture('theory-example')));
     expect(check()).toMatch(/Why no existing term fits/);
     api.act('accept', '', 'Notion'); // pull
     api.act('park'); // R1
@@ -435,9 +437,14 @@ describe('the viva', () => {
 describe('the Shelf', () => {
   test('the fixture Shelf, as the server sends it', () => {
     location.search = '?source=fixtures';
-    const shelf: { bodyFrom?: string }[] = JSON.parse(read('./fixtures/shelf.json'));
+    const shelf: { title: string; bodyFrom?: string; body?: string }[] = JSON.parse(
+      read('./fixtures/shelf.json'),
+    );
     api.setShelf(
-      shelf.map((e) => (e.bodyFrom ? { ...e, body: read(`./fixtures/${e.bodyFrom}.md`) } : e)),
+      shelf.map((e) => {
+        const body = e.bodyFrom ? fixture(e.bodyFrom).body : (e.body ?? '');
+        return { ...e, body, ...readIssue({ title: e.title, body }) };
+      }),
     );
     const sh = check();
     expect(sh).toContain('question map for #53 · reduced to a question');

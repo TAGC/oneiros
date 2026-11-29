@@ -1,58 +1,57 @@
 <!-- FIXTURE, not posted: the #53 question map as it stood before the viva of 27 Nov 2026, in the
-     question-map body of theorise step 7. title: ✧ The excess rests as Calm -->
+     body of the theory format module. title: ✧ The excess rests as Calm -->
 
-A **question map** for #53, Claude's suggestion and not a decision: the settled pages do not decide what becomes of excess force when a spell lands on a will with no capacity for its emotion. Defence: reduced to a question after three rounds and a last word.
+A **question map** for #53, Claude's suggestion and not a decision: the settled pages do not decide what becomes of excess force when a spell lands on a will with no capacity for its emotion. Defence: reduced to a question, after three rounds. A last word closed it.
 
 ✔ from · ⚠ stretches · 🔗 needs · ✘ overturns · ❓ open or not said · ⚔ standing attack
 
+**Relations:** Independent.
+
 ## What held
 
-Claims every examiner tried and none broke.
-
 - **H1.** [Mood capacity](https://tagc.github.io/oneiros/wiki/mood-capacity/) caps a lobe of the [mood](https://tagc.github.io/oneiros/wiki/mood/), and a lobe is an amount of [force](https://tagc.github.io/oneiros/wiki/force/).
-  - ✔ *from* [Mood](https://tagc.github.io/oneiros/wiki/mood/) (Tenet): "Your mood is capped per emotion by its mood capacity."
-  - ✔ *from* [Mood](https://tagc.github.io/oneiros/wiki/mood/) (Tenet): casting shrinks "the pinch and your total both".
-  - ⚠ *stretches* [Mood capacity](https://tagc.github.io/oneiros/wiki/mood-capacity/) (Tenet): the term and its formula are for "you", not things or creatures.
+  - ✔ *from* Mood (Tenet): "Your mood is capped per emotion by its mood capacity."
+  - ✔ *from* Mood (Tenet): casting shrinks "the pinch and your total both".
+  - ⚠ *stretches* Mood capacity (Tenet): the term and its formula are for "you", not things or creatures.
 - **H2.** When a mood capacity falls (a [memory](https://tagc.github.io/oneiros/wiki/memory/) recounted into a [bead](https://tagc.github.io/oneiros/wiki/bead/), a [scar](https://tagc.github.io/oneiros/wiki/scar/)), that feeling falls with it, without spending.
-  - ✔ *from* [Bead](https://tagc.github.io/oneiros/wiki/bead/) (Tenet): a memory's "mood capacity and share of Coherence leave with it".
-  - ✔ *from* [Mood](https://tagc.github.io/oneiros/wiki/mood/) (Tenet): "Your mood is capped per emotion by its mood capacity."
-  - ❓ Gives part of #71: one thing that lowers a mood besides spending.
+  - ✔ *from* Bead (Tenet): a memory's "mood capacity and share of Coherence leave with it".
+  - ✔ *from* Mood (Tenet): "Your mood is capped per emotion by its mood capacity."
 
 ## Rules
 
-New rules the readings need. Everything below cites them by number.
-
 - **R1.** [Mood capacity](https://tagc.github.io/oneiros/wiki/mood-capacity/) caps a lobe only (H1). [Force](https://tagc.github.io/oneiros/wiki/force/) from a spell that lands past the emotion's mood capacity joins the [mood](https://tagc.github.io/oneiros/wiki/mood/) as [Calm](https://tagc.github.io/oneiros/wiki/calm/).
-  - ✔ *from* [Raw magic](https://tagc.github.io/oneiros/wiki/raw-magic/) (Tenet): a Raw spell that lands "grows the target's circle and pinches it its way".
-  - ✔ *from* [Calm](https://tagc.github.io/oneiros/wiki/calm/) (Notion): "the part of the circle not pinched towards any emotion".
-  - ⚠ *stretches* [Held and manifest](https://tagc.github.io/oneiros/wiki/held-and-manifest/) (Tenet): landed force is "the target's to spend freely", but no page lets a will spend Calm.
-  - ✘ *overturns* [Force](https://tagc.github.io/oneiros/wiki/force/) (Tenet): "so beings made of one feeling are fragile to any other".
+  - ✔ *from* Raw magic (Tenet): a Raw spell that lands "grows the target's circle and pinches it its way".
+  - ✔ *from* Calm (Notion): "the part of the circle not pinched towards any emotion".
+  - ⚠ *stretches* Held and manifest (Tenet): landed force is "the target's to spend freely", but no page lets a will spend Calm.
+  - ✘ *overturns* Force (Tenet): "so beings made of one feeling are fragile to any other".
+  - *Why:* One place for the excess, which every landing spell already grows.
 
 ## Candidate answers
 
-The pages do not decide between these. Each bill is on the same terms.
-
-- [ ] **A1. It rests as Calm.** *Proposed by the Occam examiner, round 2, and adopted by the author.* The excess joins the will. The circle grows, the lobe cannot, so the new area is [Calm](https://tagc.github.io/oneiros/wiki/calm/).
+- [ ] **A1. It rests as Calm.** The excess joins the will. The circle grows, the lobe cannot, so the new area is [Calm](https://tagc.github.io/oneiros/wiki/calm/).
+  - *Proposed by:* the Occam examiner, round 2, and adopted by the author
   - *How it plays:* an ally touches you with Joy while you are at your mood capacity for Joy. Your Joy lobe does not grow; your [ring](https://tagc.github.io/oneiros/wiki/ring/) does, in Calm's white. Hit a being made of Joy with Hate and it grows larger and calmer.
-  - 🔗 *needs* R1.
-  - *Bill:* R1's ✘ overturn of [Force](https://tagc.github.io/oneiros/wiki/force/) and its ⚠ stretch; every spell feeds its target; Calm becomes cheap, a short road to [Wonder](https://tagc.github.io/oneiros/wiki/wonder/).
+  - 🔗 *needs* R1
+  - *Costs in play:* R1's overturn of Force and its stretch; every spell feeds its target; Calm becomes cheap, a short road to [Wonder](https://tagc.github.io/oneiros/wiki/wonder/).
 
-- [ ] **A2. It leaves as ambient emotion.** *The author's own reading from round 1.* The excess never joins the mood. It hangs at the will as [ambient emotion](https://tagc.github.io/oneiros/wiki/ambient-emotion/).
+- [ ] **A2. It leaves as ambient emotion.** The excess never joins the mood. It hangs at the will as [ambient emotion](https://tagc.github.io/oneiros/wiki/ambient-emotion/).
+  - *Proposed by:* the author, its own reading from round 1
   - *How it plays:* Joy on an ally at their cap spills around them, stays Joy, and eats a Grief [aura](https://tagc.github.io/oneiros/wiki/aura/) nearby. Nobody gets calmer.
-  - ✔ *from* [Ambient emotion](https://tagc.github.io/oneiros/wiki/ambient-emotion/) (Tenet): "feeling no will holds".
-  - ⚠ *stretches* [Ambient emotion](https://tagc.github.io/oneiros/wiki/ambient-emotion/) (Tenet): the page lists its sources; this adds one.
-  - ✘ *overturns* [Force](https://tagc.github.io/oneiros/wiki/force/) (Tenet): "so beings made of one feeling are fragile to any other".
-  - ✘ *overturns* four landing lines: "joins its mood", "what you send, they carry", "grows the target's circle", and "On hit, a bolt joins the target's mood" (closed #153).
-  - *In play, it costs:* a new term for the excess; ambient emotion after every such spell; two opposite [touches](https://tagc.github.io/oneiros/wiki/touch/) on a will at its caps annihilate on it.
+  - ✔ *from* Ambient emotion (Tenet): "feeling no will holds".
+  - ⚠ *stretches* Ambient emotion (Tenet): the page lists its sources; this adds one.
+  - ✘ *overturns* Force (Tenet): "so beings made of one feeling are fragile to any other".
+  - ✘ *overturns* closed #153 (Notion): "On hit, a bolt joins the target's mood", and three other landing lines.
+  - *Costs in play:* a new term for the excess; ambient emotion after every such spell; two opposite [touches](https://tagc.github.io/oneiros/wiki/touch/) on a will at its caps annihilate on it.
 
-- [ ] **A3. It harms its target.** *Raised by the Occam examiner in the final round.* As the Force page is written: the excess damages the will.
+- [ ] **A3. It harms its target.** As the Force page is written: the excess damages the will.
+  - *Proposed by:* the Occam examiner, in the final round
   - *How it plays:* the wrong emotion is a weapon against single-feeling beings.
-  - ✔ *from* [Force](https://tagc.github.io/oneiros/wiki/force/) (Tenet): "all of it is excess, so beings made of one feeling are fragile to any other". The only reading that keeps this line whole.
+  - ✔ *from* Force (Tenet): "all of it is excess, so beings made of one feeling are fragile to any other". The only reading that keeps this line whole.
   - 🔗 *needs* a new rule: how excess turns into [Coherence](https://tagc.github.io/oneiros/wiki/coherence/) damage, and how much.
-  - ✘ *overturns* [Quality of the will](https://tagc.github.io/oneiros/wiki/quality-of-the-will/) (Tenet, tentative): "weak to each one's opposite only".
-  - ❓ Still needs one of the other two readings for where the force ends up.
+  - ✘ *overturns* Quality of the will (Tenet): "weak to each one's opposite only".
+  - *Costs in play:* it still needs one of the other two readings for where the force ends up.
 
-## In the author's judgement
+## The author's closing judgement
 
 This is not a theory but a well-mapped question: three rounds reduced eight claimed answers to one, #53, and showed the pages hold three readings of it. Most confident: mood capacity caps a lobe (H1). Least confident: that the excess is harmless, since the only settled line on the case says otherwise.
 
@@ -63,26 +62,32 @@ This is not a theory but a well-mapped question: three rounds reduced eight clai
 - ❓ What sets the [mood capacity](https://tagc.github.io/oneiros/wiki/mood-capacity/) of a will other than you?
 - ❓ Why does burnt material above a mood capacity leave the will at a burn's end, when under the Calm reading all other excess rests?
 - ❓ No page says what happens to force that would pass a will's maximum [Coherence](https://tagc.github.io/oneiros/wiki/coherence/). *(Found when burning a bought bead at full force.)*
+- ❓ H2 gives part of #71: one thing that lowers a mood besides spending.
 
-<details><summary>Defence</summary>
+<details>
+<summary>Defence</summary>
 
-| Round | Reported | Standing | Rebutted | Patched | Conceded |
-|---|---|---|---|---|---|
-| 1 | 18 | 10 | 3 | 3 | 4 |
-| 2 | 11 | 6 | 0 | 2 | 4 |
-| 3 | 9 | 6 | 4 (last word) | | 2 |
+| Round | Reported | Standing | Patched | Conceded | Rebutted |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 1 | 18 | 10 | 3 | 4 | 3 |
+| 2 | 11 | 6 | 2 | 4 | 0 |
+| 3 | 9 | 6 | 0 | 2 | 4 |
 
-- Round 1, against "Overflow is manifest": the outburst step cut; the excess became ambient emotion. Four answers withdrawn.
-- Round 2: Occam proposed the Calm reading as a counter-theory. The author tested both on five cases and adopted it, keeping its own as the rival.
-- Round 3, with a fresh Occam: all round 2 attacks met; the exploiter found nothing beyond the declared costs. The harm reading surfaced here.
+**Round 1.**
 
-Tally, submission to now: rules 2 → 1 (R1; R2 and R3 cut, as no reading needs them), terms 1 → 0, overturns 6 → 1, earned answers to one (#53).
+- Against "Overflow is manifest": the outburst step cut; the excess became ambient emotion. Four answers withdrawn.
 
-</details>
+**Round 2.**
 
-<details><summary>Judging</summary>
+- Occam proposed the Calm reading as a counter-theory. The author tested both on five cases and adopted it, keeping its own as the rival.
 
-Three theorycrafters reached the same core by different routes: a will takes an emotion only up to a limit, and the question is where the rest goes. Totals of 75: "Overflow is manifest" 58, "Only a will holds, and only what fits" 56, "The overflow rule" 50. The judges split. None proposed the Calm or harm reading; both came out of the defence.
+**Round 3.**
+
+- With a fresh Occam: all round 2 attacks met; the exploiter found nothing beyond the declared costs. The harm reading surfaced here.
+
+**Last word.** The author rebutted four of round 3's attacks.
+
+**Lost and gained.** Rules 2 → 1 (R1; R2 and R3 cut, as no reading needs them), terms 1 → 0, overturns 6 → 1, earned answers to one (#53).
 
 </details>
 
