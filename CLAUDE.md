@@ -39,6 +39,7 @@ This repo is the design's wiki and the **single source of truth** for settled de
 | No edit history on pages or sheet data | `Edit history` in `bun run check` |
 | Settled design never names the designer; only a paragraph next to an `[!ISSUE N]` marker may | `Designer mentions` in `bun run check` |
 | No em dashes in English | `English style` in `bun run check` |
+| Question bodies are written only by `bun run question:publish`, in the format of `docs/open-questions.md` | its checks, and the `scripts/hooks/question-body.ts` hook, which refuses `gh` writing a question body |
 
 ## Ubiquitous language
 

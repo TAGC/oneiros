@@ -16,7 +16,7 @@ The issue title is the English title. The body has an English property table, an
 ```md
 | Property | Value |
 |---|---|
-| Page | [Ablaze](https://tagc.github.io/oneiros/ablaze/) |
+| Page | [Ablaze](https://tagc.github.io/oneiros/wiki/ablaze/) |
 | Section | While Ablaze |
 | Source | Vision |
 | Raised | 21 Nov 2026, <session or chat link> |
@@ -46,6 +46,42 @@ The issue title is the English title. The body has an English property table, an
 - **Undermined by:** on a decided issue, the later issue that broke its premise.
 - **Context:** the discussion that led to the question, in any form.
 - **Locale sections:** `## en` holds the question as the box shows it. `## zh` starts with a `### ` line holding the Chinese title, then the Chinese text. Wiki links work in both.
+
+## Writing a question
+
+Question bodies are written only by `bun run question:publish`, never by hand. Write a plan in YAML and publish it:
+
+```yaml
+title: Does Hold fade with Vividness?
+kind: open # or conflict
+area: Memory # one of the 16 areas, as written in src/lib/areas.ts
+properties: # every row is optional
+  page: memory # the English page's slug
+  section: Vividness and Hold
+  source: [vision, '[[Memory]]'] # required for a conflict
+  raised: 29 Nov 2026, Claude Code session
+  related: [139, 145]
+  underminedBy: [208]
+context: The free-form discussion that led to the question.
+en: The question, as the English box shows it.
+zh:
+  title: 持有会随鲜明度消退吗？
+  text: 中文的问题文本。
+```
+
+- `bun run question:publish <plan.yaml>` prints the title, labels, body, problems and warnings, and writes nothing.
+- `--live` opens the issue with its `kind:` and `area:` labels. `--issue N --live` replaces question N's title and body and sets its kind and area, keeping its other labels. A live run ends by pulling.
+- `bun run question:read <N>` prints an issue as a plan, with every place its body departs from the format. Edit that plan and publish it with `--issue N` to put a body into the format.
+
+A plan with problems is never published. The problems: a field or property row the format does not know; a missing title, kind, area, `en`, Chinese title or Chinese text; an area not in `src/lib/areas.ts`; a page slug with no English page, or a section that is no heading on it; a property value with a line break or a `|`; a Related or Undermined by row that names the issue itself; the issue checks of `bun run check` (a conflict's sources, an Undermined by row naming a question issue); an em dash or spaced en dash in the English text; a superseded term from `src/i18n/zh-forbidden.json` in the Chinese title or text; a wiki link to a missing page (unless `src/data/redlinks.json` allows it) or to a missing section; a `## ` heading inside the text, which would split the body; and a word cspell does not know in the English text.
+
+The warnings, which do not stop a plan: no Page row (fine for a decision issue), no Raised row, a Related issue that is not a question, edit history in the box text, and an `en` text that adds fewer than three words to the title, not counting status words such as "open", "not yet set" or "the designer has not confirmed".
+
+A Claude Code hook (`scripts/hooks/question-body.ts`) refuses a `gh` command that writes a question body: `gh issue create` with a `kind:open` or `kind:conflict` label, and `gh issue edit` or `gh api` sending the body of a question issue. Answer comments, titles and labels are still written with `gh`.
+
+A body edited another way, such as on GitHub's own pages, fails `bun run check` ("Question format") once per departure, with the commands that put it back in the format.
+
+## Links between questions
 
 One question blocks another through GitHub's own "blocked by" link (the issue's Relationships menu), not a property row. From the command line, `gh api -X POST repos/TAGC/oneiros/issues/<blocked>/dependencies/blocked_by -F issue_id=<id>` takes the blocking issue's `id` from `gh api repos/TAGC/oneiros/issues/<number> --jq .id`, not its number.
 
@@ -119,7 +155,7 @@ Inline `[!OPEN]` and `[!CONFLICT]` callouts are the old form, and `bun run check
 
 ## The pull
 
-`bun run pull` fetches every issue labelled `kind:open` or `kind:conflict`, open and closed, with their blocked-by links and answer comments, each duplicate's canonical issue, and every milestone. It wipes `.questions/` and writes one Markdown file per issue: the structured facts in frontmatter, the text below. Each milestone goes to `.questions/milestones/<number>.md`, with the question issues in it in frontmatter and its description below. The cache is gitignored. The deploy pulls before every build. Editing, labelling, linking or closing an issue, setting or removing its milestone, and creating, editing, closing, reopening or deleting a milestone all redeploy the site. Locally, pull again after changing issues or milestones by hand. The `--live` runs of `bun run links`, `bun run constellations:apply` and `bun run duplicate:close` end by pulling, so the cache never lags behind them. The pull fetches the issues with one paginated GraphQL query.
+`bun run pull` fetches every issue labelled `kind:open` or `kind:conflict`, open and closed, with their blocked-by links and answer comments, each duplicate's canonical issue, and every milestone. It wipes `.questions/` and writes one Markdown file per issue: the structured facts in frontmatter, with the issue body exactly as GitHub holds it, and the text below. Each milestone goes to `.questions/milestones/<number>.md`, with the question issues in it in frontmatter and its description below. The cache is gitignored. The deploy pulls before every build. Editing, labelling, linking or closing an issue, setting or removing its milestone, and creating, editing, closing, reopening or deleting a milestone all redeploy the site. Locally, pull again after changing issues or milestones by hand. The `--live` runs of `bun run links`, `bun run constellations:apply` and `bun run duplicate:close` end by pulling, so the cache never lags behind them. The pull fetches the issues with one paginated GraphQL query.
 
 ## Resolving questions
 

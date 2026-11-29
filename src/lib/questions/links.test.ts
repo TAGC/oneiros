@@ -111,6 +111,10 @@ describe('editRow', () => {
     );
   });
 
+  test('drops the table when its last row goes', () => {
+    expect(editRow(body('| Related | #139 |'), 'Related', { remove: [139] })).toBe(SECTIONS);
+  });
+
   test('leaves a body with no table alone when there is nothing to add', () => {
     expect(editRow(SECTIONS, 'Related', { remove: [7] })).toBe(SECTIONS);
   });

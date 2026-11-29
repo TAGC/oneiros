@@ -8,6 +8,7 @@ import { LOCALES } from '../src/i18n/locale';
 import { splitFrontmatter } from '../src/lib/frontmatter';
 import { BASE, WIKI_DIRS } from '../src/lib/site';
 import type { MarkedPage, Problem } from '../src/lib/questions/problems';
+import { dashHits, editHistoryHits, forbiddenHits, forbiddenTerms } from '../src/lib/text-rules';
 
 // Production mode makes the wiki index read each folder once instead of re-checking file times.
 process.env.NODE_ENV = 'production';
@@ -16,6 +17,7 @@ const { readMarkers } = await import('../src/lib/questions/markers');
 const { getQuestions } = await import('../src/lib/questions');
 const { cycleProblems, issueProblems, markerProblems } =
   await import('../src/lib/questions/problems');
+const { formatProblems } = await import('../src/lib/questions/question-format');
 const { constellationProblems, getConstellations } =
   await import('../src/lib/questions/constellations');
 const { wikiLinkNode } = await import('../src/lib/remark-wiki');
@@ -24,7 +26,6 @@ const ROOT = join(import.meta.dirname, '..');
 const DIST = join(ROOT, 'dist');
 const SHEET = { en: 'src/data/sheet', zh: 'src/data/sheet-zh' };
 const REDLINKS = 'src/data/redlinks.json';
-const FORBIDDEN = 'src/i18n/zh-forbidden.json';
 
 // ---------------------------------------------------------------- helpers
 
@@ -266,9 +267,8 @@ function checkEnglishStyle(): Problem[] {
     read(file)
       .split('\n')
       .forEach((line, i) => {
-        for (const m of line.matchAll(/—|(?<=^|\s)–(?=\s|$)/g)) {
-          const col = (m.index ?? 0) + 1;
-          const what = m[0] === '—' ? 'em dash' : 'spaced en dash used as a dash';
+        for (const { index, what } of dashHits(line)) {
+          const col = index + 1;
           const from = Math.max(0, col - 30);
           problems.push({
             where: `${file}:${i + 1}:${col}`,
@@ -282,20 +282,6 @@ function checkEnglishStyle(): Problem[] {
 
 // ---------------------------------------------------------------- edit history
 
-/**
- * Phrases that report an edit to the wiki's own text instead of stating the
- * design. Each names a piece of text (row, word, phrase), so game mechanics
- * such as "the bead is removed" pass.
- */
-const TEXT_PIECE = '(?:row|column|line|word|phrase|clause|sentence|note|entry|name)s?';
-const EDIT_HISTORY = {
-  en: new RegExp(
-    `\\b${TEXT_PIECE}\\b[^.;:]{0,40}?\\b(?:is|are|was|were|has been|have been)(?: now)? (?:dropped|removed|deleted|cut)(?![-\\w])`,
-    'gi',
-  ),
-  zh: /(?:行|列|词|句|条目|名称)[^。；：]{0,8}已(?:删去|删除|移除|去掉|删掉)/g,
-};
-
 function checkEditHistory(): Problem[] {
   const problems: Problem[] = [];
   for (const locale of LOCALES) {
@@ -307,13 +293,13 @@ function checkEditHistory(): Problem[] {
       read(file)
         .split('\n')
         .forEach((line, i) => {
-          for (const m of line.matchAll(EDIT_HISTORY[locale])) {
-            const col = (m.index ?? 0) + 1;
+          for (const { index, match } of editHistoryHits(line, locale)) {
+            const col = index + 1;
             const from = Math.max(0, col - 30);
             problems.push({
               where: `${file}:${i + 1}:${col}`,
               message:
-                `edit history "${m[0]}": "${line.slice(from, col + 30).trim()}". ` +
+                `edit history "${match}": "${line.slice(from, col + 30).trim()}". ` +
                 'State the current design only; record what changed in the commit and the issue answer comment.',
             });
           }
@@ -532,45 +518,21 @@ function checkSheetParity(): Problem[] {
 
 // ---------------------------------------------------------------- Chinese terms
 
-interface ForbiddenTerm {
-  term: string;
-  preferred: string;
-  note?: string;
-  allow?: string[];
-}
-
-/** True if the match at `at` sits inside one of the allowed longer strings. */
-function allowedAt(line: string, at: number, term: string, allow: string[]): boolean {
-  return allow.some((context) => {
-    for (let k = context.indexOf(term); k !== -1; k = context.indexOf(term, k + 1)) {
-      if (at - k >= 0 && line.startsWith(context, at - k)) return true;
-    }
-    return false;
-  });
-}
-
 function checkChineseTerms(): Problem[] {
-  const { terms } = JSON.parse(read(FORBIDDEN)) as { terms: ForbiddenTerm[] };
+  const terms = forbiddenTerms(ROOT);
   const targets = [...files(WIKI_DIRS.zh, isPage), ...files(SHEET.zh, (f) => f.endsWith('.json'))];
   const problems: Problem[] = [];
   for (const file of targets) {
     read(file)
       .split('\n')
       .forEach((line, i) => {
-        for (const entry of terms) {
-          for (
-            let at = line.indexOf(entry.term);
-            at !== -1;
-            at = line.indexOf(entry.term, at + 1)
-          ) {
-            if (allowedAt(line, at, entry.term, entry.allow ?? [])) continue;
-            const note = entry.note ? `; ${entry.note}` : '';
-            problems.push({
-              where: `${file}:${i + 1}:${at + 1}`,
-              message: `${entry.term}: use ${entry.preferred}${note}`,
-              detail: [`"${line.slice(Math.max(0, at - 12), at + entry.term.length + 12).trim()}"`],
-            });
-          }
+        for (const { index: at, entry } of forbiddenHits(line, terms)) {
+          const note = entry.note ? `; ${entry.note}` : '';
+          problems.push({
+            where: `${file}:${i + 1}:${at + 1}`,
+            message: `${entry.term}: use ${entry.preferred}${note}`,
+            detail: [`"${line.slice(Math.max(0, at - 12), at + entry.term.length + 12).trim()}"`],
+          });
         }
       });
   }
@@ -591,6 +553,7 @@ const CHECKS: [string, () => Problem[] | Promise<Problem[]>][] = [
   ['Page status', checkStatus],
   ['Question markers', () => markerProblems(getQuestions(), markedPages())],
   ['Question issues', () => issueProblems(getQuestions())],
+  ['Question format', () => formatProblems(getQuestions())],
   ['Question cycles', () => cycleProblems(getQuestions())],
   ['Constellations', () => constellationProblems(getConstellations())],
 ];

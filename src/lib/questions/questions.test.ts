@@ -65,6 +65,7 @@ describe('question cache round trip', () => {
       properties: {},
       blockedBy: [],
       underminedBy: [],
+      issue: { title: 'Does vividness fade?', body, labels: ['area:memory', 'kind:open'] },
     });
   });
 
