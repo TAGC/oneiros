@@ -50,7 +50,14 @@ interface State {
   afterRound: boolean;
   thread: Entry[];
   waiting: boolean;
-  move: string | null;
+  /** The open slip: its move, and the offer it was opened from. */
+  slip: { move: string; offer?: Entry } | null;
+  draft: string;
+  /** The hollow words a send stopped on. */
+  warn: string | null;
+  accepting: { conf: string | null } | null;
+  /** The ruler held to evidence lines, for a correction after a challenge. */
+  arm: boolean;
   view: number | null;
   log: { piece: string; move: string; words: string | null; aim?: string }[];
 }
@@ -78,7 +85,8 @@ interface Page {
   go(ref: string | null): Promise<unknown>;
   act(move: string, words?: string, conf?: string | null): void;
   viewPiece(i: number | null): void;
-  openAcceptD(): void;
+  onKey(e: unknown): void;
+  deskClick(e: unknown): void;
   render(): void;
   dStage(p: Piece): string;
   vivaComment(): string;
@@ -132,7 +140,7 @@ const location = {
 };
 const stubs = {
   document: {
-    getElementById: (id: string) => (['words', 'msgs'].includes(id) ? null : el(id)),
+    getElementById: (id: string) => (['words', 'msgs', 'sheet'].includes(id) ? null : el(id)),
     querySelector: () => null,
     querySelectorAll: () => [],
     addEventListener: () => {},
@@ -147,7 +155,7 @@ const boot = new Function(
   ...Object.keys(stubs),
   `let fetch;
 ${src}
-;return { load, reset, restart, resume, resumeOrRestart, go, act, viewPiece, openAcceptD, shelfView, render, dStage, vivaComment, parseRecord, mapOrder,
+;return { load, reset, restart, resume, resumeOrRestart, go, act, viewPiece, onKey, deskClick, shelfView, render, dStage, vivaComment, parseRecord, mapOrder,
     setShelf: (v) => { SHELF = v; }, setSky: (v) => { SKY = v; }, setFetch: (f) => { fetch = f; }, get S() { return S; } };`,
 );
 const api: Page = boot(...Object.values(stubs));
@@ -162,6 +170,19 @@ function check(): string {
   return h;
 }
 const isBad = (h: string) => BAD.test(h) || h.includes('—');
+/** The classes of a move's button on the aim strip or the bench. */
+const classOf = (h: string, move: string) =>
+  (h.match(new RegExp(`<button class="(key[^"]*)" data-move="${move}"`))?.[1] ?? '').split(/\s+/);
+const keyOf = (h: string, move: string) =>
+  h.match(new RegExp(`<button class="key[^"]*" data-move="${move}"[^>]*>`))?.[0] ?? '';
+/** A key pressed on the desk, or in the slip's words with `inWords`. */
+function press(key: string, more: { shift?: boolean; inWords?: boolean } = {}) {
+  const target = {
+    id: more.inWords ? 'words' : '',
+    closest: (sel: string) => (more.inWords && sel.includes('textarea') ? target : null),
+  };
+  api.onKey({ key, shiftKey: !!more.shift, target, preventDefault() {} });
+}
 
 const fixture = (name: string) => readFixture(read(`./fixtures/${name}.md`), name);
 /** An issue as the server serves it: its text read into pieces by pieces.ts. */
@@ -454,8 +475,9 @@ describe('the viva', () => {
     const before = q('R1').says;
     const status = q('R1').status;
     const desk = check();
-    expect(desk).toContain('>FIX<');
-    expect(desk).toMatch(/data-move="reword" disabled/);
+    // The ruler is on the whole piece: reword stays on the strip, dimmed, with the reason.
+    expect(classOf(desk, 'reword')).toContain('off');
+    expect(keyOf(desk, 'reword')).toContain('title="Aim at a statement first."');
     // Unaimed, or aimed at an evidence line, a reword is refused.
     const n = api.S.log.length;
     api.act('reword', 'Anything.');
@@ -483,7 +505,7 @@ describe('the viva', () => {
     api.act('reword', 'A lobe of the mood is an amount of force, capped by mood capacity.');
     expect(api.S.pieces[api.S.cur].id).toBe('H1');
     expect(q('H1').says).toBe('A lobe of the mood is an amount of force, capped by mood capacity.');
-    expect(check()).toMatch(/data-move="reword"(?! disabled)/);
+    expect(classOf(check(), 'reword')).not.toContain('off');
   });
 
   test('a past piece opens from the track to read, and goes back', () => {
@@ -498,7 +520,7 @@ describe('the viva', () => {
     expect(past).toContain('A lobe is how much of the will moves that way.');
     // Its whole exchange, the challenge too; no moves, no aiming, no correcting.
     expect(past).toContain('A lobe is a motion, not an amount.');
-    expect(past).not.toMatch(/data-move=|data-aim=|data-dispute=/);
+    expect(past).not.toMatch(/data-move=|data-stop=|data-take=|data-offer=/);
     expect(past).toContain('back to H2');
     // The current piece is the sitting itself.
     api.viewPiece(api.S.cur);
@@ -542,23 +564,15 @@ describe('the viva', () => {
     expect(errs).toEqual([]);
   });
 
-  test('each row of moves says what it acts on; a ruling carries no aim', () => {
+  test('the aim strip says what the ruler is on; the bench rules on all of the piece, with no aim', () => {
     play(0);
     let h = check();
-    expect(h).toContain(
-      '<span class="lab">EXAMINE</span><span class="d-to">▸ <span class="d-on">all of H1 ',
-    );
-    expect(h).toContain(
-      '<span class="lab">RULE</span><span class="d-to">▸ <span class="d-on">all of H1</span>',
-    );
+    expect(h).toContain('<span class="lab" title="on all of H1">on all of <b>H1</b></span>');
+    expect(h).toContain('<span class="lab">rulings on all of <b>H1</b></span>');
     api.S.aim = { label: 'Statement 1', text: 'Mood capacity caps a lobe.' };
     h = check();
-    expect(h).toContain(
-      '<span class="lab">EXAMINE</span><span class="d-to">▸ <span class="d-aimchip"><span><b>Statement 1</b>',
-    );
-    expect(h).toContain(
-      '<span class="lab">RULE</span><span class="d-to">▸ <span class="d-on">all of H1</span>',
-    );
+    expect(h).toContain('<span class="lab" title="on S1">on <b>S1</b></span>');
+    expect(h).toContain('<span class="lab">rulings on all of <b>H1</b></span>');
     api.act('amend', 'Say it plainly.');
     const you = [...api.S.thread].reverse().find((m) => m.who === 'you')!;
     expect(you.aim).toBeNull();
@@ -567,14 +581,24 @@ describe('the viva', () => {
   test('aiming at one of two lines with one label lights only that one', () => {
     play(0);
     api.S.aim = { label: '✔ from Mood (Tenet)', text: 'x', line: 0 };
-    expect(check().match(/class="d-ev aimed/g) ?? []).toHaveLength(1);
+    expect(check().match(/class="d-line k-ev aimed/g) ?? []).toHaveLength(1);
   });
 
-  test('the accept dialog pre-selects no confidence', () => {
+  test('accept: four confidences, none lit, and Enter seals only once one is lit', () => {
     play(3);
-    api.openAcceptD();
-    expect(el('modal').innerHTML).not.toMatch(/checked/);
-    expect(el('modal').innerHTML).toMatch(/disabled>accept/);
+    press('y');
+    let h = check();
+    expect(api.S.accepting).toEqual({ conf: null });
+    expect(h).not.toContain('d-conf lit');
+    expect(h).toContain('<button class="d-seal" data-seal disabled>');
+    press('Enter');
+    expect(q('H2').status).toBe('todo');
+    press('2');
+    h = check();
+    expect(h).toContain('<button class="d-conf lit" data-conf="Tenet">');
+    press('Enter');
+    expect(q('H2').status).toBe('accepted');
+    expect(q('H2').confidence).toBe('Tenet');
   });
 
   test('an issue that already had a viva: its record comes back as stages', () => {
@@ -1186,7 +1210,9 @@ describe('live replies', () => {
     expect(api.S.thread.at(-1)!.kind).toBe('error');
     expect(api.S.thread.at(-1)!.lines![0]).toMatch(/boom/);
     expect(api.S.thread.at(-2)!.kind).toBe('unsent');
-    expect(api.S.move).toBe('refute');
+    // The words back in their slip, ready to send again.
+    expect(api.S.slip?.move).toBe('refute');
+    expect(api.S.draft).toBe('No.');
     check();
   });
 

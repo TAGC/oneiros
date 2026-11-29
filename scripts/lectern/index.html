@@ -384,6 +384,112 @@
       .d-rival .bill { font-family: var(--mono); font-size: 0.76rem; color: var(--mute); }
       .d-calls { font-size: 0.9rem; }
       .d-calls .row { display: grid; grid-template-columns: 6.5em 1fr 1fr; gap: 8px; padding: 3px 0; border-bottom: 1px solid var(--line); }
+      .d-offer[data-offer] { cursor: pointer; }
+      .d-offer[data-offer]:hover { background: color-mix(in srgb, var(--link) 7%, transparent); }
+      .d-offer.next { border-style: solid; border-color: color-mix(in srgb, var(--link) 70%, transparent); }
+      .d-offer .take { font-style: normal; color: var(--link); }
+      .d-offer kbd { font-family: var(--mono); font-size: 0.72rem; color: var(--link); margin-right: 4px; }
+
+      /* The piece column: the sheet scrolls; the slips, the aim strip and the bench sit at its foot. */
+      .d-col { background: var(--page); border: 1px solid var(--line); border-radius: 10px; display: flex; flex-direction: column; overflow: hidden; }
+      .d-col kbd { font-family: var(--mono); font-size: 0.72rem; color: var(--mute); margin-right: 5px; }
+      .d-sheet { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-top: 4px; position: relative; display: flex; flex-direction: column; }
+      .d-sheet > * { flex: none; }
+      .d-sheet > .d-help { flex: 1 0 auto; }
+      /* A stop of the ruler, and the plain rows between the stops. The band is drawn with inset rules
+         and a bar over the padding, so aiming never changes a row's height. */
+      .d-line, .d-plain, .d-sliprow { position: relative; padding: 6px 18px 6px 24px; }
+      .d-line { cursor: pointer; }
+      .d-line:not(.aimed):hover { background: color-mix(in srgb, var(--ink) 3.5%, transparent); }
+      .d-line.aimed, .d-piece.whole { background: color-mix(in srgb, var(--link) 8%, transparent); box-shadow: inset 0 1px 0 color-mix(in srgb, var(--link) 50%, transparent), inset 0 -1px 0 color-mix(in srgb, var(--link) 50%, transparent); }
+      .d-line.aimed::before, .d-piece.whole::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--link); z-index: 1; }
+      .d-line.aimed + .d-sliprow { background: color-mix(in srgb, var(--link) 4%, transparent); }
+      .d-line.k-title { padding-top: 12px; padding-bottom: 10px; }
+      .d-line.k-title h2 { font-size: 1.5rem; line-height: 1.2; margin: 3px 0 0; }
+      .d-whole { color: var(--link); text-transform: none; letter-spacing: 0; }
+      .d-st { display: grid; grid-template-columns: 2.4em 1fr; gap: 4px; font-family: var(--serif); font-size: 1.13rem; line-height: 1.45; }
+      .d-n { font-family: var(--mono); font-size: 0.72rem; color: var(--mute); padding-top: 5px; }
+      .d-line.k-ev { padding-top: 3px; padding-bottom: 3px; }
+      .d-line.struck .ln .q, .d-line.struck .ln .ref { text-decoration: line-through; text-decoration-color: var(--red); text-decoration-thickness: 2px; }
+      .d-line.struck .ln .q { color: var(--mute); }
+      .d-line.armed { box-shadow: inset 0 1px 0 var(--red), inset 0 -1px 0 var(--red); }
+      .d-line.armed::before { background: var(--red); }
+      /* The whole piece aimed: the title and every statement in one band, not each its own. */
+      .d-piece { position: relative; }
+      .d-piece.whole .d-line.aimed { background: transparent; box-shadow: none; }
+      .d-piece.whole .d-line.aimed::before { display: none; }
+      .d-piece.whole .d-n { color: var(--link); }
+      .d-gap { padding-top: 12px; }
+      .d-sec { font-family: var(--mono); font-size: 0.72rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--mute); padding-top: 10px; border-top: 1px solid var(--line); }
+      .d-sec span { text-transform: none; letter-spacing: 0; font-family: var(--sans); font-size: 0.8rem; margin-left: 6px; }
+      .d-help { font-size: 0.76rem; color: var(--mute); padding-top: 14px; padding-bottom: 14px; }
+      .d-col .d-help kbd { margin-right: 2px; }
+      /* Words written in place: a slip, or a reword's diff. */
+      .d-slip { margin: 0 0 6px 2.4em; border-left: 2px solid var(--link); padding: 2px 0 4px 12px; }
+      .d-slip.challenge, .d-slip.refute { border-left-color: color-mix(in srgb, var(--red) 70%, var(--link)); }
+      .d-slip.correct { border-left-color: var(--red); }
+      .d-above .d-slip { margin-left: 0; }
+      .d-sh { font-size: 0.82rem; display: flex; flex-wrap: wrap; gap: 2px 8px; align-items: baseline; }
+      .d-sh b { font-family: var(--mono); font-size: 0.74rem; letter-spacing: 0.06em; font-weight: 600; text-transform: uppercase; }
+      .d-sh b .g { text-transform: none; font-weight: 400; letter-spacing: 0; margin-left: 5px; color: var(--mute); font-style: italic; }
+      .d-reach { flex-basis: 100%; color: var(--mute); }
+      .d-reach.refute { color: var(--red); }
+      .d-reach.amend { color: var(--open); }
+      textarea#words { display: block; width: 100%; resize: none; overflow: hidden; border: 0; border-bottom: 1px solid var(--line); background: transparent; font-family: var(--serif); font-size: 1.08rem; line-height: 1.4; padding: 4px 0 3px; margin-top: 2px; outline: none; }
+      textarea#words:focus { border-bottom-color: var(--link); }
+      textarea#words::placeholder { color: var(--mute); opacity: 0.7; font-style: italic; }
+      .d-foot { font-size: 0.74rem; color: var(--mute); margin-top: 4px; display: flex; gap: 12px; }
+      .d-col .d-foot kbd { margin-right: 3px; }
+      .d-warn { margin-top: 6px; font-size: 0.86rem; color: var(--open); outline: none; border-radius: 4px; }
+      .d-warn:focus { background: color-mix(in srgb, var(--open) 10%, transparent); box-shadow: 0 0 0 4px color-mix(in srgb, var(--open) 10%, transparent); }
+      .d-link { border: 0; background: transparent; padding: 0; color: var(--link); text-decoration: underline; text-underline-offset: 2px; }
+      .d-col .d-link kbd { color: var(--link); }
+      .d-minus, .d-plus { display: grid; grid-template-columns: 2.4em 1.1em 1fr; gap: 4px; align-items: start; font-family: var(--serif); font-size: 1.13rem; line-height: 1.45; }
+      .d-minus .sg, .d-plus .sg { font-family: var(--mono); font-size: 0.9rem; padding-top: 3px; }
+      .d-minus { background: color-mix(in srgb, var(--red) 7%, transparent); border-radius: 4px 4px 0 0; padding: 2px 0; }
+      .d-minus .sg { color: var(--red); }
+      .d-minus .old { color: var(--mute); text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--red) 70%, transparent); }
+      .d-plus { background: color-mix(in srgb, var(--ok) 8%, transparent); border-radius: 0 0 4px 4px; padding: 2px 8px 2px 0; }
+      .d-plus .sg { color: var(--ok); }
+      .d-plus textarea#words { font-size: 1.13rem; line-height: 1.45; padding: 0; margin: 0; border-bottom-color: transparent; }
+      .d-dfoot { margin-left: 3.5em; }
+      .d-from { display: block; font-size: 0.8rem; color: var(--link); margin-top: 4px; }
+      /* After a challenge: the ruling it waits for, over the sheet. */
+      .d-ribbon { position: sticky; top: -4px; z-index: 3; display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; padding: 7px 24px; background: color-mix(in srgb, var(--open) 16%, var(--page)); border-bottom: 1px solid color-mix(in srgb, var(--open) 55%, transparent); font-size: 0.88rem; color: var(--mute); }
+      .d-ribbon b { font-family: var(--serif); font-size: 1.15rem; color: var(--open); }
+      /* The foot of the column: a ruling's slip or what accepting brings, the aim strip, the bench.
+         Their labels line up. */
+      .d-above { flex: none; border-top: 1px solid var(--line); padding: 10px 18px 6px 24px; max-height: 40%; overflow-y: auto; }
+      .d-above .ln { font-size: 0.9rem; }
+      .d-x { margin-left: auto; border: 0; background: transparent; color: var(--mute); font-size: 0.8rem; padding: 0; }
+      .d-x:hover { color: var(--ink); }
+      .d-fine { font-size: 0.78rem; color: var(--mute); margin-top: 6px; }
+      .d-bar { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 9px 14px 10px 24px; border-top: 1px solid var(--line); background: var(--soft); }
+      .d-bar.aim { background: color-mix(in srgb, var(--link) 6%, var(--soft)); padding-bottom: 6px; align-items: baseline; }
+      .d-bar.aim + .d-bar { border-top-style: dashed; padding-top: 6px; }
+      .d-bar.forced { border-top-color: color-mix(in srgb, var(--open) 60%, transparent); background: color-mix(in srgb, var(--open) 9%, var(--soft)); }
+      .d-bar .lab { font-family: var(--mono); font-size: 0.72rem; letter-spacing: 0.04em; color: var(--mute); min-width: 13em; }
+      /* The strip's label keeps one width wherever the ruler is, so its keys never move. */
+      .d-bar.aim .lab { width: 13em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .d-bar .lab b { color: var(--ink); white-space: nowrap; }
+      .d-bar .keys { display: flex; flex-wrap: wrap; gap: 6px; }
+      .d-bar.aim .keys { flex: 1; }
+      .d-bar .key.away { visibility: hidden; }
+      .d-bar .sp { flex: 1; }
+      .d-bar .key { padding: 3px 10px; font-size: 0.9rem; }
+      .d-bar .key:hover { border-color: var(--link); }
+      .d-bar .key.danger:hover { border-color: var(--red); }
+      .d-bar .key.off { opacity: 0.38; cursor: default; }
+      .d-bar .key.offer { color: var(--link); border-color: color-mix(in srgb, var(--link) 60%, transparent); }
+      .d-arm { flex-basis: 100%; font-size: 0.82rem; color: var(--red); }
+      .d-pickline { font-size: 0.8rem; color: var(--mute); margin-left: auto; }
+      .d-conf { border: 1px solid var(--line); background: transparent; border-radius: 99px; padding: 3px 13px; font-size: 0.9rem; }
+      .d-conf:hover { border-color: var(--mute); }
+      .d-conf.lit { border-color: var(--ok); background: color-mix(in srgb, var(--ok) 18%, var(--page)); }
+      .d-col .d-conf.lit kbd { color: var(--ok); }
+      .d-seal { background: var(--ok); color: var(--page); border: 0; border-radius: var(--radius); padding: 4px 14px; font-weight: 600; }
+      .d-col .d-seal kbd { color: inherit; opacity: 0.7; }
+      .d-seal:disabled { background: transparent; color: var(--mute); border: 1px dashed var(--line); opacity: 1; }
       @media (max-width: 900px) { .d-main, .d-bench { grid-template-columns: 1fr; } }
       /* Side by side, the desk fills the window and the page stays put. The source strip takes its own
          height at the foot; the piece column scrolls on its own; the exchange takes the height the moves leave. */
@@ -397,6 +503,9 @@
         .d-wrap.desk:has(> .d-past) { grid-template-rows: auto auto minmax(0, 1fr); }
         .d-wrap.desk .d-main { min-height: 0; align-items: stretch; grid-template-rows: minmax(0, 1fr); }
         .d-wrap.desk .d-main > div { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+        /* The piece column takes the wider share and scrolls only its sheet. */
+        .d-wrap.desk .d-main:has(> .d-col) { grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); }
+        .d-wrap.desk .d-main > .d-col { overflow: hidden; display: flex; }
         .d-wrap.desk .d-main > div:last-child { display: flex; flex-direction: column; }
         .d-wrap.desk .d-main > div:last-child > * { flex: none; }
         .d-wrap.desk .d-main > div:last-child > .d-card:first-child { flex: 1 0 200px; min-height: 200px; display: flex; flex-direction: column; }
@@ -515,7 +624,10 @@
         S = {
           pieces: THEORY.pieces.map((q) => ({ ...q, lines: [...q.lines], note: q.note ?? ([q.by, q.bill && `Bill: ${q.bill}`].filter(Boolean).join(' ') || null),
             status: 'todo', ruling: null, confidence: null, reading: null })),
-          cur: 0, log: [], thread: [], challenged: null, waiting: false, move: null, done: false, afterRound: false, aim: null,
+          cur: 0, log: [], thread: [], challenged: null, waiting: false, done: false, afterRound: false, aim: null,
+          // The desk's controls: the open slip ({ move, offer? }) and its words, the hollow-words warning,
+          // the accept chips ({ conf }), and the ruler held to evidence lines after a challenge.
+          slip: null, draft: '', warn: null, accepting: null, arm: false,
           // view: a piece opened from the track to read, or null for the current one.
           view: null,
         };
@@ -557,7 +669,8 @@
         return out;
       }
       function present(i, t) {
-        S.cur = i; S.move = null; S.challenged = null; S.aim = null;
+        S.cur = i; S.challenged = null; S.aim = null;
+        S.slip = null; S.draft = ''; S.warn = null; S.accepting = null; S.arm = false;
         S.thread.push({ who: 'claude', kind: 'present', piece: S.pieces[i].id, t });
       }
       function advance(t) {
@@ -692,7 +805,7 @@
         if (m.words && move !== 'lean' && !words.trim()) { flash('Type your words first.'); return; }
         if (!fixReady(p, move)) { flash(FIX_HINT[move]); return; }
         if (RULINGS.includes(move)) S.aim = null;
-        S.waiting = true; S.move = null;
+        S.waiting = true;
         const pending = { who: 'you', kind: 'pending', piece: p.id, move, words, conf, t: now(), aim: S.aim };
         S.thread.push(pending);
         render();
@@ -720,12 +833,10 @@
               // No reply: the move is not applied, so it can be sent again.
               pending.kind = 'unsent';
               S.thread.push({ who: 'claude', kind: 'error', piece: p.id, t: now(), lines: [`No reply from Claude: ${String(d.error ?? 'an empty reply').replace(/\.$/, '')}.`, 'The move was not applied. Send it again.'] });
-              // Words back in the composer, ready to send again.
-              if (m.words) S.move = move;
+              // Words back in their slip, ready to send again.
+              if (m.words) openSlip(move, words);
             }
             render();
-            const ta = document.getElementById('words');
-            if (ta && S.move === move && !ta.value) ta.value = words;
           });
       }
 
@@ -946,11 +1057,15 @@
         }
         return '';
       }
+      // A statement in the designer's wording says so; its old wording is the tooltip.
+      function rewordedTag(p, t) {
+        const was = (p.reworded ?? []).findLast((r) => r.to.includes(t));
+        return was ? ` <span class="d-rw" title="${esc(`Was: ${was.from}`)}">reworded</span>` : '';
+      }
+      const attackHtml = (o) => `<div class="d-attack">⚔ <b>attack</b> <span class="mute">(${esc(o.who)})</span> ${esc(o.text)}<br><span class="mute">Author: ${esc(o.answer)}.</span></div>`;
       function dStatements(p, ro = false) {
         const sts = statements(p);
-        // A statement in the designer's wording says so; its old wording is the tooltip.
-        const was = (t) => (p.reworded ?? []).findLast((r) => r.to.includes(t));
-        const tag = (t) => (was(t) ? ` <span class="d-rw" title="${esc(`Was: ${was(t).from}`)}">reworded</span>` : '');
+        const tag = (t) => rewordedTag(p, t);
         if (ro) return sts.length === 1 ? `<p class="d-one">${esc(sts[0])}${tag(sts[0])}</p>` : sts.map((t, i) => `<div class="d-stmt ro"><span class="n">${i + 1}</span><span>${esc(t)}${tag(t)}</span></div>`).join('');
         const list = sts.map((t, i) => {
           const label = `Statement ${i + 1}`;
@@ -972,7 +1087,7 @@
             <div class="acts"><button class="d-mini" data-dispute="${esc(label)}" data-aimtext="${esc(text)}" data-line="${i}" ${allowed(p).includes('correct') && !S.waiting ? '' : 'disabled'} title="That page is wrong, or I never agreed that">correct the evidence</button></div></div>`;
         }).join('');
         const knocked = (p.knocked ?? []).length ? `<div class="d-hint" style="margin-top:6px">Knocked out by your correction:</div>${knockedHtml(p)}` : '';
-        const atk = knocked + (p.objections ?? []).map((o) => `<div class="d-attack">⚔ <b>attack</b> <span class="mute">(${esc(o.who)})</span> ${esc(o.text)}<br><span class="mute">Author: ${esc(o.answer)}.</span></div>`).join('');
+        const atk = knocked + (p.objections ?? []).map(attackHtml).join('');
         return `<div class="d-card"><h3>Evidence <span class="mute" style="font-size:.85rem;font-family:var(--sans)">what the piece rests on and costs</span></h3>
           ${ev || '<div class="mute" style="font-size:.9rem">No source lines.</div>'}${atk}
           ${p.note ? `<div class="mute" style="font-size:.9rem;margin-top:6px">${esc(p.note)}</div>` : ''}
@@ -1026,8 +1141,13 @@
         const open = statements(p).includes(e.from);
         const taken = (p.reworded ?? []).some((r) => r.from === e.from && r.to === e.words);
         const foot = open ? 'Claude’s words, not yours yet.' : taken ? 'Taken: sent as your reword.' : `Retired: you reworded S${e.n}.`;
-        return `<div class="d-offer ${open ? '' : 'done'}"><div class="oh"><span>offer · reword S${e.n}</span><span class="mute">${e.t}</span></div>
-          <div class="ow">“${esc(e.words)}”</div><div class="of"><span>${foot}</span></div></div>`;
+        // On the current piece it can be taken, though not while a challenge waits for a ruling.
+        const live = open && S.view === null && !S.done && cur() === p;
+        const ruling = live && S.challenged === p.id;
+        const next = live && offerFor(p) === e;
+        const act = !live ? '' : ruling ? '<span>after your ruling</span>' : `<span class="take">${next ? kbd('t') : ''}take</span>`;
+        return `<div class="d-offer ${open ? '' : 'done'} ${next ? 'next' : ''}" ${live && !ruling ? `data-offer="${S.thread.indexOf(e)}" title="Open it as your reword, still editable"` : ''}><div class="oh"><span>offer · reword S${e.n}</span><span class="mute">${e.t}</span></div>
+          <div class="ow">“${esc(e.words)}”</div><div class="of"><span>${foot}</span>${act}</div></div>`;
       }
       function dExchange(p, ro = false) {
         if (ro) {
@@ -1069,6 +1189,279 @@
           <p class="d-hint">Information only, not a score. A pick is a suggestion; where your move differs, yours is the one on the record.</p>
           <div class="row mute"><span>piece</span><span>Claude’s pick</span><span>your move</span></div>${rows}</div>`;
       }
+      // ---------- The desk's move controls. ----------
+      // A ruler marks what the next move is aimed at: the whole piece (its title), one statement or
+      // one evidence line. The aim strip holds the moves on a line, the bench the rulings on the whole
+      // piece. Words are written in place: a slip under the aimed line, a diff for a reword, a struck
+      // line for a correction. Nothing is chosen for the designer.
+      const LINE_MOVES = ['ask', 'challenge', 'reword', 'correct'];
+      const BENCH = ['amend', 'lean', 'refute', 'accept', 'park'];
+      const CONFS = ['Notion', 'Tenet', 'Certainty', 'Dogma'];
+      const PLACEHOLDER = {
+        ask: 'Your question, or a case to walk through.',
+        challenge: 'Why it is wrong. No proof needed.',
+        correct: 'Why this line is wrong, or what you never agreed.',
+        reword: 'Your wording. The claim stays the same.',
+        amend: 'Make it say this instead: your words, kept bare.',
+        lean: 'Optional: what you like about it.',
+        refute: 'Why it does not work: your reason, kept bare.',
+      };
+      const evLabel = (l) => `${MARK[l.word]} ${WORD[l.word]}${l.ref ? ` ${l.ref}` : ''}`;
+      // The ruler's stops, top to bottom: the title (the whole piece), each statement, each evidence line.
+      function stops(p) {
+        return [
+          { key: 'T', kind: 'title', aim: null },
+          ...statements(p).map((text, i) => ({ key: `S${i + 1}`, kind: 'stmt', n: i + 1, text, aim: { label: `Statement ${i + 1}`, text } })),
+          ...sortedLines(p).map((l) => {
+            const line = p.lines.indexOf(l);
+            return { key: `E${line}`, kind: 'ev', l, aim: { label: evLabel(l), text: l.text || l.ref, line } };
+          }),
+        ];
+      }
+      const stopKey = () => (S.aim?.line != null ? `E${S.aim.line}` : stmtAim() ? `S${stmtAim()}` : 'T');
+      const stopOf = (p) => stops(p).find((r) => r.key === stopKey()) ?? stops(p)[0];
+      // Rulings are written on the bench, as is a correction with no line to strike.
+      const onBench = (move) => ['amend', 'lean', 'refute'].includes(move) || (move === 'correct' && S.aim?.line == null);
+      // Why a move cannot be made now, with the ruler where it is; null when it can.
+      function why(p, id) {
+        const r = stopOf(p);
+        if (p.status === 'stale' && id === 'amend') return 'A stale piece cannot be amended.';
+        if (p.status === 'stale' && id === 'accept') return 'Accept is closed on a stale piece: it needs one more defence round first.';
+        if (S.challenged === p.id) return allowed(p).includes(id) ? null : `Rule on ${p.id} first: amend, refute, correct the evidence, or let it stand.`;
+        if (id === 'stand') return 'Let it stand answers a challenge. Nothing is challenged.';
+        if (!allowed(p).includes(id)) return `${D_NAME(id)} does not fit here.`;
+        // A piece of one statement is that statement: reword fits the whole piece too.
+        if (id === 'reword' && !(r.kind === 'stmt' || (r.kind === 'title' && statements(p).length === 1))) return FIX_HINT.reword;
+        if (id === 'correct' && r.kind !== 'ev') return FIX_HINT.correct;
+        return null;
+      }
+      function openSlip(move, draft = '', offer = null) { S.slip = offer ? { move, offer } : { move }; S.draft = draft; S.warn = null; }
+      function dropSlip() { S.slip = null; S.draft = ''; S.warn = null; }
+      // Drop the ruler on a stop. An ask or challenge slip follows it, a correction follows it from
+      // line to line; any other slip is dropped. Held to evidence lines, the stop dropped on is struck.
+      function setRuler(key) {
+        const p = cur();
+        const r = stops(p).find((x) => x.key === key) ?? stops(p)[0];
+        S.aim = r.aim;
+        S.accepting = null;
+        if (S.arm && r.kind === 'ev') { S.arm = false; openSlip('correct'); }
+        else {
+          S.arm = false;
+          const follows = ['ask', 'challenge'].includes(S.slip?.move) || (S.slip?.move === 'correct' && r.kind === 'ev');
+          if (S.slip && !follows) dropSlip();
+        }
+        render();
+      }
+      // Slide the ruler a stop up or down. It stops at the ends.
+      function step(dir) {
+        const rows = stops(cur()).filter((r) => !S.arm || r.kind === 'ev');
+        const i = rows.findIndex((r) => r.key === stopKey());
+        const next = i < 0 ? rows[dir > 0 ? 0 : rows.length - 1] : rows[Math.min(Math.max(i + dir, 0), rows.length - 1)];
+        if (!S.arm) return setRuler(next.key);
+        S.aim = next.aim;
+        render();
+      }
+      // Esc backs out one level: the accept chips, a slip (the aim stays), the ruler held to evidence
+      // lines, then the ruler to the whole piece. At the whole piece, nothing.
+      function backOut() {
+        if (S.accepting) S.accepting = null;
+        else if (S.slip) dropSlip();
+        else if (S.arm) S.arm = false;
+        else if (S.aim) S.aim = null;
+        else return;
+        render();
+      }
+      // A move from its key or its button. One that cannot be made says why.
+      function chooseMove(id) {
+        const p = cur();
+        if (S.done || S.waiting) return;
+        const no = why(p, id);
+        if (no) return flash(no);
+        S.accepting = null;
+        if (id !== 'correct') S.arm = false;
+        const r = stopOf(p);
+        if (id === 'ask' || id === 'challenge') openSlip(id, ['ask', 'challenge'].includes(S.slip?.move) ? S.draft : '');
+        else if (id === 'reword') {
+          if (S.slip?.move === 'reword') return render();
+          const n = r.kind === 'stmt' ? r.n : 1;
+          S.aim = stops(p)[n].aim;
+          openSlip('reword', statements(p)[n - 1]);
+        } else if (id === 'correct') {
+          if (r.kind === 'ev') { S.arm = false; openSlip('correct'); }
+          else {
+            // After a challenge, the correction aims at the line it knocks out; a piece with no source
+            // lines is corrected as a whole.
+            dropSlip();
+            const ev = stops(p).find((x) => x.kind === 'ev');
+            if (ev) { S.arm = true; S.aim = ev.aim; } else { S.aim = null; openSlip('correct'); }
+          }
+        } else if (['amend', 'lean', 'refute'].includes(id)) {
+          const keep = S.slip && onBench(S.slip.move) ? S.draft : '';
+          S.aim = null;
+          openSlip(id, keep);
+        } else if (id === 'accept') { S.aim = null; dropSlip(); S.accepting = { conf: null }; }
+        else { dropSlip(); return act(id); }
+        render();
+      }
+      // The offers on the piece that are still open: their statement still reads as it did.
+      const offerAt = (p, e) => statements(p).indexOf(e.from) + 1;
+      const openOffers = (p) => sincePresent(p.id).filter((e) => e.kind === 'offer' && e.piece === p.id && offerAt(p, e));
+      // The offer t takes: the aimed statement's newest, else the newest on the piece.
+      function offerFor(p) {
+        const all = openOffers(p);
+        return all.filter((e) => offerAt(p, e) === stmtAim()).at(-1) ?? all.at(-1) ?? null;
+      }
+      // Taking an offer opens the reword with Claude's words in it, still editable: they become the
+      // designer's only when sent.
+      function take(e) {
+        const p = cur();
+        if (S.done || S.waiting) return;
+        if (!e) return flash('No offer from Claude on this piece.');
+        if (S.challenged === p.id) return flash(`Rule on ${p.id} first. After let it stand (s), t takes the offer.`);
+        const n = offerAt(p, e);
+        if (!n) return flash('That offer is retired: its statement is reworded.');
+        S.aim = stops(p)[n].aim;
+        S.accepting = null; S.arm = false;
+        openSlip('reword', e.words, e);
+        render();
+      }
+      // Words with no claim in them: under four words that only point back at a reply ("yes", "do it",
+      // "reword it"). Recorded bare, they would say nothing.
+      const POINTING = new Set('yes yep yeah ok okay sure fine agreed agree right do it its that thats this these those so then reword amend refute as above said you your yours one same please go ahead like use take the offer wording words claude claudes version'.split(' '));
+      function hollow(w) {
+        const t = w.toLowerCase().replace(/[’']/g, '').replace(/[^a-z\s]/g, ' ').trim().split(/\s+/).filter(Boolean);
+        return t.length > 0 && t.length < 4 && t.every((x) => POINTING.has(x));
+      }
+      // Send the slip's words. Hollow words on a move that records them stop first; sent again, they go.
+      function send(anyway = false) {
+        const p = cur();
+        const m = S.slip?.move;
+        if (!m || S.waiting) return;
+        const words = S.draft;
+        if (m !== 'lean' && !words.trim()) return flash('Type your words first.');
+        if (m === 'reword' && words.trim() === (statements(p)[stmtAim() - 1] ?? '').trim()) return flash('The + line still says the same as the old one.');
+        if (['amend', 'refute', 'reword'].includes(m) && hollow(words) && !(anyway && S.warn === words)) { S.warn = words; return render(); }
+        dropSlip();
+        act(m, words);
+      }
+      function seal() {
+        const c = S.accepting?.conf;
+        if (!c || S.waiting) return;
+        S.accepting = null;
+        act('accept', '', c);
+      }
+
+      const kbd = (k) => `<kbd>${k}</kbd>`;
+      const moveName = (id) => `${esc(D_NAME(id))}${D_GAME[id] ? `<span class="g">${D_GAME[id]}</span>` : ''}`;
+      // A move's key on the strip or the bench. One that cannot be made stays in place, dimmed, its
+      // reason the tooltip, so nothing shifts as the ruler moves.
+      function dMoveKey(p, id) {
+        const m = MOVES.find((x) => x.id === id);
+        const no = why(p, id);
+        const sel = S.slip?.move === id || (id === 'correct' && S.arm);
+        return `<button class="key ${m.danger ? 'danger' : ''} ${no ? 'off' : ''} ${sel ? 'sel' : ''}" data-move="${id}" ${no ? `aria-disabled="true" title="${esc(no)}"` : ''} ${S.waiting ? 'disabled' : ''}>${kbd(m.key)}${moveName(id)}${id === 'accept' && p.status === 'stale' ? ' ⊘ stale' : ''}</button>`;
+      }
+      const dFoot = (verb) => `<div class="d-foot">${kbd('⏎')}${verb} ${kbd('⇧⏎')}new line ${kbd('esc')}drop</div>`;
+      function dWarn(p) {
+        if (!S.warn) return '';
+        const o = S.challenged !== p.id && offerFor(p);
+        return `<div class="d-warn" tabindex="-1">This would record “${esc(S.warn)}” bare.${o ? ` <button class="d-link" data-take>${kbd('t')}takes Claude’s offer</button>.` : ''} <span class="mute">${kbd('⏎')}again sends anyway, ${kbd('esc')}back to your words.</span></div>`;
+      }
+      // A slip: the move, what it is on, and the designer's words, kept bare.
+      function dSlip(p, m, on, reach = '') {
+        return `<div class="d-slip ${m}"><div class="d-sh"><b>${moveName(m)}</b> <span class="mute">${esc(on)}</span>${reach ? `<span class="d-reach ${m}">${reach}</span>` : ''}</div>
+          <textarea id="words" rows="1" placeholder="${esc(PLACEHOLDER[m])}"></textarea>${dWarn(p)}${dFoot(m === 'lean' ? 'send, words or none' : 'send')}</div>`;
+      }
+      // A reword in place, as a diff: the old statement struck, the new wording under it, prefilled.
+      function dDiff(p, r) {
+        const offered = S.slip.offer ? '<span class="d-from">Claude’s words: yours only once you send.</span>' : '';
+        return `<div class="d-line k-stmt aimed d-diff" data-stop="${r.key}">
+          <div class="d-minus"><span class="d-n">S${r.n}</span><span class="sg">−</span><span class="old">${esc(r.text)}</span></div>
+          <div class="d-plus"><span class="d-n"></span><span class="sg">+</span><textarea id="words" rows="1" placeholder="${esc(PLACEHOLDER.reword)}"></textarea></div>
+          <div class="d-dfoot">${offered}${dWarn(p)}${dFoot('send the reword')}</div></div>`;
+      }
+      // The sheet: the piece's title, its statements and its evidence lines, each a stop of the ruler.
+      // The whole piece aimed bands the title and every statement as one target.
+      function dSheet(p) {
+        const all = stops(p);
+        const at = stopKey();
+        const whole = at === 'T';
+        const slip = S.slip && !onBench(S.slip.move) ? S.slip.move : null;
+        const on = (r) => (S.aim?.label === 'Pit' ? `on ${S.aim.text}` : r.kind === 'title' ? `on all of ${p.id}` : r.kind === 'stmt' ? `on statement ${r.n}` : `on ${r.aim.label}`);
+        const slipRow = (r) => `<div class="d-sliprow">${dSlip(p, slip, on(r))}</div>`;
+        const line = (r) => {
+          const aimed = r.key === at;
+          if (aimed && slip === 'reword') return dDiff(p, r);
+          const body = r.kind === 'title'
+            ? `<div class="d-kicker">${KIND_LABEL[p.kind]} · ${esc(p.id)} · piece ${S.cur + 1} of ${S.pieces.length}${aimed ? ' <span class="d-whole">· the whole piece</span>' : ''}</div>${p.title ? `<h2>${esc(p.title)}</h2>` : ''}`
+            : r.kind === 'stmt' ? `<div class="d-st"><span class="d-n">S${r.n}</span><span>${esc(r.text)}${rewordedTag(p, r.text)}</span></div>` : lineHtml(r.l);
+          const cls = [`d-line k-${r.kind}`, aimed && 'aimed', aimed && slip === 'correct' && 'struck', aimed && S.arm && 'armed'].filter(Boolean).join(' ');
+          return `<div class="${cls}" data-stop="${r.key}">${body}</div>${aimed && slip && r.kind !== 'title' ? slipRow(r) : ''}`;
+        };
+        const ribbon = S.challenged === p.id ? `<div class="d-ribbon"><b>Rule on ${esc(p.id)}</b><span>Claude has replied once and will not argue again.</span></div>` : '';
+        const stale = p.status === 'stale' ? `<div class="d-plain"><div class="stale-banner">◌ Stale. A move changed what this rests on; no examiner has seen it since. Accept is closed until one more defence round on the changed parts, then a second viva.</div></div>` : '';
+        const ev = all.filter((r) => r.kind === 'ev').map(line).join('');
+        const knocked = (p.knocked ?? []).length ? `<div class="d-hint">Knocked out by your correction:</div>${knockedHtml(p)}` : '';
+        const extra = knocked + (p.objections ?? []).map(attackHtml).join('')
+          + (p.note ? `<div class="mute" style="font-size:.9rem;margin-top:6px">${esc(p.note)}</div>` : '')
+          + (p.play ? `<div class="play"><b>IN PLAY</b> ${esc(p.play)}</div>` : '');
+        const help = `${kbd('↑')}${kbd('↓')} or ${kbd('j')}${kbd('k')} slide the ruler · click drops it${whole ? '' : ` · ${kbd('0')} or ${kbd('esc')} lifts it to the whole piece`}`;
+        return `<div class="d-sheet" id="sheet">${ribbon}
+          <div class="d-piece ${whole ? 'whole' : ''}">${line(all[0])}${stale}${all.filter((r) => r.kind === 'stmt').map(line).join('')}${whole && slip ? slipRow(all[0]) : ''}</div>
+          <div class="d-plain d-gap"><div class="d-sec">Evidence <span>what the piece rests on and costs</span></div></div>
+          ${ev || '<div class="d-plain mute">No source lines.</div>'}${extra ? `<div class="d-plain">${extra}</div>` : ''}
+          <div class="d-plain d-help">${help}</div></div>`;
+      }
+      // Just above the strip: what accepting also accepts, or a ruling's slip with what it would reach.
+      function dAbove(p) {
+        if (S.accepting) {
+          const req = needed(p);
+          const over = [p, ...req.map(P)].flatMap((q) => q.lines.filter((l) => l.word === 'overturns').map((l) => ({ q, l })));
+          const brings = req.map((id) => `<div class="ln"><span class="mk">🔗</span><span class="wd">needs</span><span><span class="ref">${esc(id)}</span> ${esc(P(id).title)} <span class="mute">(${P(id).status === 'todo' ? 'not yet moved' : P(id).status})</span></span></div>`).join('')
+            + over.map(({ q, l }) => `<div class="ln"><span class="mk">✘</span><span class="wd">overturns</span><span><span class="ref">${esc(l.ref)}</span><span class="q">${esc(l.text)}</span> <span class="mute">via ${esc(q.id)}</span></span></div>`).join('');
+          return `<div class="d-above"><div class="d-sh"><b>accept ${esc(p.id)}</b> <span class="mute">${brings ? 'Accepting it also accepts:' : 'It brings nothing else with it.'}</span><button class="d-x" data-esc>${kbd('esc')}cancel</button></div>${brings}
+            <div class="d-fine">Accepting is not landing: nothing goes into the wiki until you ask for it.</div></div>`;
+        }
+        if (!S.slip || !onBench(S.slip.move)) return '';
+        const m = S.slip.move;
+        const moot = () => dependents(p.id).filter((id) => !isDone(P(id)));
+        const stale = () => dependents(p.id).filter((id) => P(id).status === 'todo');
+        const reach = {
+          refute: () => `Refute strikes ${esc(p.id)}. ${moot().length ? `Would go moot: ${moot().map(esc).join(', ')}.` : 'Nothing else falls.'}`,
+          amend: () => (stale().length ? `If your amendment changes the framing, these would go stale: ${stale().map(esc).join(', ')}.` : 'Nothing else rests on this piece.'),
+          lean: () => 'Words optional. A lean decides nothing.',
+          correct: () => 'The piece has no source lines: this corrects the evidence of the whole piece.',
+        }[m]();
+        return `<div class="d-above">${dSlip(p, m, `on all of ${p.id}`, reach)}</div>`;
+      }
+      // The aim strip: what the ruler is on, then every move on a line, those that do not fit dimmed.
+      // "take Claude's offer" joins it when the aimed statement has one.
+      function dStrip(p) {
+        if (S.accepting || S.challenged === p.id) return '';
+        const r = stopOf(p);
+        const [all, on] = S.aim?.label === 'Pit' ? ['', S.aim.text] : r.kind === 'title' ? ['all of ', p.id] : r.kind === 'stmt' ? ['', `S${r.n}`] : ['', `${MARK[r.l.word]} ${r.l.ref || WORD[r.l.word]}`];
+        // While the piece has an offer, its key keeps its place, shown only on the offer's statement:
+        // the strip's height does not change as the ruler moves.
+        const o = offerFor(p);
+        const here = r.kind === 'stmt' && o && offerAt(p, o) === r.n && !S.slip?.offer;
+        const take = o ? `<button class="key offer ${here ? '' : 'away'}" data-take ${here && !S.waiting ? '' : 'disabled'}>${kbd('t')}take Claude’s offer</button>` : '';
+        return `<div class="d-bar aim"><span class="lab" title="${esc(`on ${all}${on}`)}">on ${all}<b>${esc(on)}</b></span><div class="keys">${LINE_MOVES.map((id) => dMoveKey(p, id)).join('')}${take}</div></div>`;
+      }
+      // The bench: rulings on the whole piece. After a challenge it holds only the rulings left; to
+      // accept, it shows the four confidences, none lit, and seals only once one is.
+      function dRulings(p) {
+        const pick = p.pick ? `<span class="d-pickline" title="A suggestion. Nothing is selected for you.">Claude’s pick: ${esc(S.accepting && p.pick.conf ? p.pick.conf : p.pick.text)}</span>` : '';
+        if (S.accepting) {
+          const c = S.accepting.conf;
+          return `<div class="d-bar accept"><span class="lab">how sure?</span><div class="keys">${CONFS.map((x, i) => `<button class="d-conf ${c === x ? 'lit' : ''}" data-conf="${x}">${kbd(i + 1)}${x}</button>`).join('')}</div>
+            ${pick}<span class="sp"></span><button class="d-seal" data-seal ${c ? '' : 'disabled'}>${kbd('⏎')}accept${c ? ` at ${c}` : ''}</button></div>`;
+        }
+        if (S.challenged === p.id) {
+          const arm = S.arm ? `<span class="d-arm">Aim at the line it knocks out: ${kbd('j')}${kbd('k')} or click, then ${kbd('e')}or ${kbd('⏎')}to strike it.</span>` : '';
+          return `<div class="d-bar forced"><span class="lab">rule on <b>${esc(p.id)}</b></span><div class="keys">${['amend', 'refute', 'correct', 'stand'].map((id) => dMoveKey(p, id)).join('')}</div>${arm}</div>`;
+        }
+        return `<div class="d-bar"><span class="lab">rulings on all of <b>${esc(p.id)}</b></span><div class="keys">${BENCH.map((id) => dMoveKey(p, id)).join('')}</div>${pick}</div>`;
+      }
       // A piece opened from the track, to read only: its statements, evidence, your words and its exchange.
       function pastView(p) {
         const i = S.pieces.indexOf(p);
@@ -1087,17 +1480,9 @@
         if (S.view !== null && S.pieces[S.view]) return pastView(S.pieces[S.view]);
         if (S.done) return band() + `<div class="d-wrap">${dTrack()}</div>` + closeView() + (S.pieces.some((q) => q.pick) ? `<div class="d-wrap" style="max-width:900px;padding-top:0">${dCalls()}</div>` : '');
         const p = cur();
-        const pick = isDone(p) || !p.pick ? '' : `<div class="d-pick">➡️ <b>Pick:</b> ${esc(p.pick.text)} <span class="mute">A suggestion. Nothing is selected for you.</span></div>`;
         return band() + `<div class="d-wrap desk">${dTrack()}
-          <div class="d-main"><div>
-            <div class="d-card"><div class="d-kicker">${KIND_LABEL[p.kind]} · ${esc(p.id)} · piece ${S.cur + 1} of ${S.pieces.length}</div>
-              ${p.title ? `<h2>${esc(p.title)}</h2>` : ''}${dStatements(p)}${pick}</div>
-            ${dEvidence(p)}
-          </div><div>
-            ${dExchange(p)}
-            <div class="d-card">${dMoves(p)}${dComposer()}</div>
-            ${p.kind === 'reading' ? dBench(p) : ''}
-          </div></div></div>`;
+          <div class="d-main"><div class="d-col">${dSheet(p)}${dAbove(p)}${dStrip(p)}${dRulings(p)}</div>
+          <div>${dExchange(p)}${p.kind === 'reading' ? dBench(p) : ''}</div></div></div>`;
       }
       // D's accept: no confidence is chosen for the designer; the pick's confidence is shown as a suggestion.
       function openAcceptD() {
@@ -1119,20 +1504,33 @@
       document.addEventListener('change', (e) => {
         if (e.target.name === 'conf') { const b = document.querySelector('[data-confirm]'); if (b) b.disabled = false; }
       });
-      document.addEventListener('click', (e) => {
-        if (!THEORY || !param('issue') || S.done) return;
-        const t = e.target.closest('[data-aim],[data-unaim],[data-dispute],[data-pit]');
-        if (!t || S.waiting) return;
-        if (t.dataset.dispute) {
-          if (!allowed(cur()).includes('correct')) return;
-          S.aim = { label: t.dataset.dispute, text: t.dataset.aimtext, line: Number(t.dataset.line) }; S.move = 'correct';
-        } else if (t.dataset.pit) {
-          if (!allowed(cur()).includes('ask')) return;
-          S.aim = { label: 'Pit', text: `${cur().id} against ${t.dataset.pit}` }; S.move = 'ask';
-        } else if (t.hasAttribute('data-unaim')) S.aim = null;
-        else S.aim = aimIs(t.dataset.aim, lineOf(t)) ? null : { label: t.dataset.aim, text: t.dataset.aimtext, ...(t.dataset.line ? { line: Number(t.dataset.line) } : {}) };
-        render();
-      });
+      // Clicks on the desk: a stop drops the ruler there, a key makes its move, an offer card takes the offer.
+      function deskClick(e) {
+        if (!THEORY || !param('issue') || !S || S.done || S.view !== null || S.waiting) return;
+        const t = e.target.closest('[data-move],[data-take],[data-offer],[data-conf],[data-seal],[data-esc],[data-pit],[data-stop]');
+        if (!t) return;
+        if (t.dataset.move) chooseMove(t.dataset.move);
+        else if (t.hasAttribute('data-take')) take(offerFor(cur()));
+        else if (t.dataset.offer) take(S.thread[Number(t.dataset.offer)]);
+        else if (t.dataset.conf) { if (S.accepting) { S.accepting.conf = t.dataset.conf; render(); } }
+        else if (t.hasAttribute('data-seal')) seal();
+        else if (t.hasAttribute('data-esc')) backOut();
+        else if (t.dataset.pit) {
+          // Pit one candidate answer against another: an ask on the whole piece.
+          const no = why(cur(), 'ask');
+          if (no) return flash(no);
+          S.aim = { label: 'Pit', text: `${cur().id} against ${t.dataset.pit}` };
+          S.accepting = null; S.arm = false;
+          openSlip('ask', ['ask', 'challenge'].includes(S.slip?.move) ? S.draft : '');
+          render();
+        } else if (t.dataset.stop) {
+          // A click in the words writes; it does not move the ruler. Held to evidence lines, only they take it.
+          if (e.target.closest('textarea, .d-slip, .d-dfoot')) return;
+          if (S.arm ? !t.dataset.stop.startsWith('E') : t.dataset.stop === stopKey()) return;
+          setRuler(t.dataset.stop);
+        }
+      }
+      document.addEventListener('click', deskClick);
 
       // ---------- Accept dialog. ----------
       const closeModal = () => (document.getElementById('modal').innerHTML = '');
@@ -1570,7 +1968,6 @@
       }
 
       function render() {
-        const typed = document.getElementById('words')?.value ?? '';
         if (!param('issue')) {
           document.getElementById('app').innerHTML = shelfView();
           setUpSky();
@@ -1582,12 +1979,43 @@
           document.getElementById('replay').innerHTML = '';
           return;
         }
+        // A redraw keeps the sheet's scroll, and the caret while the words are the same.
+        const top = document.getElementById('sheet')?.scrollTop ?? 0;
+        const was = document.getElementById('words');
+        const caret = was && was.value === S.draft ? [was.selectionStart, was.selectionEnd] : null;
         document.getElementById('app').innerHTML = deskView() + (flashMsg ? `<div style="position:fixed;top:60px;left:50%;transform:translateX(-50%);background:var(--red);color:#fff;padding:6px 14px;border-radius:99px;z-index:40">${esc(flashMsg)}</div>` : '');
         document.getElementById('replay').innerHTML = sourceBar();
-        const ta = document.getElementById('words');
-        if (ta) { ta.value = typed; if (!ta.disabled && S.move) ta.focus(); }
         const msgs = document.getElementById('msgs');
         if (msgs) msgs.scrollTop = msgs.scrollHeight;
+        settleDesk(top, caret);
+      }
+      const grow = (ta) => { ta.style.height = 'auto'; ta.style.height = `${ta.scrollHeight + 2}px`; };
+      // After a redraw: the words back in their slip and focused, unless the hollow-words warning holds
+      // the keys; and the aimed line, with its slip, in view on the sheet.
+      function settleDesk(top, caret) {
+        const ta = document.getElementById('words');
+        if (ta) {
+          ta.value = S.draft;
+          grow(ta);
+          if (S.warn) document.querySelector('.d-warn')?.focus();
+          else if (!S.waiting) {
+            ta.focus({ preventScroll: true });
+            ta.setSelectionRange(...(caret ?? [ta.value.length, ta.value.length]));
+          }
+        }
+        const sheet = document.getElementById('sheet');
+        if (!sheet) return;
+        sheet.scrollTop = top;
+        const aimed = sheet.querySelector('.d-line.aimed');
+        if (!aimed) return;
+        // The whole piece aimed: its band in view; otherwise the line and its slip. A sticky ribbon may
+        // cover the top.
+        const block = aimed.closest('.d-piece.whole');
+        const tail = block ?? (aimed.nextElementSibling?.classList.contains('d-sliprow') ? aimed.nextElementSibling : aimed);
+        const at = (el) => el.getBoundingClientRect().top - sheet.getBoundingClientRect().top + sheet.scrollTop;
+        const from = at(block ?? aimed) - 40, to = at(tail) + tail.offsetHeight + 12;
+        if (from < sheet.scrollTop) sheet.scrollTop = from;
+        else if (to > sheet.scrollTop + sheet.clientHeight) sheet.scrollTop = Math.min(from, to - sheet.clientHeight);
       }
       // Start the viva again. Live, Claude's conversation starts again too: no move is taken until
       // the server has forgotten the old one, so a quick move cannot race it.
@@ -1611,24 +2039,6 @@
         render();
         window.scrollTo(0, 0);
       }
-      function chooseMove(id) {
-        const p = cur();
-        if (S.done || S.waiting || !allowed(p).includes(id)) return;
-        if (RULINGS.includes(id)) S.aim = null;
-        if (id === 'accept') return openAcceptD();
-        if (id === 'park' || id === 'stand') return act(id);
-        if (!fixReady(p, id)) return flash(FIX_HINT[id]);
-        S.move = id; render();
-        const ta = document.getElementById('words');
-        if (id === 'reword' && ta && !ta.value) ta.value = statements(p)[(stmtAim() ?? 1) - 1] ?? '';
-      }
-      function send() {
-        if (!S.move) return;
-        const ta = document.getElementById('words');
-        const words = ta?.value ?? '';
-        if (ta && (words.trim() || S.move === 'lean')) ta.value = '';
-        act(S.move, words);
-      }
 
       // Hovering a card lights its asterism, and hovering an asterism lights its card.
       document.addEventListener('mouseover', (e) => {
@@ -1638,12 +2048,10 @@
       });
 
       document.addEventListener('click', (e) => {
-        const t = e.target.closest('[data-move],[data-send],[data-cancel],[data-confirm],[data-restart],[data-round],[data-shelf],[data-viva],[data-reload],[data-view],[data-back]');
+        const t = e.target.closest('[data-cancel],[data-confirm],[data-restart],[data-round],[data-shelf],[data-viva],[data-reload],[data-view],[data-back]');
         if (!t) return;
         if (t.dataset.view) viewPiece(Number(t.dataset.view));
         else if (t.hasAttribute('data-back')) viewPiece(null);
-        else if (t.dataset.move) chooseMove(t.dataset.move);
-        else if (t.hasAttribute('data-send')) send();
         else if (t.hasAttribute('data-cancel')) closeModal();
         else if (t.hasAttribute('data-confirm')) { const c = document.querySelector('input[name=conf]:checked').value; closeModal(); act('accept', '', c); }
         else if (t.hasAttribute('data-restart')) restart();
@@ -1651,40 +2059,55 @@
         else if (t.dataset.viva) go(t.dataset.viva);
         else if (t.hasAttribute('data-round')) { S.afterRound = !S.afterRound; render(); }
       });
-      document.addEventListener('keydown', (e) => {
-        if (!THEORY || !param('issue')) return;
-        const typing = e.target.closest('input, textarea, [contenteditable]');
-        if (document.querySelector('.modal')) {
-          if (e.key === 'Escape') closeModal();
-          // 1 to 4 pick Notion, Tenet, Certainty or Dogma. Nothing is pre-selected.
-          const r = /^[1-4]$/.test(e.key) && document.querySelectorAll('input[name=conf]')[Number(e.key) - 1];
-          if (r) { r.checked = true; r.dispatchEvent(new Event('change', { bubbles: true })); }
-          if (e.key === 'Enter' && !document.querySelector('[data-confirm]').disabled) document.querySelector('[data-confirm]').click();
-          return;
-        }
+      // The desk's keys. In a slip, Enter sends, Shift+Enter is a new line and Esc drops it. Elsewhere
+      // the move keys, the ruler (↑ ↓, j k, 0) and Esc, which backs out one level. A key with Cmd, Ctrl
+      // or Alt is the browser's.
+      function onKey(e) {
+        if (!THEORY || !param('issue') || e.metaKey || e.ctrlKey || e.altKey) return;
+        const k = e.key;
         const chip = e.target.closest?.('[data-view]');
-        if (chip && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); return viewPiece(Number(chip.dataset.view)); }
+        if (chip && (k === 'Enter' || k === ' ')) { e.preventDefault(); return viewPiece(Number(chip.dataset.view)); }
         if (S.view !== null) {
-          if (e.key === 'Escape') viewPiece(null);
+          if (k === 'Escape') viewPiece(null);
           return;
         }
-        if (typing) {
-          if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); }
-          if (e.key === 'Escape') { S.move = null; e.target.blur(); render(); }
+        if (S.done) return;
+        if (e.target.closest?.('input, textarea, [contenteditable]')) {
+          if (e.target.id !== 'words') return;
+          if (k === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); }
+          else if (k === 'Escape') { e.preventDefault(); dropSlip(); render(); }
           return;
         }
-        // j and k step the aim through statements and evidence lines.
-        if (!S.done && !S.waiting && (e.key === 'j' || e.key === 'k')) {
-          const els = [...document.querySelectorAll('[data-aim]')];
-          if (!els.length) return;
-          const i = els.findIndex((el) => aimIs(el.dataset.aim, lineOf(el)));
-          const step = e.key === 'j' ? 1 : -1;
-          const el = i < 0 ? els[step > 0 ? 0 : els.length - 1] : els[(i + step + els.length) % els.length];
-          S.aim = { label: el.dataset.aim, text: el.dataset.aimtext, ...(el.dataset.line ? { line: Number(el.dataset.line) } : {}) };
-          return render();
+        // The hollow-words warning holds the keys: Enter sends anyway, t takes the offer, Esc goes back
+        // to the words, and any other letter goes on writing them.
+        if (S.warn) {
+          if (k === 'Enter') { e.preventDefault(); return send(true); }
+          if (k === 't') { e.preventDefault(); return take(offerFor(cur())); }
+          if (k === 'Escape') { S.warn = null; return render(); }
+          if (k.length === 1) document.getElementById('words')?.focus();
+          return;
         }
-        const m = MOVES.find((x) => x.key === e.key);
+        if (S.waiting) return;
+        if (S.accepting) {
+          if (/^[1-4]$/.test(k)) { S.accepting.conf = CONFS[Number(k) - 1]; return render(); }
+          if (k === 'Enter') { e.preventDefault(); return seal(); }
+        }
+        if (S.arm && (k === 'Enter' || k === 'e')) { e.preventDefault(); S.arm = false; openSlip('correct'); return render(); }
+        if (['j', 'k', 'ArrowDown', 'ArrowUp'].includes(k)) { e.preventDefault(); return step(k === 'j' || k === 'ArrowDown' ? 1 : -1); }
+        if (k === '0') return setRuler('T');
+        if (k === 'Escape') return backOut();
+        if (k === 'Enter' && S.slip) return document.getElementById('words')?.focus();
+        if (k === 't') { e.preventDefault(); return take(offerFor(cur())); }
+        const m = MOVES.find((x) => x.key === k);
         if (m) { e.preventDefault(); chooseMove(m.id); }
+      }
+      document.addEventListener('keydown', onKey);
+      // Typing in a slip keeps the words as typed; changed words lift the hollow-words warning.
+      document.addEventListener('input', (e) => {
+        if (e.target.id !== 'words' || !S) return;
+        S.draft = e.target.value;
+        if (S.warn && S.draft !== S.warn) { S.warn = null; document.querySelector('.d-warn')?.remove(); }
+        grow(e.target);
       });
 
       if (typeof fetch === 'function') go(param('issue'));
