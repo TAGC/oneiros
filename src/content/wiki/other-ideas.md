@@ -2,7 +2,7 @@
 title: Other ideas
 kind: system
 area: World
-summary: Ideas the designer likes but has not yet worked through; none of them are decisions.
+summary: Ideas liked but not yet worked through; none of them are decisions.
 navbox: world
 ---
 

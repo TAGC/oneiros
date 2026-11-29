@@ -2,13 +2,13 @@
 title: 其他想法
 kind: system
 area: World
-summary: 设计者喜欢但尚未深入推敲的想法；其中没有一条是定论。
+summary: 很受喜欢但尚未深入推敲的想法；其中没有一条是定论。
 navbox: world
 ---
 
-<div class="note"><p class="note-h"><strong>并非定论</strong></p><p>这些想法设计者很喜欢，但尚未深入推敲。本页的任何内容都不是正式设定。</p></div>
+<div class="note"><p class="note-h"><strong>并非定论</strong></p><p>这些想法很受喜欢，但尚未深入推敲。本页的任何内容都不是正式设定。</p></div>
 
-**其他想法**(other ideas)收录了愿景留待以后的内容：设计者喜欢，但尚未深入推敲。
+**其他想法**(other ideas)收录了愿景留待以后的内容：很受喜欢，但尚未深入推敲。
 
 ## 魔法
 
