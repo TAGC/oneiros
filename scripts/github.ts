@@ -27,6 +27,11 @@ export interface GitHub {
   /** Every milestone, open and closed. */
   milestones(): GithubMilestone[];
   editIssueBody(issue: number, body: string): void;
+  /** Opens an issue; returns its number. */
+  createIssue(text: { title: string; body: string }, labels: string[]): number;
+  editIssue(issue: number, text: { title: string; body: string }): void;
+  /** Replaces all of an issue's labels. */
+  setLabels(issue: number, labels: string[]): void;
   /** Makes `issue` blocked by `blocker`. */
   addBlockedBy(issue: number, blocker: number): void;
   removeBlockedBy(issue: number, blocker: number): void;
@@ -222,6 +227,15 @@ export function liveGitHub(): GitHub {
     milestones: () => list<GithubMilestone>('milestones?state=all&per_page=100'),
     editIssueBody(issue, body) {
       send('PATCH', `issues/${issue}`, { body }, '--silent');
+    },
+    createIssue({ title, body }, labels) {
+      return Number(send('POST', 'issues', { title, body, labels }, '--jq', '.number'));
+    },
+    editIssue(issue, { title, body }) {
+      send('PATCH', `issues/${issue}`, { title, body }, '--silent');
+    },
+    setLabels(issue, labels) {
+      send('PUT', `issues/${issue}/labels`, { labels }, '--silent');
     },
     addBlockedBy(issue, blocker) {
       send('POST', blockedBy(issue), { issue_id: known(blocker).id }, '--silent');
