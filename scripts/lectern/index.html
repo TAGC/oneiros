@@ -263,11 +263,6 @@
       .modal .conf { display: flex; gap: 14px; margin: 12px 0; flex-wrap: wrap; }
       .modal .row { display: flex; justify-content: space-between; margin-top: 14px; }
 
-      /* Prototype chrome: replay bar and state drawer, deliberately not part of the design. */
-      .drawer-btn { position: fixed; bottom: 16px; right: 16px; z-index: 30; background: #111; color: #fff; border: none; border-radius: 99px; padding: 8px 14px; font: 600 12px var(--mono); }
-      .drawer { position: fixed; right: 16px; bottom: 60px; width: 380px; max-height: 60vh; overflow: auto; background: #111; color: #d6f5d6; font: 11px/1.4 var(--mono); padding: 12px; border-radius: 10px; z-index: 30; white-space: pre; }
-      /* The drawer shows a viva's state: the Shelf has none. */
-      body:has(#app > .shelf) :is(.drawer-btn, .drawer) { display: none; }
       @media (max-width: 900px) {
         .close .cols { grid-template-columns: 1fr; }
       }
@@ -368,8 +363,6 @@
     <div id="app"></div>
     <div id="modal"></div>
     <div class="replay" id="replay"></div>
-    <button class="drawer-btn" id="drawerBtn">state</button>
-    <div class="drawer" id="drawer" hidden></div>
 
     <script>
       // The viva engine, with no demo data: the theory comes from a theory issue,
@@ -1409,7 +1402,6 @@
         if (ta) { ta.value = typed; if (!ta.disabled && S.move) ta.focus(); }
         const msgs = document.getElementById('msgs');
         if (msgs) msgs.scrollTop = msgs.scrollHeight;
-        document.getElementById('drawer').textContent = JSON.stringify({ issue: THEORY.ref, current: S.done ? 'close' : cur().id, challenged: S.challenged, pieces: Object.fromEntries(S.pieces.map((p) => [p.id, p.status + (p.confidence ? ` (${p.confidence})` : '')])), log: S.log }, null, 2);
       }
       // Start the viva again. Live, Claude's conversation starts again too: no move is taken until
       // the server has forgotten the old one, so a quick move cannot race it.
@@ -1489,7 +1481,6 @@
         const m = MOVES.find((x) => x.key === e.key);
         if (m) { e.preventDefault(); chooseMove(m.id); }
       });
-      document.getElementById('drawerBtn').onclick = () => { const d = document.getElementById('drawer'); d.hidden = !d.hidden; };
 
       if (typeof fetch === 'function') go(param('issue'));
     </script>
