@@ -78,7 +78,8 @@ function rowName(line: string): string {
 /**
  * Adds and removes issue numbers in one row of an issue body's property table, which comes
  * before the first `## ` section. Writes the row as `#a, #b` in number order, inserts a missing
- * row in the order of docs/open-questions.md and drops a row left empty. Nothing else in the body changes.
+ * row in the order of docs/open-questions.md and drops a row left empty, and the table when it has
+ * no rows left. Nothing else in the body changes.
  */
 export function editRow(
   body: string,
@@ -116,6 +117,12 @@ export function editRow(
       return other === -1 || other > rank;
     });
     rows.splice(after === -1 ? rows.length : after, 0, written);
+  }
+  if (!rows.length) {
+    // A table with no rows is no table: drop its header and the blank line after it.
+    const rest = lines.slice(stop);
+    while (rest.length && rest[0].trim() === '') rest.shift();
+    return [...lines.slice(0, start), ...rest].join(eol);
   }
   return [...lines.slice(0, start + 2), ...rows, ...lines.slice(stop)].join(eol);
 }
