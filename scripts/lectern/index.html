@@ -1147,16 +1147,18 @@
       function openSlip(move, draft = '', offer = null) { S.slip = offer ? { move, offer } : { move }; S.draft = draft; S.warn = null; }
       function dropSlip() { S.slip = null; S.draft = ''; S.warn = null; }
       // Drop the ruler on a stop. An ask or challenge slip follows it, a correction follows it from
-      // line to line; any other slip is dropped. Held to evidence lines, the stop dropped on is struck.
+      // line to line, and a ruling's slip stays: it is on the whole piece. A reword is dropped. Held
+      // to evidence lines, the stop dropped on is struck.
       function setRuler(key) {
         const p = cur();
         const r = stops(p).find((x) => x.key === key) ?? stops(p)[0];
+        const ruling = S.slip && onBench(S.slip.move);
         S.aim = r.aim;
         S.accepting = null;
         if (S.arm && r.kind === 'ev') { S.arm = false; openSlip('correct'); }
         else {
           S.arm = false;
-          const follows = ['ask', 'challenge'].includes(S.slip?.move) || (S.slip?.move === 'correct' && r.kind === 'ev');
+          const follows = ruling || ['ask', 'challenge'].includes(S.slip?.move) || (S.slip?.move === 'correct' && r.kind === 'ev');
           if (S.slip && !follows) dropSlip();
         }
         render();

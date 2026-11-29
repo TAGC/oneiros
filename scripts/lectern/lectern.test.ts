@@ -802,6 +802,23 @@ describe('the desk', () => {
     expect(api.S.slip).toBeNull();
   });
 
+  test('a ruling’s words stay as the ruler moves: the ruling is on the whole piece', () => {
+    at('R1');
+    press('m');
+    api.S.draft = 'Make it two lobes.';
+    press('j');
+    click({ 'data-stop': 'E1' });
+    expect(aimed()).toBe('✔ from Calm (Notion)');
+    expect(api.S.slip).toEqual({ move: 'amend' });
+    expect(api.S.draft).toBe('Make it two lobes.');
+    // A reword is on its statement: moving off it drops it.
+    press('0');
+    press('j');
+    press('w');
+    press('j');
+    expect(api.S.slip).toBeNull();
+  });
+
   test('reword turns the statement into a diff, prefilled, and sends only new words', () => {
     at('R1');
     press('j');
