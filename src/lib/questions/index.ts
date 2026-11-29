@@ -66,6 +66,13 @@ export interface QuestionProperties {
   related?: number[];
 }
 
+/** An issue's title, body and label names, as GitHub holds them. */
+export interface IssueText {
+  title: string;
+  body: string;
+  labels: string[];
+}
+
 export interface Question {
   number: number;
   url: string;
@@ -91,6 +98,8 @@ export interface Question {
   provenance?: string;
   /** On a duplicate: the canonical issue, when GitHub names one. */
   duplicateOf?: number;
+  /** The issue as pulled, to check its body's shape; absent in a cache pulled without it. */
+  issue?: IssueText;
 }
 
 export interface Questions {
@@ -112,6 +121,8 @@ interface CacheFrontmatter {
   blockedBy?: number[];
   provenance?: string;
   duplicateOf?: number;
+  /** The issue body exactly as GitHub holds it. */
+  body?: string;
 }
 
 const KIND_LABEL = /^kind:(open|conflict)$/;
@@ -209,6 +220,7 @@ function cacheFile(issue: PulledIssue): string {
   if (Object.keys(properties).length) front.properties = properties;
   const blockedBy = (issue.blockedBy ?? []).map((b) => b.number).sort((a, b) => a - b);
   if (blockedBy.length) front.blockedBy = blockedBy;
+  front.body = issue.body ?? '';
 
   const parts = BODY_SECTIONS.filter((name) => sections[name] !== undefined).map(
     (name) => `## ${name}\n\n${sections[name]}\n`,
@@ -346,6 +358,7 @@ function toQuestion(raw: string): Question {
   if (sections[CONTEXT]) question.context = sections[CONTEXT];
   if (front.provenance) question.provenance = front.provenance;
   if (front.duplicateOf !== undefined) question.duplicateOf = front.duplicateOf;
+  if (front.body !== undefined) question.issue = { title: front.title, body: front.body, labels };
   if (sections[ANSWER] !== undefined) {
     const { sections: locales } = splitSections(sections[ANSWER], 3, LOCALE_CODES);
     question.answer = Object.fromEntries(
