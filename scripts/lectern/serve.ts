@@ -12,14 +12,15 @@
 //                               drawn, from .questions/ (sky.ts)
 // POST /api/viva/<ref>/move  -> Claude's reply to one move, from headless Claude Code: { lines } or { error };
 //                               wiki links and page paths in it become links to the hosted wiki (links.ts)
-// POST /api/viva/<ref>/restart -> forget the viva's Claude conversation; the next move starts a new one
+// POST /api/viva/<ref>/restart -> forget the viva's Claude conversation and its sitting log; the next move starts a new one
+// GET  /api/viva/<ref>/log     -> the sitting log: { moves }, each answered move with Claude's reply, in order
 // $LECTERN_CLAUDE names another claude binary (a stub, for testing), and $LECTERN_SESSIONS
 // another folder for the conversations.
 // Fixtures live in fixtures/: <name>.md is a theory issue body, its title in a first-line
 // comment "<!-- … title: ✧ Title -->"; <name>.json is an issue with a history (state and
 // comments), its body taken from the .md named by "bodyFrom".
-import { mkdir, rm } from 'node:fs/promises';
-import { pathToFileURL } from 'node:url';
+import { appendFile, mkdir, rm } from 'node:fs/promises';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { linkWiki } from './links';
 import { readFixture, readIssue } from './pieces';
 import { readSky } from './sky';
@@ -172,7 +173,9 @@ type Move = {
   move: string;
   words?: string;
   conf?: string | null;
-  aim?: { label: string; text: string } | null;
+  aim?: { label: string; text: string; line?: number } | null;
+  /** The page's clock when the move was made, kept in the sitting log. */
+  t?: string;
   challenged?: boolean;
   reach?: Record<string, string[]>;
   states?: Record<string, string>;
@@ -252,6 +255,36 @@ async function session(ref: string): Promise<Session | null> {
 async function saveSession(ref: string, s: Session) {
   await mkdir(sessions, { recursive: true });
   await Bun.write(sessionFile(ref), JSON.stringify(s, null, 2) + '\n');
+}
+
+// The sitting log: every answered move and Claude's reply, in order, one JSON line each. The page
+// replays it on load, so a reload resumes the viva where Claude's conversation is. It lives
+// beside the conversation and goes with it on a restart. A working file, not a record.
+const logPath = (ref: string) => fileURLToPath(new URL(`${ref}.log.jsonl`, sessions));
+type Logged = Pick<Move, 'move' | 'words' | 'conf' | 'aim' | 't'> & {
+  piece: string;
+  lines: string[];
+};
+async function readLog(ref: string): Promise<Logged[]> {
+  const f = Bun.file(logPath(ref));
+  if (!(await f.exists())) return [];
+  return (await f.text())
+    .split('\n')
+    .filter(Boolean)
+    .map((l) => JSON.parse(l) as Logged);
+}
+async function logMove(ref: string, m: Move, lines: string[]) {
+  const entry: Logged = {
+    piece: m.piece.id,
+    move: m.move,
+    words: m.words ?? '',
+    conf: m.conf ?? null,
+    aim: m.aim ?? null,
+    t: m.t,
+    lines,
+  };
+  await mkdir(sessions, { recursive: true });
+  await appendFile(logPath(ref), JSON.stringify(entry) + '\n');
 }
 
 // The server may have been started from inside a Claude Code session: run claude as a fresh
@@ -347,11 +380,13 @@ async function vivaMove(ref: string, m: Move, gen: number) {
   const text = await claude(ref, flags, prompt);
   current();
   await saveSession(ref, { ...s, turns: s.turns + 1 });
-  return text
+  const lines = text
     .split('\n')
     .map((l) => l.trim())
     .filter(Boolean)
     .map(linkWiki);
+  await logMove(ref, m, lines);
+  return lines;
 }
 
 async function viva(ref: string, action: string, req: Request) {
@@ -367,7 +402,10 @@ async function viva(ref: string, action: string, req: Request) {
     // The move in hand stops at its next step; only then is the conversation forgotten, so it
     // cannot save it again.
     while (busy.has(ref)) await busy.get(ref);
-    await hold(ref, () => rm(new URL(`${ref}.json`, sessions), { force: true }));
+    await hold(ref, async () => {
+      await rm(new URL(`${ref}.json`, sessions), { force: true });
+      await rm(logPath(ref), { force: true });
+    });
     return json({ ok: true });
   }
   if (busy.has(ref)) return json({ error: 'Claude is still answering the last move' }, 409);
@@ -404,8 +442,15 @@ const server = Bun.serve({
     const no = refused(req, srv.port ?? 0);
     if (no) return no;
     const url = new URL(req.url);
-    const move = url.pathname.match(/^\/api\/viva\/([^/]+)\/(move|restart)$/);
-    if (move && req.method === 'POST') return viva(decodeURIComponent(move[1]), move[2], req);
+    const move = url.pathname.match(/^\/api\/viva\/([^/]+)\/(move|restart|log)$/);
+    if (move && move[2] === 'log' && req.method === 'GET') {
+      const ref = decodeURIComponent(move[1]);
+      if (!/^\d+$/.test(ref) && !/^[a-z0-9-]+$/.test(ref))
+        return json({ error: `bad ref: ${ref}` }, 400);
+      return json({ moves: await readLog(ref) });
+    }
+    if (move && move[2] !== 'log' && req.method === 'POST')
+      return viva(decodeURIComponent(move[1]), move[2], req);
     try {
       const ref = url.pathname.match(/^\/api\/issue\/([^/]+)$/)?.[1];
       if (ref) {

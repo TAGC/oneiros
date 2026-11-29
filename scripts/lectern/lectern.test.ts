@@ -35,6 +35,7 @@ interface Entry {
   words?: string;
   aim?: Aim | null;
   lines?: string[];
+  t?: string;
 }
 interface State {
   pieces: Piece[];
@@ -66,6 +67,8 @@ interface Page {
   load(issue: Issue): void;
   reset(): void;
   restart(): void;
+  resume(moves: unknown[]): void;
+  resumeOrRestart(): Promise<unknown>;
   go(ref: string | null): Promise<unknown>;
   act(move: string, words?: string, conf?: string | null): void;
   openAcceptD(): void;
@@ -137,7 +140,7 @@ const boot = new Function(
   ...Object.keys(stubs),
   `let fetch;
 ${src}
-;return { load, reset, restart, go, act, openAcceptD, shelfView, render, dStage, vivaComment, parseRecord, mapOrder,
+;return { load, reset, restart, resume, resumeOrRestart, go, act, openAcceptD, shelfView, render, dStage, vivaComment, parseRecord, mapOrder,
     setShelf: (v) => { SHELF = v; }, setSky: (v) => { SKY = v; }, setFetch: (f) => { fetch = f; }, get S() { return S; } };`,
 );
 const api: Page = boot(...Object.values(stubs));
@@ -782,6 +785,68 @@ describe('live replies', () => {
     api.load(issue);
   });
   const moves = () => posts.filter((p) => p.url.endsWith('/move'));
+  const logged = [
+    {
+      piece: 'H1',
+      move: 'ask',
+      words: 'Why?',
+      conf: null,
+      aim: null,
+      t: '05:40',
+      lines: ['✔ logged reply'],
+    },
+    {
+      piece: 'H1',
+      move: 'accept',
+      words: '',
+      conf: 'Notion',
+      aim: null,
+      t: '05:41',
+      lines: ['✔ accepted'],
+    },
+  ];
+
+  test('a sitting log on the server resumes the viva: no restart, the moves replayed', async () => {
+    let log: unknown = { moves: logged };
+    api.setFetch(async (url, init) => {
+      posts.push({ url, body: init?.body ? JSON.parse(init.body) : null });
+      return {
+        json: () =>
+          Promise.resolve(
+            url.endsWith('/log') ? log : url.endsWith('/restart') ? { ok: true } : reply,
+          ),
+      };
+    });
+    await api.resumeOrRestart();
+    expect(posts.map((p) => p.url)).toEqual(['api/viva/example/log']);
+    expect(q('H1').status).toBe('accepted');
+    expect(q('H1').confidence).toBe('Notion');
+    expect(api.S.pieces[api.S.cur].id).not.toBe('H1');
+    const said = api.S.thread.find((e) => (e.lines ?? []).includes('✔ logged reply'))!;
+    expect(said.t).toBe('05:40');
+    expect(api.S.thread.at(-1)!.lines![0]).toMatch(/^Resumed from the sitting log: 2 moves\./);
+    check();
+    // No log: a fresh start, which forgets Claude's conversation.
+    log = { moves: [] };
+    posts = [];
+    await api.resumeOrRestart();
+    await settle();
+    expect(posts.map((p) => p.url)).toEqual(['api/viva/example/log', 'api/viva/example/restart']);
+    expect(q('H1').status).toBe('todo');
+  });
+
+  test('a log that no longer fits the pieces replays only as far as it fits', () => {
+    api.resume([{ ...logged[0], piece: 'R9' }, logged[1]]);
+    expect(q('H1').status).toBe('todo');
+    expect(api.S.thread.at(-1)!.lines![0]).toMatch(/^Resumed from the sitting log/);
+  });
+
+  test('a move sends its time and the line it aims at, for the log', async () => {
+    reply = { lines: ['✔ ok'] };
+    api.act('ask', 'timed');
+    await settle();
+    expect(moves()[0].body).toMatchObject({ move: 'ask', t: expect.stringMatching(/^\d\d:\d\d$/) });
+  });
 
   test('a restart takes no move until the server has forgotten the old conversation', async () => {
     let answer!: (d: unknown) => void;
@@ -814,13 +879,17 @@ describe('live replies', () => {
     expect(asked.thread.some((e) => (e.lines ?? []).includes('✔ late'))).toBe(false);
   });
 
-  test("opening a viva starts Claude's conversation again, and takes no move till then", async () => {
+  test("opening a viva with no sitting log starts Claude's conversation again, and takes no move till then", async () => {
     let answer!: (d: unknown) => void;
     restarted = new Promise((r) => (answer = r));
     reply = issue;
     const opened = api.go('example');
     await settle();
-    expect(posts.map((p) => p.url)).toEqual(['api/issue/example', 'api/viva/example/restart']);
+    expect(posts.map((p) => p.url)).toEqual([
+      'api/issue/example',
+      'api/viva/example/log',
+      'api/viva/example/restart',
+    ]);
     expect(api.S.waiting).toBe(true);
     api.act('ask', 'too soon');
     expect(moves()).toHaveLength(0);
@@ -978,6 +1047,32 @@ describe('the server', () => {
     // A move straight after the restart is not refused as busy.
     expect((await viva('move', aMove)).status).toBe(200);
     expect(saved()).toBe(true);
+  });
+
+  test('the sitting log: each answered move is logged, served back, and cleared by a restart', async () => {
+    const log = () => fetch(`${base}/api/viva/example/log`).then((r) => r.json());
+    await viva('restart');
+    expect(await log()).toEqual({ moves: [] });
+    const aimed = { ...aMove, t: '05:40', aim: { label: 'Statement 1', text: 'x', line: 0 } };
+    expect((await viva('move', aimed)).status).toBe(200);
+    expect(await log()).toEqual({
+      moves: [
+        {
+          piece: 'H1',
+          move: 'ask',
+          words: 'Why?',
+          conf: null,
+          aim: aimed.aim,
+          t: '05:40',
+          lines: ['✔ stub reply'],
+        },
+      ],
+    });
+    expect((await viva('move', aMove)).status).toBe(200);
+    expect((await log()).moves).toHaveLength(2);
+    await viva('restart');
+    expect(await log()).toEqual({ moves: [] });
+    expect((await fetch(`${base}/api/viva/Bad%20Ref/log`)).status).toBe(400);
   });
 
   test('the page and its icon; any other path is 404', async () => {

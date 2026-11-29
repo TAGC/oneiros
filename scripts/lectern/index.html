@@ -544,9 +544,9 @@
         return {};
       }
       // Apply a move and Claude's reply: `lines` from Claude, or canned placeholders without it.
-      function apply(move, words, conf, lines = null) {
+      function apply(move, words, conf, lines = null, at = null) {
         const p = cur();
-        const t = now();
+        const t = at ?? now();
         // aim: what the move was pointed at. Kept apart from the designer's words.
         const aim = S.aim;
         S.aim = null;
@@ -617,7 +617,7 @@
         const session = S;
         const body = {
           piece: { id: p.id, kind: p.kind, title: p.title ?? null, says: p.says, status: p.status, lines: p.lines.map(({ word, ref, text }) => ({ word, ref, text })) },
-          move, words, conf, aim: S.aim ? { label: S.aim.label, text: S.aim.text } : null,
+          move, words, conf, t: pending.t, aim: S.aim ? { label: S.aim.label, text: S.aim.text, ...(S.aim.line != null ? { line: S.aim.line } : {}) } : null,
           challenged: S.challenged === p.id, reach: reach(p, move, S.aim),
           states: Object.fromEntries(S.pieces.map((q) => [q.id, q.status])),
         };
@@ -1381,15 +1381,38 @@
       function loadIssue(ref) {
         THEORY = null; LOAD_ERROR = null; render();
         return fetch(`api/issue/${encodeURIComponent(ref)}`).then((r) => r.json())
-          .then((d) => { if (d.error) { LOAD_ERROR = d.error; return render(); } load(d); return restart(); })
+          .then((d) => { if (d.error) { LOAD_ERROR = d.error; return render(); } load(d); return resumeOrRestart(); })
           .catch((e) => { LOAD_ERROR = e.message; render(); });
+      }
+      // A viva with a sitting log on the server picks up where it was: its moves and Claude's replies
+      // are played back in order, and Claude's conversation goes on. With no log, a fresh start.
+      function resumeOrRestart() {
+        const ref = THEORY.ref;
+        // No move until the log is read: it decides which conversation the move joins.
+        S.waiting = true; render();
+        return fetch(`api/viva/${encodeURIComponent(ref)}/log`).then((r) => r.json()).catch(() => ({}))
+          .then((d) => {
+            if (!THEORY || THEORY.ref !== ref) return;
+            if (!Array.isArray(d.moves) || !d.moves.length) return restart();
+            resume(d.moves);
+            render();
+          });
+      }
+      function resume(moves) {
+        reset();
+        for (const m of moves) {
+          if (S.done || cur()?.id !== m.piece) break;
+          S.aim = m.aim ?? null;
+          apply(m.move, m.words ?? '', m.conf ?? null, m.lines, m.t ?? null);
+        }
+        S.thread.push({ who: 'claude', kind: 'reply', piece: S.done ? null : cur()?.id ?? null, t: now(), lines: [`Resumed from the sitting log: ${moves.length} ${moves.length === 1 ? 'move' : 'moves'}. Restart to begin again.`] });
       }
       // Forget the viva's Claude conversation on the server: { ok } or { error }.
       const postRestart = (ref) =>
         fetch(`api/viva/${encodeURIComponent(ref)}/restart`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' })
           .then((r) => r.json()).catch((e) => ({ error: e.message }));
       // ?issue=<ref> opens a viva; without it, the Shelf. Leaving mid-move needs no restart: whichever
-      // viva opens next restarts its own conversation first (loadIssue).
+      // viva opens next resumes from its sitting log or restarts its own conversation first (loadIssue).
       function go(ref) {
         S = null; THEORY = null;
         const u = new URL(location); ref ? u.searchParams.set('issue', ref) : u.searchParams.delete('issue'); history.replaceState(null, '', u);
