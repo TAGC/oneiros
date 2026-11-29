@@ -37,7 +37,7 @@ This repo is the design's wiki and the **single source of truth** for settled de
 | Rule | Enforced by |
 |---|---|
 | No edit history on pages or sheet data | `Edit history` in `bun run check` |
-| Settled design never names the designer; only a paragraph next to an `[!ISSUE N]` marker, or an open page, may | `Designer mentions` in `bun run check` |
+| Settled design never names the designer; only a paragraph next to an `[!ISSUE N]` marker may | `Designer mentions` in `bun run check` |
 | No em dashes in English | `English style` in `bun run check` |
 
 ## Ubiquitous language
