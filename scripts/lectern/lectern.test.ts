@@ -22,6 +22,7 @@ type Piece = PagePiece & {
   status: string;
   confidence?: string | null;
   wasStale?: boolean;
+  broughtBy?: string;
   knocked?: PageLine[];
   ruling?: string | null;
   /** Claude's pick, which the page shows beside the moves; never the designer's. */
@@ -74,8 +75,21 @@ interface State {
   log: { piece: string; move: string; words: string | null; aim?: string }[];
   /** The reply slip: the Claude entry it answers. */
   reply: { to: Entry } | null;
-  /** Every applied event, as the sitting log keeps it. */
-  events: { piece: string; move: string; words: string; t: string; lines: string[]; to?: string }[];
+  /** Every applied event, as the sitting log keeps it, and the undone ones, the last on top. */
+  events: Event[];
+  redo: Event[];
+}
+/** One event of the sitting log: a move or a reply to Claude, with Claude's lines. */
+interface Event {
+  piece: string;
+  move: string;
+  words: string;
+  conf: string | null;
+  aim: Aim | null;
+  t: string;
+  lines: string[];
+  /** On a reply: the time of the answer it answers. */
+  to?: string;
 }
 /** An issue as the server sends it to the page. */
 type Issue = PageIssue & {
@@ -100,6 +114,8 @@ interface Page {
   resumeOrRestart(): Promise<unknown>;
   go(ref: string | null): Promise<unknown>;
   act(move: string, words?: string, conf?: string | null): void;
+  undo(): void;
+  redo(): void;
   viewPiece(i: number | null): void;
   onKey(e: unknown): void;
   deskClick(e: unknown): void;
@@ -171,7 +187,7 @@ const boot = new Function(
   ...Object.keys(stubs),
   `let fetch;
 ${src}
-;return { load, reset, restart, resume, resumeOrRestart, go, act, viewPiece, onKey, deskClick, shelfView, render, dStage, vivaComment, parseRecord, mapOrder,
+;return { load, reset, restart, resume, resumeOrRestart, go, act, undo, redo, viewPiece, onKey, deskClick, shelfView, render, dStage, vivaComment, parseRecord, mapOrder,
     setShelf: (v) => { SHELF = v; }, setSky: (v) => { SKY = v; }, setFetch: (f) => { fetch = f; }, get S() { return S; } };`,
 );
 const api: Page = boot(...Object.values(stubs));
@@ -1175,6 +1191,150 @@ describe('replies to Claude', () => {
   });
 });
 
+// What a viva has decided, without the clock or the undo notes: undone and redone, it is the same.
+const sitting = () => {
+  const S = api.S;
+  const strip = <T extends object>(e: T) => ({ ...e, t: undefined });
+  return {
+    cur: S.cur,
+    done: S.done,
+    challenged: S.challenged,
+    pieces: S.pieces.map((p) => ({ ...p })),
+    log: S.log.map(strip),
+    events: S.events.map(strip),
+    thread: S.thread.filter((e) => !/^(Undid|Redid): /.test(e.lines?.[0] ?? '')).map(strip),
+  };
+};
+
+describe('undo and redo', () => {
+  test('undo then redo, at every point of the viva, restores the same state', () => {
+    for (let n = 1; n <= VIVA.length; n++) {
+      play(n - 1);
+      const before = sitting();
+      play(n);
+      const after = sitting();
+      api.undo();
+      expect(sitting()).toEqual(before);
+      expect(api.S.thread.at(-1)!.lines).toEqual([
+        `Undid: ${VIVA[n - 1].move === 'correct' ? 'correct the evidence' : VIVA[n - 1].move} on ${VIVA[n - 1].piece}.`,
+      ]);
+      // Back on the piece, aimed as the move was, with no slip open.
+      expect(api.S.pieces[api.S.cur].id).toBe(VIVA[n - 1].piece);
+      expect(api.S.aim).toEqual(api.S.redo[0].aim);
+      expect(api.S.slip).toBeNull();
+      check();
+      api.redo();
+      expect(sitting()).toEqual(after);
+      expect(api.S.redo).toEqual([]);
+      check();
+    }
+  });
+
+  test("undo of a challenge's ruling puts the ribbon back", () => {
+    play(2);
+    expect(api.S.challenged).toBeNull();
+    api.undo();
+    expect(api.S.challenged).toBe('H1');
+    expect(check()).toContain('<div class="d-ribbon"><b>Rule on H1</b>');
+    // Undone past stale: what the amend made stale is fresh again.
+    expect(q('R1').status).toBe('todo');
+    expect(q('R1').wasStale).toBeUndefined();
+  });
+
+  test('undo of an accept goes back to the piece, and undoes what it also accepted', () => {
+    api.load(issue);
+    for (const id of ['H1', 'H2', 'R1']) {
+      expect(api.S.pieces[api.S.cur].id).toBe(id);
+      api.act('park');
+    }
+    api.act('accept', '', 'Tenet');
+    expect(q('R1')).toMatchObject({ status: 'accepted', broughtBy: 'A1' });
+    expect(api.S.pieces[api.S.cur].id).not.toBe('A1');
+    api.undo();
+    expect(api.S.pieces[api.S.cur].id).toBe('A1');
+    expect(q('A1').status).toBe('todo');
+    expect(q('R1').status).toBe('parked');
+    expect(q('R1').broughtBy).toBeUndefined();
+  });
+
+  test('undo of a refutation brings back what it made moot', () => {
+    api.load(issue);
+    api.act('park');
+    api.act('park');
+    api.act('refute', 'No.');
+    expect(q('A1').status).toBe('moot');
+    api.undo();
+    expect(q('A1').status).toBe('todo');
+    expect(api.S.pieces[api.S.cur].id).toBe('R1');
+  });
+
+  test('undo past the close reopens the sitting', () => {
+    play(VIVA.length);
+    expect(api.S.done).toBe(true);
+    press('u');
+    expect(api.S.done).toBe(false);
+    expect(api.S.pieces[api.S.cur].id).toBe('A3');
+    expect(q('A3').status).toBe('todo');
+    check();
+    press('U');
+    expect(api.S.done).toBe(true);
+  });
+
+  test('the keys: u and U, Cmd+Z and Cmd+Shift+Z; not in the words', () => {
+    play(3);
+    const mod = (shift: boolean) =>
+      api.onKey({
+        key: shift ? 'Z' : 'z',
+        metaKey: true,
+        shiftKey: shift,
+        target: { closest: () => null },
+        preventDefault() {},
+      });
+    press('u');
+    expect(api.S.events).toHaveLength(2);
+    mod(false);
+    expect(api.S.events).toHaveLength(1);
+    mod(true);
+    expect(api.S.events).toHaveLength(2);
+    press('U');
+    expect(api.S.events).toHaveLength(3);
+    press('a');
+    press('u', { inWords: true });
+    expect(api.S.events).toHaveLength(3);
+  });
+
+  test('a new move clears the redo stack; nothing to undo or redo changes nothing', () => {
+    api.load(issue);
+    api.undo();
+    expect(api.S.events).toEqual([]);
+    api.act('ask', 'Why?');
+    api.undo();
+    expect(api.S.redo).toHaveLength(1);
+    api.act('ask', 'Why not?');
+    expect(api.S.redo).toEqual([]);
+    api.redo();
+    expect(api.S.events.map((e) => e.words)).toEqual(['Why not?']);
+  });
+
+  test('the undo and redo buttons name what they would do, and are off with nothing', () => {
+    api.load(issue);
+    check();
+    expect(el('replay').innerHTML).toContain(
+      '<button data-undo disabled title="Nothing to undo (u)">',
+    );
+    expect(el('replay').innerHTML).toContain(
+      '<button data-redo disabled title="Nothing to redo (U)">',
+    );
+    api.act('park');
+    api.undo();
+    check();
+    expect(el('replay').innerHTML).toContain('<button data-redo title="Redo park on H1 (U)">');
+    api.redo();
+    check();
+    expect(el('replay').innerHTML).toContain('<button data-undo title="Undo park on H1 (u)">');
+  });
+});
+
 describe('the Shelf', () => {
   const fixtureShelf = () => {
     const shelf: { title: string; bodyFrom?: string; body?: string }[] = JSON.parse(
@@ -1817,6 +1977,63 @@ describe('live replies', () => {
     check();
   });
 
+  test('undo after a reload: the server takes the move off its log first, then the page', async () => {
+    api.resume(logged);
+    expect(q('H1').status).toBe('accepted');
+    reply = { undone: logged[1] };
+    api.undo();
+    expect(api.S.waiting).toBe(true);
+    await settle();
+    expect(posts.at(-1)).toMatchObject({ url: 'api/viva/example/undo', body: {} });
+    expect(q('H1').status).toBe('todo');
+    expect(api.S.events).toEqual([logged[0]]);
+    // No "Resumed" note on a replay for undo.
+    expect(api.S.thread.some((e) => /^Resumed/.test(e.lines?.[0] ?? ''))).toBe(false);
+    expect(api.S.thread.at(-1)!.lines).toEqual(['Undid: accept on H1.']);
+    // Redo sends the move back with Claude's stored reply, and asks Claude nothing.
+    reply = { ok: true };
+    api.redo();
+    await settle();
+    expect(posts.at(-1)).toMatchObject({
+      url: 'api/viva/example/redo',
+      body: { entry: logged[1] },
+    });
+    expect(moves()).toHaveLength(0);
+    expect(q('H1')).toMatchObject({ status: 'accepted', confidence: 'Notion' });
+    check();
+  });
+
+  test('an undo the server refused changes nothing, and says so', async () => {
+    api.resume(logged);
+    reply = { error: 'Claude is still answering the last move' };
+    api.undo();
+    await settle();
+    expect(q('H1').status).toBe('accepted');
+    expect(api.S.events).toHaveLength(2);
+    expect(api.S.thread.at(-1)).toMatchObject({
+      kind: 'error',
+      lines: [
+        'Could not undo accept on H1: Claude is still answering the last move.',
+        'Nothing changed.',
+      ],
+    });
+  });
+
+  test('no undo while Claude is reading', async () => {
+    api.resume(logged.slice(0, 1));
+    let answer!: (v: unknown) => void;
+    reply = new Promise((r) => (answer = r));
+    api.act('ask', 'And?');
+    api.undo();
+    press('u');
+    expect(posts.filter((p) => p.url.endsWith('/undo'))).toHaveLength(0);
+    answer({ lines: ['✔ and'] });
+    await settle();
+    expect(api.S.events).toHaveLength(2);
+    // Its time is the move's, as the sitting log keeps it.
+    expect(api.S.events[1].t).toBe((moves()[0].body as { t: string }).t);
+  });
+
   test('a reply that comes after a restart belongs to the old viva', async () => {
     reply = { lines: ['✔ late'] };
     api.act('refute', 'No.');
@@ -1835,12 +2052,15 @@ describe('the server', () => {
   const tmp = mkdtempSync(join(tmpdir(), 'lectern-'));
   const sessions = join(tmp, 'sessions');
   const stub = join(tmp, 'claude');
-  // The stub keeps the arguments of its last run, so a test can read the prompt it was given.
+  // The stub keeps the arguments of its last run, and every prompt it is given, one JSON line
+  // each, so a test can read what Claude was told.
   const argsFile = join(tmp, 'args.json');
+  const prompts = join(tmp, 'prompts.jsonl');
   writeFileSync(
     stub,
-    `#!${process.execPath}\nawait Bun.write(${JSON.stringify(argsFile)}, JSON.stringify(process.argv.slice(2)));\nawait Bun.sleep(300);\nconsole.log(JSON.stringify({ result: '✔ stub reply' }));\n`,
+    `#!${process.execPath}\nawait Bun.write(${JSON.stringify(argsFile)}, JSON.stringify(process.argv.slice(2)));\nrequire('node:fs').appendFileSync(${JSON.stringify(prompts)}, JSON.stringify(process.argv[3]) + '\\n');\nawait Bun.sleep(300);\nconsole.log(JSON.stringify({ result: '✔ stub reply' }));\n`,
   );
+  const lastPrompt = () => JSON.parse(readFileSync(prompts, 'utf8').trim().split('\n').at(-1)!);
   chmodSync(stub, 0o755);
   beforeAll(async () => {
     proc = Bun.spawn(['bun', new URL('./serve.ts', import.meta.url).pathname], {
@@ -1954,6 +2174,49 @@ describe('the server', () => {
       lines: ['✔ stub reply'],
       to: '05:41',
     });
+  });
+
+  test('undo and redo: the log trimmed and put back, the withdrawn moves told to Claude once', async () => {
+    const log = () => fetch(`${base}/api/viva/example/log`).then((r) => r.json());
+    const withdrawn = () =>
+      JSON.parse(readFileSync(join(sessions, 'example.json'), 'utf8')).withdrawn ?? [];
+    await viva('restart');
+    expect(await viva('undo')).toEqual({ status: 409, error: 'Nothing to undo' });
+    await viva('move', { ...aMove, t: '05:40' });
+    await viva('move', { ...aMove, words: 'And then?', t: '05:41' });
+    const [first, second] = (await log()).moves;
+    expect(await viva('undo')).toEqual({ status: 200, undone: second });
+    expect((await log()).moves).toEqual([first]);
+    expect(withdrawn()).toEqual([second]);
+    // Redo puts back only the last move undone.
+    expect((await viva('redo', { entry: first })).status).toBe(409);
+    expect(await viva('redo', { entry: second })).toEqual({ status: 200, ok: true });
+    expect((await log()).moves).toEqual([first, second]);
+    expect(withdrawn()).toEqual([]);
+    // Undone, then a new move: Claude hears of the withdrawn move once, and it cannot come back.
+    await viva('undo');
+    await viva('move', { ...aMove, words: 'Instead?', t: '05:42' });
+    expect(lastPrompt()).toStartWith(
+      'The designer withdrew these moves and your replies to them. Treat them as never made:\n  - H1, ask: "And then?"\n\nMove: ask',
+    );
+    expect(withdrawn()).toEqual([]);
+    expect((await viva('redo', { entry: second })).status).toBe(409);
+    await viva('move', aMove);
+    expect(lastPrompt()).toStartWith('Move: ask');
+    // A restart forgets what was withdrawn with the rest.
+    await viva('undo');
+    expect(withdrawn()).toHaveLength(1);
+    await viva('restart');
+    expect(saved()).toBe(false);
+    // Not while a move is in hand.
+    const move = viva('move', aMove);
+    await Bun.sleep(50);
+    expect(await viva('undo')).toEqual({
+      status: 409,
+      error: 'Claude is still answering the last move',
+    });
+    await move;
+    expect((await log()).moves).toHaveLength(1);
   });
 
   test('the page and its icon; any other path is 404', async () => {
