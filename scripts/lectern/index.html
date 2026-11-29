@@ -332,7 +332,22 @@
       .d-ex { display: grid; gap: 8px; max-height: 46vh; overflow-y: auto; overscroll-behavior: contain; }
       .d-you { border-left: 3px solid var(--link); padding: 4px 10px; }
       .d-you .aim { font-size: 0.8rem; color: var(--mute); }
-      .d-claude { border-left: 3px solid var(--line); padding: 4px 10px; font-size: 0.93rem; }
+      .d-claude { border-left: 3px solid var(--line); padding: 4px 10px; font-size: 0.93rem; position: relative; }
+      /* Reply to Claude: a link on each of Claude's answers, shown on hover or focus. */
+      .d-replyto { position: absolute; top: 2px; right: 4px; border: 0; background: transparent; color: var(--link); font-size: 0.78rem; padding: 0 4px; opacity: 0; }
+      .d-claude:hover .d-replyto, .d-replyto:focus-visible { opacity: 1; }
+      .d-replyto kbd { font-family: var(--mono); font-size: 0.72rem; color: var(--link); margin-right: 3px; }
+      .d-claude.answering { border-left-color: var(--link); }
+      /* An answer Claude corrected: struck and dimmed; the correction carries a small label. */
+      .d-claude.was { opacity: 0.55; }
+      .d-claude.was > div { text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--mute) 80%, transparent); }
+      .d-fixed { display: inline-block; font-family: var(--mono); font-size: 0.68rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ok); border: 1px solid color-mix(in srgb, var(--ok) 55%, transparent); border-radius: 6px; padding: 0 5px; margin: 2px 0; }
+      .d-you.reply { border-left-style: dashed; }
+      /* The reply slip, at the foot of the exchange. */
+      .d-slip.d-rslip { flex: none; margin: 8px 0 0; }
+      .d-rslip textarea#words { font-size: 1rem; }
+      .d-ex-r { float: right; font: 0.74rem var(--sans); color: var(--mute); font-weight: 400; }
+      .d-ex-r kbd { font-family: var(--mono); font-size: 0.72rem; color: var(--mute); margin-right: 3px; }
       /* A short quote in Claude's reply: serif, in curly marks. */
       q.q { quotes: '“' '”'; font-family: var(--serif); font-size: 1.08em; color: var(--ink); }
       /* A cited passage: on its own lines, indented behind a bar, greyed. */
@@ -599,6 +614,10 @@
           slip: null, draft: '', warn: null, accepting: null, arm: false,
           // view: a piece opened from the track to read, or null for the current one.
           view: null,
+          // reply: the reply slip ({ to }: the Claude entry it answers), open instead of a move's slip.
+          reply: null,
+          // Every applied event, in order, as the sitting log keeps it: moves and replies to Claude.
+          events: [],
         };
         // What earlier vivas recorded stays recorded; what went stale then waits stale.
         const rec = THEORY.record;
@@ -639,7 +658,7 @@
       }
       function present(i, t) {
         S.cur = i; S.challenged = null; S.aim = null;
-        S.slip = null; S.draft = ''; S.warn = null; S.accepting = null; S.arm = false;
+        S.slip = null; S.reply = null; S.draft = ''; S.warn = null; S.accepting = null; S.arm = false;
         S.thread.push({ who: 'claude', kind: 'present', piece: S.pieces[i].id, t });
       }
       function advance(t) {
@@ -680,6 +699,21 @@
       }
       // Claude's offer of new wording for one statement: a line of its own, "Offer S<n>: "<words>"".
       const OFFER = /^(?:➡️?\s*)?Offer S(\d+):\s*["“](.+)["”]$/;
+      // Claude's lines on a piece: each offer becomes an entry of its own, shown as an offer card;
+      // one per statement. The rest is one reply entry, with `extra` on it.
+      function claudeSays(p, t, lines, extra = null) {
+        const sts = statements(p);
+        const offers = [];
+        const rest = lines.filter((l) => {
+          const m = OFFER.exec(l.trim());
+          const n = Number(m?.[1]);
+          if (!m || !sts[n - 1] || offers.some((o) => o.n === n)) return true;
+          offers.push({ who: 'claude', kind: 'offer', piece: p.id, t, n, from: sts[n - 1], words: m[2].trim() });
+          return false;
+        });
+        if (rest.length || !offers.length || extra) S.thread.push({ who: 'claude', kind: 'reply', piece: p.id, lines: rest, t, ...extra });
+        S.thread.push(...offers);
+      }
       // Apply a move and Claude's reply: `lines` from Claude, or canned placeholders without it.
       function apply(move, words, conf, lines = null, at = null) {
         const p = cur();
@@ -689,21 +723,10 @@
         S.aim = null;
         S.log.push({ t, piece: p.id, move, words: words || null, confidence: conf || null, ...(aim ? { aim: aim.label } : {}) });
         S.thread.push({ who: 'you', kind: 'move', piece: p.id, move, words, conf, t, aim });
-        // Each offer in the reply becomes an entry of its own, shown as an offer card; one per
-        // statement. The sitting log keeps the raw lines, so a resume rebuilds the same offers.
-        const say = (canned) => {
-          const sts = statements(p);
-          const offers = [];
-          const rest = (lines ?? canned).filter((l) => {
-            const m = OFFER.exec(l.trim());
-            const n = Number(m?.[1]);
-            if (!m || !sts[n - 1] || offers.some((o) => o.n === n)) return true;
-            offers.push({ who: 'claude', kind: 'offer', piece: p.id, t, n, from: sts[n - 1], words: m[2].trim() });
-            return false;
-          });
-          if (rest.length || !offers.length) S.thread.push({ who: 'claude', kind: 'reply', piece: p.id, lines: rest, t });
-          S.thread.push(...offers);
-        };
+        const event = { piece: p.id, move, words: words ?? '', conf: conf ?? null, aim: aim ? { ...aim } : null, t, lines: [] };
+        S.events.push(event);
+        // The sitting log keeps the raw lines, so a resume rebuilds the same offers.
+        const say = (canned) => { event.lines = lines ?? canned; claudeSays(p, t, event.lines); };
         const markStale = (ids) => ids.forEach((id) => { const q = P(id); if (q.status === 'todo') { q.status = 'stale'; q.wasStale = true; } });
         // Canned, a move aimed at a statement is offered new wording for it, as Claude may offer.
         const aimed = statements(p)[stmtOf(aim) - 1];
@@ -764,6 +787,9 @@
       }
       // Live: Claude replies through the server. Canned: no server (the tests).
       const live = () => typeof fetch === 'function';
+      const pieceInfo = (p) => ({ id: p.id, kind: p.kind, title: p.title ?? null, says: p.says, statements: statements(p), status: p.status, lines: p.lines.map(({ word, ref, text }) => ({ word, ref, text })) });
+      const postMove = (body) => fetch(`api/viva/${encodeURIComponent(THEORY.ref)}/move`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+        .then((r) => r.json()).catch((e) => ({ error: e.message }));
       // A move from the keys. "Claude is reading" while the reply comes; the move applies with it.
       function act(move, words = '', conf = null) {
         if (S.waiting) return;
@@ -784,13 +810,12 @@
         }
         const session = S;
         const body = {
-          piece: { id: p.id, kind: p.kind, title: p.title ?? null, says: p.says, statements: statements(p), status: p.status, lines: p.lines.map(({ word, ref, text }) => ({ word, ref, text })) },
+          piece: pieceInfo(p),
           move, words, conf, t: pending.t, aim: S.aim ? { label: S.aim.label, text: S.aim.text, ...(S.aim.line != null ? { line: S.aim.line } : {}) } : null,
           challenged: S.challenged === p.id, reach: reach(p, move, S.aim),
           states: Object.fromEntries(S.pieces.map((q) => [q.id, q.status])),
         };
-        fetch(`api/viva/${encodeURIComponent(THEORY.ref)}/move`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
-          .then((r) => r.json()).catch((e) => ({ error: e.message }))
+        postMove(body)
           .then((d) => {
             // A restart while Claude was reading: the reply belongs to the old viva.
             if (S !== session) return;
@@ -807,6 +832,77 @@
             }
             render();
           });
+      }
+
+      // ---------- Replies to Claude. ----------
+      // The designer answers one of Claude's answers directly, to correct what Claude said. Not a
+      // move: it never changes a piece, the challenge waiting for a ruling, the aim or the offers,
+      // and never reaches the record (S.log, the viva comment, the close). Only S.events and the
+      // sitting log keep it, so a reload replays it.
+      const CORRECTED = /^\**Corrected\.\**$/;
+      // Claude's answers on the current piece the designer may reply to: not the page's own notes.
+      const answerable = (e) => e.who === 'claude' && e.kind === 'reply' && !e.note && !S.done && S.view === null && e.piece === cur()?.id;
+      const latestAnswer = (p) => sincePresent(p.id).filter(answerable).at(-1) ?? null;
+      // The answer a logged reply answers, by its time: the newest on the piece at that time.
+      const answerAt = (p, t) => S.thread.filter((e) => e.who === 'claude' && e.kind === 'reply' && !e.note && e.piece === p.id && e.t === t).at(-1) ?? null;
+      function openReply(to, draft = '') {
+        if (S.done || S.waiting || S.view !== null) return;
+        if (!to) return flash('Nothing from Claude on this piece to reply to yet.');
+        S.slip = null; S.warn = null; S.accepting = null; S.arm = false;
+        S.reply = { to }; S.draft = draft;
+        render();
+      }
+      // Apply a reply and Claude's answer. An answer that begins "Corrected." strikes the one it answers.
+      function applyReply(e, target = null) {
+        const p = cur();
+        const t = e.t ?? now();
+        const to = target ?? answerAt(p, e.to);
+        const lines = e.lines ?? ['✔ Noted (canned).'];
+        S.events.push({ piece: p.id, move: 'reply', words: e.words ?? '', conf: null, aim: null, t, lines, to: to?.t ?? e.to });
+        S.thread.push({ who: 'you', kind: 'reply', piece: p.id, move: 'reply', words: e.words ?? '', t, to: to?.t ?? e.to });
+        const fixed = CORRECTED.test(lines[0]?.trim() ?? '');
+        if (fixed && to) to.correctedAt = t;
+        claudeSays(p, t, fixed ? lines.slice(1) : lines, fixed ? { corrected: true } : null);
+      }
+      // Send the reply slip's words, under the same lock as a move.
+      function sendReply() {
+        const p = cur();
+        const to = S.reply?.to;
+        if (!to || S.waiting || S.done) return;
+        const words = S.draft;
+        if (!words.trim()) return flash('Type your words first.');
+        dropSlip();
+        S.waiting = true;
+        const e = { piece: p.id, move: 'reply', words, conf: null, aim: null, t: now(), to: to.t };
+        const pending = { who: 'you', kind: 'pending', piece: p.id, move: 'reply', words, t: e.t, to: to.t };
+        S.thread.push(pending);
+        render();
+        if (!live()) {
+          setTimeout(() => { S.thread.pop(); applyReply(e, to); S.waiting = false; render(); }, 650);
+          return;
+        }
+        const session = S;
+        postMove({ ...e, piece: pieceInfo(p), to: { t: to.t, lines: to.lines }, challenged: S.challenged === p.id,
+          states: Object.fromEntries(S.pieces.map((q) => [q.id, q.status])) })
+          .then((d) => {
+            if (S !== session) return;
+            S.waiting = false;
+            if (Array.isArray(d.lines) && d.lines.length) {
+              S.thread.splice(S.thread.indexOf(pending), 1);
+              applyReply({ ...e, lines: d.lines }, to);
+            } else {
+              pending.kind = 'unsent';
+              S.thread.push({ who: 'claude', kind: 'error', piece: p.id, t: now(), lines: [`No reply from Claude: ${String(d.error ?? 'an empty reply').replace(/\.$/, '')}.`, 'Your reply was not sent. Send it again.'] });
+              openReply(to, words);
+            }
+            render();
+          });
+      }
+      // Apply one event of the sitting log: a move, or a reply to Claude. Resume uses it.
+      function replayEntry(e) {
+        if (e.move === 'reply') return applyReply(e);
+        S.aim = e.aim ?? null;
+        apply(e.move, e.words ?? '', e.conf ?? null, e.lines, e.t ?? null);
       }
 
       // ---------- Shared rendering helpers. ----------
@@ -1035,14 +1131,23 @@
       // Rulings are on the whole piece: they carry no aim.
       const RULINGS = ['amend', 'lean', 'refute', 'accept', 'park', 'stand'];
       function dEntry(e) {
+        if (e.who === 'you' && e.move === 'reply') {
+          return `<div class="d-you reply"><span class="d-who">YOU · REPLY · ${e.t}</span><div class="aim">to Claude’s answer at ${esc(e.to)}</div><span class="ruling">“${esc(e.words)}”</span>${e.kind === 'pending' ? ' <span class="mute">…</span>' : ''}${e.kind === 'unsent' ? ' <span class="mute">(not sent)</span>' : ''}</div>`;
+        }
         if (e.who === 'you') {
           const name = `${moveLabel(e)}${D_GAME[e.move] ? ` · ${D_GAME[e.move]}` : ''}${e.conf ? ` at ${e.conf}` : ''}`;
           return `<div class="d-you"><span class="d-who">YOU · ${esc(name.toUpperCase())} · ${e.t}</span>${e.aim ? `<div class="aim">aimed at ${esc(e.aim.label)}: ${esc(e.aim.text)}</div>` : ''}${e.words ? `<span class="ruling">“${esc(e.words)}”</span>` : ''}${e.kind === 'pending' ? ' <span class="mute">…</span>' : ''}${e.kind === 'unsent' ? ' <span class="mute">(not applied)</span>' : ''}</div>`;
         }
         if (e.kind === 'offer') return dOffer(e);
         if (e.kind === 'error') return `<div class="d-claude" style="border-color:var(--red)"><span class="d-who">NO REPLY · ${e.t}</span>${e.lines.map((l) => `<div>${md(l)}</div>`).join('')}</div>`;
-        return `<div class="d-claude"><span class="d-who">CLAUDE · ${e.t}</span>${e.lines.map((l) => `<div>${md(l)}</div>`).join('')}</div>`;
+        const i = S.thread.indexOf(e);
+        const link = answerable(e) && !S.waiting ? `<button class="d-replyto" data-reply="${i}" title="Reply to this answer. Not a move: it rules on nothing.">${latestAnswer(cur()) === e ? kbd('r') : ''}reply</button>` : '';
+        const cls = [e.correctedAt && 'was', S.reply?.to === e && 'answering'].filter(Boolean).join(' ');
+        return `<div class="d-claude ${cls}"><span class="d-who">CLAUDE · ${e.t}${e.correctedAt ? ' · CORRECTED BELOW' : ''}</span>${link}${e.corrected ? '<span class="d-fixed">corrected</span>' : ''}${e.lines.map((l) => `<div>${md(l)}</div>`).join('')}</div>`;
       }
+      // The reply slip, at the foot of the exchange: what it answers, and the designer's words.
+      const dReply = () => !S.reply ? '' : `<div class="d-slip reply d-rslip"><div class="d-sh"><b>reply to Claude</b> <span class="mute">on Claude’s answer at ${esc(S.reply.to.t)}. Not a move: it rules on nothing.</span></div>
+          <textarea id="words" rows="1" placeholder="What Claude got wrong, in your words."></textarea>${dFoot('send')}</div>`;
       // Claude's offered wording for one statement: Claude's words, not the designer's. Rewording the
       // statement retires it: the wording it would replace is gone.
       function dOffer(e) {
@@ -1071,7 +1176,8 @@
         }
         const ruling = p.ruling ? `<div style="margin-top:8px"><span class="mute">Your words on this piece:</span> <span class="ruling">“${esc(p.ruling)}”</span></div>` : '';
         const reading = p.reading ? `<div class="reading">Claude’s reading: ${esc(p.reading)}</div>` : '';
-        return `<div class="d-card"><h3>Exchange on ${esc(p.id)}</h3><div class="d-ex" id="msgs">${body}</div>${ruling}${reading}</div>`;
+        const hint = latestAnswer(p) && !S.reply && !S.waiting ? `<span class="d-ex-r" aria-hidden="true">${kbd('r')}reply to Claude</span>` : '';
+        return `<div class="d-card"><h3>Exchange on ${esc(p.id)}${hint}</h3><div class="d-ex" id="msgs">${body}</div>${dReply()}${ruling}${reading}</div>`;
       }
       function dBench(p) {
         const rivals = S.pieces.filter((q) => q.kind === 'reading');
@@ -1144,8 +1250,9 @@
         if (id === 'correct' && r.kind !== 'ev') return FIX_HINT.correct;
         return null;
       }
-      function openSlip(move, draft = '', offer = null) { S.slip = offer ? { move, offer } : { move }; S.draft = draft; S.warn = null; }
-      function dropSlip() { S.slip = null; S.draft = ''; S.warn = null; }
+      // One slip on the desk at a time: a move's slip drops the reply slip, and the other way round.
+      function openSlip(move, draft = '', offer = null) { S.slip = offer ? { move, offer } : { move }; S.reply = null; S.draft = draft; S.warn = null; }
+      function dropSlip() { S.slip = null; S.reply = null; S.draft = ''; S.warn = null; }
       // Drop the ruler on a stop. An ask or challenge slip follows it, a correction follows it from
       // line to line, and a ruling's slip stays: it is on the whole piece. A reword is dropped. Held
       // to evidence lines, the stop dropped on is struck.
@@ -1176,7 +1283,7 @@
       // lines, then the ruler to the whole piece. At the whole piece, nothing.
       function backOut() {
         if (S.accepting) S.accepting = null;
-        else if (S.slip) dropSlip();
+        else if (S.slip || S.reply) dropSlip();
         else if (S.arm) S.arm = false;
         else if (S.aim) S.aim = null;
         else return;
@@ -1245,6 +1352,7 @@
       }
       // Send the slip's words. Hollow words on a move that records them stop first; sent again, they go.
       function send(anyway = false) {
+        if (S.reply) return sendReply();
         const p = cur();
         const m = S.slip?.move;
         if (!m || S.waiting) return;
@@ -1398,9 +1506,10 @@
       // Clicks on the desk: a stop drops the ruler there, a key makes its move, an offer card takes the offer.
       function deskClick(e) {
         if (!THEORY || !param('issue') || !S || S.done || S.view !== null || S.waiting) return;
-        const t = e.target.closest('[data-move],[data-take],[data-offer],[data-conf],[data-seal],[data-esc],[data-pit],[data-stop]');
+        const t = e.target.closest('[data-move],[data-take],[data-offer],[data-conf],[data-seal],[data-esc],[data-pit],[data-reply],[data-stop]');
         if (!t) return;
         if (t.dataset.move) chooseMove(t.dataset.move);
+        else if (t.dataset.reply) openReply(S.thread[Number(t.dataset.reply)]);
         else if (t.hasAttribute('data-take')) take(offerFor(cur()));
         else if (t.dataset.offer) take(S.thread[Number(t.dataset.offer)]);
         else if (t.dataset.conf) { if (S.accepting) { S.accepting.conf = t.dataset.conf; render(); } }
@@ -1837,10 +1946,12 @@
         reset();
         for (const m of moves) {
           if (S.done || cur()?.id !== m.piece) break;
-          S.aim = m.aim ?? null;
-          apply(m.move, m.words ?? '', m.conf ?? null, m.lines, m.t ?? null);
+          replayEntry(m);
         }
-        S.thread.push({ who: 'claude', kind: 'reply', piece: S.done ? null : cur()?.id ?? null, t: now(), lines: [`Resumed from the sitting log: ${moves.length} ${moves.length === 1 ? 'move' : 'moves'}. Restart to begin again.`] });
+        const n = moves.filter((m) => m.move !== 'reply').length, r = moves.length - n;
+        const count = `${n} ${n === 1 ? 'move' : 'moves'}${r ? `, ${r} ${r === 1 ? 'reply' : 'replies'} to Claude` : ''}`;
+        // The page's own note, not Claude's: there is nothing in it to reply to.
+        S.thread.push({ who: 'claude', kind: 'reply', note: true, piece: S.done ? null : cur()?.id ?? null, t: now(), lines: [`Resumed from the sitting log: ${count}. Restart to begin again.`] });
       }
       // Forget the viva's Claude conversation on the server: { ok } or { error }.
       const postRestart = (ref) =>
@@ -1982,8 +2093,9 @@
         if (['j', 'k', 'ArrowDown', 'ArrowUp'].includes(k)) { e.preventDefault(); return step(k === 'j' || k === 'ArrowDown' ? 1 : -1); }
         if (k === '0') return setRuler('T');
         if (k === 'Escape') return backOut();
-        if (k === 'Enter' && S.slip) return document.getElementById('words')?.focus();
+        if (k === 'Enter' && (S.slip || S.reply)) return document.getElementById('words')?.focus();
         if (k === 't') { e.preventDefault(); return take(offerFor(cur())); }
+        if (k === 'r') { e.preventDefault(); return openReply(latestAnswer(cur())); }
         const m = MOVES.find((x) => x.key === k);
         if (m) { e.preventDefault(); chooseMove(m.id); }
       }
