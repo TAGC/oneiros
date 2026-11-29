@@ -280,7 +280,7 @@
       .time { font-family: var(--mono); font-size: 0.7rem; color: var(--mute); margin-left: 6px; }
     </style>
     <style>
-      /* Variant D: cross-examination. Statements, evidence, rivals side by side, a track to landing. */
+      /* The desk (d- classes): a cross-examination. Statements, evidence, rivals side by side, a track to landing. */
       .d-wrap { max-width: 1280px; margin: 0 auto; padding: 14px 18px 110px; display: grid; gap: 12px; }
       .d-track { display: flex; align-items: center; gap: 0; flex-wrap: wrap; font-size: 0.85rem; background: var(--page); border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; }
       .d-stage { display: flex; align-items: center; gap: 6px; padding: 2px 8px; }
@@ -727,7 +727,7 @@
           <p><b>Nothing is posted.</b> ${THEORY.number ? `Say “post” in chat to post it on <a href="${esc(THEORY.url)}">#${THEORY.number}</a>.` : 'This theory is a fixture, not an issue: there is nowhere to post it.'}</p></div>`;
       }
 
-      // ---------- Variant D: cross-examination. ----------
+      // ---------- The desk: a cross-examination. ----------
       // Borrowed from games about hidden rules and evidence (rationale.md beside this file):
       // statements one at a time (Ace Attorney), aim a move at one statement or one line of
       // evidence, rival readings side by side (Great Ace Attorney), a track that shows the
@@ -927,7 +927,7 @@
           <p class="d-hint">Information only, not a score. A pick is a suggestion; where your move differs, yours is the one on the record.</p>
           <div class="row mute"><span>piece</span><span>Claude’s pick</span><span>your move</span></div>${rows}</div>`;
       }
-      function VariantD() {
+      function deskView() {
         if (S.done) return band() + `<div class="d-wrap">${dTrack()}</div>` + closeView() + (S.pieces.some((q) => q.pick) ? `<div class="d-wrap" style="max-width:900px;padding-top:0">${dCalls()}</div>` : '');
         const p = cur();
         const pick = isDone(p) || !p.pick ? '' : `<div class="d-pick">➡️ <b>Pick:</b> ${esc(p.pick.text)} <span class="mute">A suggestion. Nothing is selected for you.</span></div>`;
@@ -1396,7 +1396,7 @@
           document.getElementById('replay').innerHTML = '';
           return;
         }
-        document.getElementById('app').innerHTML = VariantD() + (flashMsg ? `<div style="position:fixed;top:60px;left:50%;transform:translateX(-50%);background:var(--red);color:#fff;padding:6px 14px;border-radius:99px;z-index:40">${esc(flashMsg)}</div>` : '');
+        document.getElementById('app').innerHTML = deskView() + (flashMsg ? `<div style="position:fixed;top:60px;left:50%;transform:translateX(-50%);background:var(--red);color:#fff;padding:6px 14px;border-radius:99px;z-index:40">${esc(flashMsg)}</div>` : '');
         document.getElementById('replay').innerHTML = sourceBar();
         const ta = document.getElementById('words');
         if (ta) { ta.value = typed; if (!ta.disabled && S.move) ta.focus(); }
