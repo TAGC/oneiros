@@ -1193,9 +1193,12 @@
           const open = g.t.ref ? ` data-viva="${esc(g.t.ref)}" role="link"` : '';
           return `<g class="${g.cls}" data-k="${esc(g.t.key)}"${open}><title>${esc(title)}</title>${bodies[i]}${names[i]}</g>`;
         }).join('');
-        // Fade the names of constellations no theory claims a star in.
+        // Fade the names of constellations no theory claims a star in, and dim every question no
+        // theory or map claims, almost as if disabled.
         const claimed = [...new Set(list.flatMap(claims).map((n) => at.get(n)?.constellation).filter(Boolean))];
-        const fade = `<style>.sh-sky .al-cgroup .al-cname, .sh-sky .al-cgroup .al-cmeta, .sh-sky .al-cluster-names { opacity: 0.35; }${claimed.map((c) => `.sh-sky .al-cgroup[data-c="${c}"] text`).join(', ')}${claimed.length ? ' { opacity: 1; }' : ''}</style>`;
+        const claimedStars = [...new Set(list.flatMap(claims))];
+        const dim = `<style>.sh-sky .al-star { opacity: 0.3; filter: grayscale(1); }${claimedStars.length ? `${claimedStars.map((n) => `.sh-sky .al-star[data-n="${n}"]`).join(', ')} { opacity: 1; filter: none; }` : ''}</style>`;
+        const fade = dim + `<style>.sh-sky .al-cgroup .al-cname, .sh-sky .al-cgroup .al-cmeta, .sh-sky .al-cluster-names { opacity: 0.35; }${claimed.map((c) => `.sh-sky .al-cgroup[data-c="${c}"] text`).join(', ')}${claimed.length ? ' { opacity: 1; }' : ''}</style>`;
         const row = off ? `<line class="sh-rule" x1="14" y1="${rowY - 26}" x2="${W - 14}" y2="${rowY - 26}"/><text class="sh-row" x="14" y="${rowY + 4}">Off the map</text>` : '';
         const empty = sky.stars.length ? '' : `<text class="sh-row" x="${W / 2}" y="${Math.max(30, rowY - 60)}" text-anchor="middle">${SKY?.error ? `No sky: ${esc(SKY.error)}` : 'No question cache: run bun run pull to see the questions.'}</text>`;
         // The key: one short line per mark, folded behind a button on the sky.

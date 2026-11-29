@@ -634,6 +634,9 @@ describe('the Shelf', () => {
     expect(by['✧#903']).toMatch(/class="sh-ast [^"]*\bmap"/);
     expect(by['✧#901']).not.toMatch(/class="sh-ast [^"]*\bmap"/);
     expect(sh).toContain('question map</span>');
+    // Questions no theory or map claims are dimmed; claimed ones are lit.
+    expect(sh).toContain('.sh-sky .al-star { opacity: 0.3; filter: grayscale(1); }');
+    expect(sh).toMatch(/\.sh-sky \.al-star\[data-n="182"\][^{]*\{ opacity: 1; filter: none; \}/);
     // Hubs grow at half the zoom's pace and names keep their size on screen, so the hub end of
     // each spoke and link, and each name, carries data-fit: its place plus offsets that follow
     // the sky's scale and the hubs'.
