@@ -34,3 +34,9 @@ Calm light shelters fading memories with no sparks, unlike opposing coloured lig
 Calm fills the central room of your [[Temenos]].
 
 The Calm qualities, Humility and Temperance, never urge. After a long quiet, Humility or Temperance may offer one unnamed line of restraint (see [[Inner voices]]).
+
+## Stable things
+
+Anything stable might need to be forged from Calm, and Calm might be the primary material of most things. The idea comes from [[obol|obols]] being minted in Calm, so their light has no opposite and clusters without sparking [[lucidity]] (see [[Memory light]]).
+
+> [!ISSUE 79]

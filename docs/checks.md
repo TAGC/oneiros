@@ -13,7 +13,7 @@ Git hooks run the same checks earlier. Set them up once per clone with `pre-comm
 - **Red links:** a link to a missing page fails unless its slug is in `src/data/redlinks.json`. Both languages share the list. The check also fails when a listed page has been written or nothing links to it any more.
 - **English style:** no em dashes, and no spaced en dashes used as dashes, in the English pages, sheet data, README or `docs/`.
 - **Edit history:** no page or sheet data, in either language, reports an edit to its text, such as "the Memory row is dropped", "the word has been dropped here" or "那一行已删去". Game mechanics ("the bead is removed") pass. Pages state the current design; what changed goes in the commit message and the issue's answer comment.
-- **Designer mentions:** settled design never names the designer ("designer", "设计者", "设计师"). A page may name them only in a paragraph next to an `[!ISSUE N]` marker (just before or after it), or on a page in `OPEN_PAGES` in `scripts/check.ts` (Parked topics, Other ideas), each with its reason. Sheet data never names them.
+- **Designer mentions:** settled design never names the designer ("designer", "设计者", "设计师"). A page may name them only in a paragraph next to an `[!ISSUE N]` marker (just before or after it). Sheet data never names them.
 - **Chinese parity:** every English page has a Chinese page with the same extension, `kind`, `area` and `navbox`, and the same `[!ISSUE N]` markers. Every tab in `src/data/sheet-zh/` has the same block types, header lengths, row counts and row lengths as its English tab.
 - **Questions:** checked against the question cache.
   - Every `[!ISSUE N]` marker names an open question issue.

@@ -327,12 +327,6 @@ function checkEditHistory(): Problem[] {
 
 const DESIGNER = { en: /designer/i, zh: /设计者|设计师/ };
 
-/** Pages that hold only undecided ideas, so they may name the designer anywhere. */
-const OPEN_PAGES: Record<string, string> = {
-  'parked-topics': 'Ideas flagged to discuss later; nothing on it is decided.',
-  'other-ideas': 'Ideas liked but not worked through; nothing on it is decided.',
-};
-
 /** A page's paragraphs (runs of non-blank lines), with code fences left out. */
 function paragraphs(lines: string[]): { start: number; lines: string[] }[] {
   const out: { start: number; lines: string[] }[] = [];
@@ -355,15 +349,12 @@ const isMarker = (p: { lines: string[] }) => /^> \[!ISSUE \d+\]/.test(p.lines[0]
 
 /**
  * Settled design never names the designer. A page may name them only in an
- * `[!ISSUE N]` marker's paragraph or the paragraph just before or after it,
- * or on an open page.
+ * `[!ISSUE N]` marker's paragraph or the paragraph just before or after it.
  */
 function checkDesignerMentions(): Problem[] {
   const problems: Problem[] = [];
   for (const locale of LOCALES) {
     for (const file of files(WIKI_DIRS[locale], isPage)) {
-      const slug = file.replace(/^.*\//, '').replace(/\.mdx?$/, '');
-      if (slug in OPEN_PAGES) continue;
       const paras = paragraphs(read(file).split('\n'));
       paras.forEach((para, k) => {
         if ([paras[k - 1], para, paras[k + 1]].some((p) => p && isMarker(p))) return;
