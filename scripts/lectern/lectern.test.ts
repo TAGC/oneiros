@@ -494,7 +494,7 @@ describe('the viva', () => {
     // Its whole exchange, the challenge too; no moves, no aiming, no correcting.
     expect(past).toContain('A lobe is a motion, not an amount.');
     expect(past).not.toMatch(/data-move=|data-aim=|data-dispute=/);
-    expect(past).toContain('Back to H2');
+    expect(past).toContain('back to H2');
     // The current piece is the sitting itself.
     api.viewPiece(api.S.cur);
     expect(api.S.view).toBeNull();

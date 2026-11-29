@@ -239,7 +239,7 @@
       /* Move keys. */
       .keys { display: flex; flex-wrap: wrap; gap: 6px; }
       .key { border: 1px solid var(--line); background: var(--page); border-radius: var(--radius); padding: 4px 10px; font-size: 0.92rem; }
-      .key kbd { font-family: var(--mono); font-size: 0.78em; color: var(--mute); margin-right: 4px; }
+      .key kbd, .d-past kbd { font-family: var(--mono); font-size: 0.78em; color: var(--mute); margin-right: 4px; }
       .key.sel { border-color: var(--link); background: color-mix(in srgb, var(--link) 14%, var(--page)); }
       .key.danger.sel { border-color: var(--red); background: color-mix(in srgb, var(--red) 14%, var(--page)); }
       .compose { display: flex; gap: 8px; margin-top: 10px; }
@@ -1038,7 +1038,7 @@
         const words = p.ruling ? `<div style="margin-top:8px"><span class="mute">${p.status === 'amended' ? 'Your amendment' : 'Your words on this piece'}:</span> <span class="ruling">“${esc(p.ruling)}”</span></div>` : '';
         const asked = p.status === 'amended' ? '<p class="d-hint">As presented. Your amendment stands in its place.</p>' : '';
         return band() + `<div class="d-wrap desk">${dTrack()}
-          <div class="d-past"><span>Reading <b>${esc(p.id)}</b> (${esc(status)}). Moves go to ${S.done ? 'no piece: the viva is closed' : `the current piece, ${esc(cur().id)}`}.</span><button data-back>← Back to ${S.done ? 'the close' : esc(cur().id)} <kbd>esc</kbd></button></div>
+          <div class="d-past"><span>Reading <b>${esc(p.id)}</b> (${esc(status)}). Moves go to ${S.done ? 'no piece: the viva is closed' : `the current piece, ${esc(cur().id)}`}.</span><button data-back><kbd>esc</kbd>back to ${S.done ? 'the close' : esc(cur().id)}</button></div>
           <div class="d-main"><div>
             <div class="d-card"><div class="d-kicker">${KIND_LABEL[p.kind]} · ${esc(p.id)} · piece ${i + 1} of ${S.pieces.length} · read only</div>
               ${p.title ? `<h2>${esc(p.title)}</h2>` : ''}${asked}${dStatements(p, true)}${words}</div>
