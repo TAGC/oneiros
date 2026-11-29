@@ -48,6 +48,8 @@ export interface PageIssue {
   head: PageHeader;
   pieces: PagePiece[];
   links: PageLink[];
+  /** The questions it claims, by issue number: a theory's answers, or the one a map maps. */
+  claims: number[];
   /** Where the body departs from the format. */
   problems: string[];
 }
@@ -168,6 +170,7 @@ export function readIssue(issue: IssueText): PageIssue {
       head: { map: false, maps: null, verdict: 'Verdict not stated' },
       pieces: [],
       links: [],
+      claims: [],
       problems,
     };
   const verdict = doc.verdict
@@ -176,6 +179,12 @@ export function readIssue(issue: IssueText): PageIssue {
   const links = (Object.keys(LINK_KIND) as (keyof typeof LINK_KIND)[]).flatMap((key) =>
     (doc.relations[key] ?? []).map((to) => ({ to, kind: LINK_KIND[key] })),
   );
+  const claims =
+    doc.kind === 'map'
+      ? doc.maps.issue
+        ? [doc.maps.issue]
+        : []
+      : [...new Set((doc.answers ?? []).map((a) => a.issue))];
   return {
     head: {
       map: doc.kind === 'map',
@@ -184,6 +193,7 @@ export function readIssue(issue: IssueText): PageIssue {
     },
     pieces: pieces(doc),
     links,
+    claims,
     problems,
   };
 }

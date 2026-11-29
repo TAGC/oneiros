@@ -178,6 +178,7 @@ describe('the issue, read by the server', () => {
     for (const p of parsed) for (const l of p.lines) expect(l.ref + l.text).not.toMatch(/\]\(|\*/);
     expect(issue.head).toEqual({ map: true, maps: '#53', verdict: 'Reduced to a question' });
     expect(issue.links).toEqual([]);
+    expect(issue.claims).toEqual([53]);
   });
 
   test('issue #189, the first posted map', () => {
@@ -191,6 +192,7 @@ describe('the issue, read by the server', () => {
     const by = pieceIn(m189.pieces);
     expect(m189.problems).toEqual([]);
     expect(m189.head).toEqual({ map: true, maps: '#170', verdict: 'Reduced to a question' });
+    expect(m189.claims).toEqual([170]);
     expect(ids(m189.pieces)).toBe('H1 H2 H3 R1 A1 A2');
     expect(kinds(m189.pieces)).toBe('held held held rule reading reading');
     expect(by('H1').says).toMatch(/^The maximum never causes an outburst\./);
@@ -236,6 +238,7 @@ describe('the issue, read by the server', () => {
     });
     expect(t.head).toEqual({ map: false, maps: null, verdict: 'Passed with open objections' });
     expect(t.links).toEqual([{ to: 903, kind: 'rival' }]);
+    expect(t.claims).toEqual([182, 167]);
   });
 });
 
