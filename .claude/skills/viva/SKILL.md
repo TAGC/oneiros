@@ -77,7 +77,7 @@ Do not restart the viva and do not carry on as if nothing changed. Present each 
 
 When the pieces are done, give the tally: accepted, amended, refuted, parked, and the objections now standing in the designer's name.
 
-**Record the viva on the issue.** One comment, "Viva, <date>": each piece with the move made on it; each ruling as "Rulings" in step 4 records it, Claude's readings kept apart; "Accepted Claude's proposal" where they only said yes. Then update the body: tick accepted answers, strike refuted ones through without deleting them, and mark amended text "Amended by the designer".
+**Record the viva on the issue.** One comment, "Viva, <date>": each piece with the move made on it; each ruling as "Rulings" in step 4 records it, Claude's readings kept apart; "Accepted Claude's proposal" where they only said yes. Then update the body: tick accepted answers, strike refuted ones through without deleting them, and mark amended text "Amended by the designer". Change the body only through its plan (`bun run theory:read <number>`, then `bun run theory:publish <plan.yaml> --issue <number> --live`), never with `gh`, so every quote and status is checked again.
 
 **Then, by outcome:**
 

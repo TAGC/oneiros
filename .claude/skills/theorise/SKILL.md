@@ -219,9 +219,7 @@ After the last round, run the checks of step 5 once more on the final text.
 
 ## 7. Publish
 
-Open one issue for the theory:
-
-`gh issue create --title "✧ <Title>" --label kind:theory --body-file <file>`
+Write the theory as a plan (`docs/theories.md`, "The issue body") and open its issue with `bun run theory:publish <plan.yaml>`: a dry run first, then `--live`. Never post or edit a theory body with `gh`: only `theory:publish` checks it. It refuses a plan whose source line cites a page that does not exist or has another status, or quotes words its page or issue does not hold word for word; fix the plan, never the check.
 
 The body is the defended theory in the step 3 shape, with these changes so the designer can review it on the issue itself:
 
