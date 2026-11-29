@@ -280,8 +280,9 @@
     <script>
       // PROTOTYPE. The viva engine, with no demo data: the theory comes from a theory issue,
       // fetched from the server (/api/issue/<ref>: a GitHub issue number, or a fixture by name),
-      // and parsed into pieces. Claude's replies are canned placeholders: in a real viva Claude
-      // writes them. Local only.
+      // and parsed into pieces. Claude's replies come from headless Claude Code through the server
+      // (/api/viva/<ref>/move); with no server, or ?fake=1 for a rehearsal, they are canned placeholders.
+      // Local only.
       // THEORY is filled from the issue when it loads (see load()).
       let THEORY = null;
       const KIND_LABEL = { held: 'What held', term: 'New term', rule: 'New rule', answer: 'Answer', reading: 'Candidate answer' };
@@ -569,8 +570,16 @@
       const says = (p) => p.says;
       const now = () => new Date().toTimeString().slice(0, 5);
 
-      // Apply a move and Claude's reply. The replies are canned placeholders: Claude writes them in a real viva.
-      function apply(move, words, conf) {
+      // What a move does to other pieces, as the engine applies it: sent to Claude with the move.
+      function reach(p, move, aim) {
+        if (move === 'refute') return { moot: dependents(p.id).filter((id) => !isDone(P(id))) };
+        if (move === 'amend') return { stale: dependents(p.id).filter((id) => P(id).status === 'todo') };
+        if (move === 'accept') return { 'also accepted': needed(p).filter((id) => !['accepted', 'amended'].includes(P(id).status)) };
+        if (move === 'correct' && aim?.line != null && p.lines[aim.line]) return { 'knocks out': [aim.label] };
+        return {};
+      }
+      // Apply a move and Claude's reply: `lines` from Claude, or canned placeholders without it.
+      function apply(move, words, conf, lines = null) {
         const p = cur();
         const t = now();
         // aim: what the move was pointed at. Kept apart from the designer's words.
@@ -578,7 +587,7 @@
         S.aim = null;
         S.log.push({ t, piece: p.id, move, words: words || null, confidence: conf || null, ...(aim ? { aim: aim.label } : {}) });
         S.thread.push({ who: 'you', kind: 'move', piece: p.id, move, words, conf, t, aim });
-        const say = (lines) => S.thread.push({ who: 'claude', kind: 'reply', piece: p.id, lines, t });
+        const say = (canned) => S.thread.push({ who: 'claude', kind: 'reply', piece: p.id, lines: lines ?? canned, t });
         const markStale = (ids) => ids.forEach((id) => { const q = P(id); if (q.status === 'todo') { q.status = 'stale'; q.wasStale = true; } });
 
         if (move === 'ask') {
@@ -622,7 +631,9 @@
           advance(t);
         }
       }
-      // A move from the keys, with a pause for "Claude is reading".
+      // Live: Claude replies through the server. Canned: no server (the test), or ?fake=1 to rehearse.
+      const live = () => typeof fetch === 'function' && param('fake') !== '1';
+      // A move from the keys. "Claude is reading" while the reply comes; the move applies with it.
       function act(move, words = '', conf = null) {
         const p = cur();
         if (!allowed(p).includes(move)) return;
@@ -630,9 +641,40 @@
         const m = MOVES.find((x) => x.id === move);
         if (m.words && move !== 'lean' && !words.trim()) { flash('Type your words first.'); return; }
         S.waiting = true; S.move = null;
-        S.thread.push({ who: 'you', kind: 'pending', piece: p.id, move, words, conf, t: now() });
+        const pending = { who: 'you', kind: 'pending', piece: p.id, move, words, conf, t: now(), aim: S.aim };
+        S.thread.push(pending);
         render();
-        setTimeout(() => { S.thread.pop(); apply(move, words, conf); S.waiting = false; render(); }, 650);
+        if (!live()) {
+          setTimeout(() => { S.thread.pop(); apply(move, words, conf); S.waiting = false; render(); }, 650);
+          return;
+        }
+        const session = S;
+        const body = {
+          piece: { id: p.id, kind: p.kind, title: p.title ?? null, says: p.says, status: p.status, lines: p.lines.map(({ word, ref, text }) => ({ word, ref, text })) },
+          move, words, conf, aim: S.aim ? { label: S.aim.label, text: S.aim.text } : null,
+          challenged: S.challenged === p.id, reach: reach(p, move, S.aim),
+          states: Object.fromEntries(S.pieces.map((q) => [q.id, q.status])),
+        };
+        fetch(`api/viva/${encodeURIComponent(THEORY.ref)}/move`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+          .then((r) => r.json()).catch((e) => ({ error: e.message }))
+          .then((d) => {
+            // A restart while Claude was reading: the reply belongs to the old viva.
+            if (S !== session) return;
+            S.waiting = false;
+            if (Array.isArray(d.lines) && d.lines.length) {
+              S.thread.splice(S.thread.indexOf(pending), 1);
+              apply(move, words, conf, d.lines);
+            } else {
+              // No reply: the move is not applied, so it can be sent again.
+              pending.kind = 'unsent';
+              S.thread.push({ who: 'claude', kind: 'error', piece: p.id, t: now(), lines: [`No reply from Claude: ${String(d.error ?? 'an empty reply').replace(/\.$/, '')}.`, 'The move was not applied. Send it again.'] });
+              // Words back in the composer, ready to send again.
+              if (m.words) S.move = move;
+            }
+            render();
+            const ta = document.getElementById('words');
+            if (ta && S.move === move && !ta.value) ta.value = words;
+          });
       }
 
       // ---------- Shared rendering helpers. ----------
@@ -882,8 +924,9 @@
       function dEntry(e) {
         if (e.who === 'you') {
           const name = `${moveLabel(e)}${D_GAME[e.move] ? ` · ${D_GAME[e.move]}` : ''}${e.conf ? ` at ${e.conf}` : ''}`;
-          return `<div class="d-you"><span class="d-who">YOU · ${esc(name.toUpperCase())} · ${e.t}</span>${e.aim ? `<div class="aim">aimed at ${esc(e.aim.label)}: ${esc(e.aim.text)}</div>` : ''}${e.words ? `<span class="ruling">“${esc(e.words)}”</span>` : ''}${e.kind === 'pending' ? ' <span class="mute">…</span>' : ''}</div>`;
+          return `<div class="d-you"><span class="d-who">YOU · ${esc(name.toUpperCase())} · ${e.t}</span>${e.aim ? `<div class="aim">aimed at ${esc(e.aim.label)}: ${esc(e.aim.text)}</div>` : ''}${e.words ? `<span class="ruling">“${esc(e.words)}”</span>` : ''}${e.kind === 'pending' ? ' <span class="mute">…</span>' : ''}${e.kind === 'unsent' ? ' <span class="mute">(not applied)</span>' : ''}</div>`;
         }
+        if (e.kind === 'error') return `<div class="d-claude" style="border-color:var(--red)"><span class="d-who">NO REPLY · ${e.t}</span>${e.lines.map((l) => `<div>${esc(l)}</div>`).join('')}</div>`;
         return `<div class="d-claude"><span class="d-who">CLAUDE · ${e.t}</span>${e.lines.map((l) => `<div>${esc(l)}</div>`).join('')}</div>`;
       }
       function dExchange(p) {
@@ -984,7 +1027,7 @@
       function sourceBar() {
         const from = THEORY.fixture ? `fixture ${THEORY.ref}` : `issue #${THEORY.number}, from GitHub`;
         return `<div class="row"><b>${esc(from)}</b><span style="flex:1"></span><button data-restart title="Start the viva again">⟲ restart</button></div>
-          <div class="cap">Claude’s replies are canned placeholders. Nothing is posted or recorded.</div>`;
+          <div class="cap">${live() ? 'Live: Claude replies from headless Claude Code, read-only. Add ?fake=1 to rehearse with canned replies.' : 'Rehearsal: Claude’s replies are canned placeholders.'} Nothing is posted or recorded.</div>`;
       }
 
       // ---------- Shelf: every theory issue by state. ----------
@@ -1149,7 +1192,11 @@
         else if (t.hasAttribute('data-send')) send();
         else if (t.hasAttribute('data-cancel')) closeModal();
         else if (t.hasAttribute('data-confirm')) { const c = document.querySelector('input[name=conf]:checked').value; closeModal(); act('accept', '', c); }
-        else if (t.hasAttribute('data-restart')) { reset(); render(); }
+        else if (t.hasAttribute('data-restart')) {
+          // A restart also starts a new Claude conversation for this viva.
+          if (live()) fetch(`api/viva/${encodeURIComponent(THEORY.ref)}/restart`, { method: 'POST' }).catch(() => {});
+          reset(); render();
+        }
         else if (t.hasAttribute('data-shelf') || t.hasAttribute('data-reload')) go(null);
         else if (t.dataset.viva) go(t.dataset.viva);
         else if (t.hasAttribute('data-round')) { S.afterRound = !S.afterRound; render(); }

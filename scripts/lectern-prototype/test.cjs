@@ -410,19 +410,106 @@ expect(
   `#189: kinds ${m189.map((p) => p.kind).join(' ')}`,
 );
 expect(/never causes an outburst/.test(mby('H1').says ?? ''), '#189: H1 keeps its claim');
-expect(mby('H1').lines?.length === 3, `#189: H1 keeps its three source lines (${mby('H1').lines?.length})`);
+expect(
+  mby('H1').lines?.length === 3,
+  `#189: H1 keeps its three source lines (${mby('H1').lines?.length})`,
+);
 expect(mby('A').title === 'The surplus leaves at once', `#189: A title ${mby('A').title}`);
 expect(/theorycrafter/.test(mby('A').by ?? ''), `#189: A says who proposed it (${mby('A').by})`);
 expect(!/Proposed by/.test(mby('A').says ?? ''), '#189: the proposer is not one of the statements');
 expect(/Fed full/.test(mby('A').play ?? ''), '#189: A keeps how it plays');
-expect(/One new rule/.test(mby('A').bill ?? '') && /Gains/.test(mby('A').bill ?? ''), `#189: A keeps its bill (${mby('A').bill})`);
-expect(mby('A').lines?.some((l) => l.word === 'overturns'), '#189: A keeps its overturns lines');
+expect(
+  /One new rule/.test(mby('A').bill ?? '') && /Gains/.test(mby('A').bill ?? ''),
+  `#189: A keeps its bill (${mby('A').bill})`,
+);
+expect(
+  mby('A').lines?.some((l) => l.word === 'overturns'),
+  '#189: A keeps its overturns lines',
+);
 expect(/No other overturn/.test(mby('B').bill ?? ''), '#189: B keeps its plain bill line');
 expect(
   mby('A').objection && mby('B').objection && /Occam/.test(mby('A').objection.who),
   '#189: the open objection attaches to both readings it names',
 );
-expect(/conceded the count/.test(mby('A').objection?.answer ?? ''), '#189: the objection keeps the author\'s answer');
+expect(
+  /conceded the count/.test(mby('A').objection?.answer ?? ''),
+  "#189: the objection keeps the author's answer",
+);
 
-console.log(errs.length ? 'ERRORS:\n' + errs.join('\n') : 'All checks passed.');
-process.exit(errs.length ? 1 : 0);
+// Live replies: the page posts each move to the server and shows Claude's lines; a move with no
+// reply applies nothing. ?fake=1 keeps the canned replies even with a server.
+(async () => {
+  global.location.search = '?issue=example';
+  const posts = [];
+  let reply = { lines: ['✔ live reply', '❓ live second line'] };
+  globalThis.fetch = async (url, init) => {
+    posts.push({ url, body: init?.body ? JSON.parse(init.body) : null });
+    return { json: async () => reply };
+  };
+  const settle = () => new Promise((r) => setImmediate(r));
+  api.load(issue);
+  expect(
+    /Live: Claude replies/.test((check('live'), el('replay').innerHTML)),
+    'live: the banner says live',
+  );
+  api.act('ask', 'live ask');
+  expect(api.S.waiting, 'live: Claude is reading while the reply comes');
+  await settle();
+  const sent = posts[0]?.body ?? {};
+  expect(posts[0]?.url === 'api/viva/example/move', `live: posted to ${posts[0]?.url}`);
+  expect(
+    sent.move === 'ask' && sent.words === 'live ask' && sent.piece?.id === 'H1',
+    'live: the move is sent with its words and piece',
+  );
+  const last = api.S.thread.at(-1);
+  expect(
+    !api.S.waiting && last.who === 'claude' && last.lines[0] === '✔ live reply',
+    "live: Claude's lines are the reply",
+  );
+  expect(!api.S.thread.some((e) => /canned/.test((e.lines ?? []).join())), 'live: no canned reply');
+  check('live reply');
+
+  reply = { error: 'boom' };
+  api.act('refute', 'No.');
+  await settle();
+  expect(posts[1]?.body?.reach?.moot !== undefined, 'live: a refute sends its reach');
+  expect(
+    api.S.pieces[0].status === 'todo' && api.S.cur === 0,
+    'live: a failed reply applies nothing',
+  );
+  expect(
+    api.S.thread.at(-1).kind === 'error' && /boom/.test(api.S.thread.at(-1).lines[0]),
+    'live: the error shows in the thread',
+  );
+  expect(
+    api.S.thread.at(-2).kind === 'unsent' && api.S.move === 'refute',
+    'live: the move is kept, ready to send again',
+  );
+  expect(!/undefined/.test(check('live error')), 'live: error renders');
+
+  // A reply that comes after a restart belongs to the old viva.
+  reply = { lines: ['✔ late'] };
+  api.act('refute', 'No.');
+  api.reset();
+  await settle();
+  expect(
+    api.S.pieces[0].status === 'todo' &&
+      !api.S.thread.some((e) => (e.lines ?? []).includes('✔ late')),
+    'live: a reply after a restart is dropped',
+  );
+
+  global.location.search = '?issue=example&fake=1';
+  const before = posts.length;
+  api.act('ask', 'rehearsal ask');
+  expect(
+    posts.length === before && /canned/.test(api.S.thread.at(-1).lines.join()),
+    'fake: ?fake=1 keeps canned replies',
+  );
+  expect(
+    /Rehearsal/.test((check('fake'), el('replay').innerHTML)),
+    'fake: the banner says rehearsal',
+  );
+
+  console.log(errs.length ? 'ERRORS:\n' + errs.join('\n') : 'All checks passed.');
+  process.exit(errs.length ? 1 : 0);
+})();
