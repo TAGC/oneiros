@@ -282,10 +282,18 @@ function checkEnglishStyle(): Problem[] {
 
 // ---------------------------------------------------------------- edit history
 
-/** Phrases that report an edit to the wiki instead of stating the design. */
+/**
+ * Phrases that report an edit to the wiki's own text instead of stating the
+ * design. Each names a piece of text (row, word, phrase), so game mechanics
+ * such as "the bead is removed" pass.
+ */
+const TEXT_PIECE = '(?:row|column|line|word|phrase|clause|sentence|note|entry|name)s?';
 const EDIT_HISTORY = {
-  en: /\b(?:is|are|was|were|has been|have been|now) (?:dropped|removed|deleted|cut)(?![-\w])/gi,
-  zh: /已(?:删去|删除|移除|去掉|删掉)/g,
+  en: new RegExp(
+    `\\b${TEXT_PIECE}\\b[^.;:]{0,40}?\\b(?:is|are|was|were|has been|have been)(?: now)? (?:dropped|removed|deleted|cut)(?![-\\w])`,
+    'gi',
+  ),
+  zh: /(?:行|列|词|句|条目|名称)[^。；：]{0,8}已(?:删去|删除|移除|去掉|删掉)/g,
 };
 
 function checkEditHistory(): Problem[] {
@@ -325,9 +333,30 @@ const OPEN_PAGES: Record<string, string> = {
   'other-ideas': 'Ideas liked but not worked through; nothing on it is decided.',
 };
 
+/** A page's paragraphs (runs of non-blank lines), with code fences left out. */
+function paragraphs(lines: string[]): { start: number; lines: string[] }[] {
+  const out: { start: number; lines: string[] }[] = [];
+  let fenced = false;
+  let current: { start: number; lines: string[] } | undefined;
+  lines.forEach((line, i) => {
+    const fence = /^\s*(?:```|~~~)/.test(line);
+    if (fence) fenced = !fenced;
+    if (fence || fenced || line.trim() === '') {
+      current = undefined;
+      return;
+    }
+    if (!current) out.push((current = { start: i, lines: [] }));
+    current.lines.push(line);
+  });
+  return out;
+}
+
+const isMarker = (p: { lines: string[] }) => /^> \[!ISSUE \d+\]/.test(p.lines[0]);
+
 /**
- * Settled design never names the designer. A page may name them only in a
- * section that holds an `[!ISSUE N]` marker, or on an open page.
+ * Settled design never names the designer. A page may name them only in an
+ * `[!ISSUE N]` marker's paragraph or the paragraph just before or after it,
+ * or on an open page.
  */
 function checkDesignerMentions(): Problem[] {
   const problems: Problem[] = [];
@@ -335,28 +364,21 @@ function checkDesignerMentions(): Problem[] {
     for (const file of files(WIKI_DIRS[locale], isPage)) {
       const slug = file.replace(/^.*\//, '').replace(/\.mdx?$/, '');
       if (slug in OPEN_PAGES) continue;
-      const lines = read(file).split('\n');
-      const sections: { start: number; end: number }[] = [];
-      lines.forEach((line, i) => {
-        if (i === 0 || /^#{2,6} /.test(line)) sections.push({ start: i, end: lines.length });
-        if (sections.length > 1)
-          sections[sections.length - 2].end = sections[sections.length - 1].start;
-      });
-      for (const { start, end } of sections) {
-        const body = lines.slice(start, end);
-        if (body.some((l) => /^> \[!ISSUE \d+\]/.test(l))) continue;
-        body.forEach((line, j) => {
+      const paras = paragraphs(read(file).split('\n'));
+      paras.forEach((para, k) => {
+        if ([paras[k - 1], para, paras[k + 1]].some((p) => p && isMarker(p))) return;
+        para.lines.forEach((line, j) => {
           const m = DESIGNER[locale].exec(line);
           if (!m) return;
           const col = m.index + 1;
           problems.push({
-            where: `${file}:${start + j + 1}:${col}`,
+            where: `${file}:${para.start + j + 1}:${col}`,
             message:
               `names the designer in settled design: "${line.slice(Math.max(0, col - 30), col + 30).trim()}". ` +
-              'State the rule itself; name the designer only in a section with an [!ISSUE N] marker.',
+              'State the rule itself; name the designer only next to an [!ISSUE N] marker.',
           });
         });
-      }
+      });
     }
     for (const file of files(SHEET[locale], (f) => f.endsWith('.json'))) {
       read(file)
