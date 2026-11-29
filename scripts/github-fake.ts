@@ -119,13 +119,14 @@ export function fakeGitHub(seed: {
       writes.push(`create #${number} "${title}" labelled ${labels.join(', ')}`);
       return number;
     },
-    editIssue(n, { title, body }) {
+    editIssue(n, { title, body, labels }) {
       Object.assign(issue(n), { title, body });
-      writes.push(`edit #${n} title and body`);
-    },
-    setLabels(n, labels) {
-      issue(n).labels = [...labels];
-      writes.push(`label #${n} ${labels.join(', ')}`);
+      if (labels) issue(n).labels = [...labels];
+      writes.push(
+        labels
+          ? `edit #${n} title and body, labelled ${labels.join(', ')}`
+          : `edit #${n} title and body`,
+      );
     },
     addBlockedBy(n, blocker) {
       const blocked = issue(n);

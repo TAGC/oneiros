@@ -126,8 +126,7 @@ describe('replacing a question', () => {
     const options = { live: true, issue: 7, cache, log, warn };
     expect(publishQuestion(github, yaml(PLAN), options)).toBe(true);
     expect(github.writes).toEqual([
-      'edit #7 title and body',
-      'label #7 good first question, kind:open, area:memory',
+      'edit #7 title and body, labelled good first question, kind:open, area:memory',
     ]);
     const issue = github.question(7);
     expect(issue.title).toBe(PLAN.title);

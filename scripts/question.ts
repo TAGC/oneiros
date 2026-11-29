@@ -102,8 +102,11 @@ export function publishQuestion(github: GitHub, planText: string, options: Publi
     return true;
   }
   if (issue !== undefined) {
-    github.editIssue(issue, text);
-    if (labels.length) github.setLabels(issue, labels);
+    github.editIssue(issue, {
+      title: text.title,
+      body: text.body,
+      ...(labels.length && { labels }),
+    });
     log(`Replaced #${issue}'s title and body${labels.length ? ' and set its labels' : ''}.`);
   } else {
     log(`Opened #${github.createIssue(text, text.labels)}.`);
