@@ -22,6 +22,8 @@
     "constellations": "bun scripts/constellations.ts",
     "constellations:plan": "bun scripts/constellations.ts plan",
     "constellations:apply": "bun scripts/constellations.ts apply",
+    "theory:publish": "bun scripts/theory.ts publish",
+    "theory:read": "bun scripts/theory.ts read",
     "test": "bun test ./src ./scripts",
     "knip": "knip",
     "depcruise": "depcruise src scripts astro.config.ts",
