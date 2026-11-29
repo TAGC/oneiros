@@ -1,12 +1,16 @@
 // Runs the page script under a minimal DOM stub, with no server: the pieces as the server reads
-// them (pieces.ts), a viva through every move, free play from every point of it, the Shelf, and
-// the live and canned replies.
+// them (pieces.ts), the sky the Shelf draws on (sky.ts), a viva through every move, free play from
+// every point of it, the Shelf, and the live and canned replies.
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'bun:test';
 import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { chartQuestions } from '../../src/astrolabe/chart';
+import { layoutSky } from '../../src/astrolabe/sky';
+import { type Question, questionGraph } from '../../src/lib/questions';
 import type { IssueText } from '../../src/lib/theories/theory-format';
 import { type PageIssue, type PageLine, type PagePiece, readFixture, readIssue } from './pieces';
+import { SKY_WIDTH, skyFrom } from './sky';
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
 const html = read('./index.html');
@@ -71,6 +75,7 @@ interface Page {
   parseRecord(comments: string[]): { pieces: Record<string, { status: string }> };
   mapOrder(pieces: PagePiece[]): Piece[];
   setShelf(list: unknown[]): void;
+  setSky(sky: unknown): void;
   setFetch(f: Fetch | undefined): void;
   readonly S: State;
 }
@@ -130,8 +135,10 @@ const stubs = {
 // No server: fetch starts undefined, so the page skips its own loading; the live checks set it.
 const boot = new Function(
   ...Object.keys(stubs),
-  `let fetch;\n${src}\n;return { load, reset, restart, go, act, openAcceptD, shelfView, render, dStage, vivaComment, parseRecord, mapOrder,
-    setShelf: (v) => { SHELF = v; }, setFetch: (f) => { fetch = f; }, get S() { return S; } };`,
+  `let fetch;
+${src}
+;return { load, reset, restart, go, act, openAcceptD, shelfView, render, dStage, vivaComment, parseRecord, mapOrder,
+    setShelf: (v) => { SHELF = v; }, setSky: (v) => { SKY = v; }, setFetch: (f) => { fetch = f; }, get S() { return S; } };`,
 );
 const api: Page = boot(...Object.values(stubs));
 
@@ -200,6 +207,7 @@ describe('the issue, read by the server', () => {
     for (const p of parsed) for (const l of p.lines) expect(l.ref + l.text).not.toMatch(/\]\(|\*/);
     expect(issue.head).toEqual({ map: true, maps: '#53', verdict: 'Reduced to a question' });
     expect(issue.links).toEqual([]);
+    expect(issue.claims).toEqual([53]);
   });
 
   test('needs come from citations and needs lines, not from quotes', () => {
@@ -222,6 +230,7 @@ describe('the issue, read by the server', () => {
     const by = pieceIn(m189.pieces);
     expect(m189.problems).toEqual([]);
     expect(m189.head).toEqual({ map: true, maps: '#170', verdict: 'Reduced to a question' });
+    expect(m189.claims).toEqual([170]);
     expect(ids(m189.pieces)).toBe('H1 H2 H3 R1 A1 A2');
     expect(kinds(m189.pieces)).toBe('held held held rule reading reading');
     expect(by('H1').says).toMatch(/^The maximum never causes an outburst\./);
@@ -331,6 +340,7 @@ describe('the issue, read by the server', () => {
     ]);
     expect(t.head).toEqual({ map: false, maps: null, verdict: 'Passed with open objections' });
     expect(t.links).toEqual([{ to: 903, kind: 'rival' }]);
+    expect(t.claims).toEqual([182, 167]);
   });
 });
 
@@ -530,26 +540,101 @@ describe('the viva', () => {
 });
 
 describe('the Shelf', () => {
-  test('the fixture Shelf, as the server sends it', () => {
-    location.search = '?source=fixtures';
+  const fixtureShelf = () => {
     const shelf: { title: string; bodyFrom?: string; body?: string }[] = JSON.parse(
       read('./fixtures/shelf.json'),
     );
-    api.setShelf(
-      shelf.map((e) => {
-        const body = e.bodyFrom ? fixture(e.bodyFrom).body : (e.body ?? '');
-        return { ...e, body, ...readIssue({ title: e.title, body }) };
-      }),
+    return shelf.map((e) => {
+      const body = e.bodyFrom ? fixture(e.bodyFrom).body : (e.body ?? '');
+      return { ...e, body, ...readIssue({ title: e.title, body }) };
+    });
+  };
+  const star = (number: number, x: number, y: number, more = {}) => ({
+    number,
+    x,
+    y,
+    title: `Question ${number}?`,
+    state: 'open',
+    status: 'frontier',
+    conflict: false,
+    ...more,
+  });
+  const sky = {
+    width: 1000,
+    height: 600,
+    by: 'constellations',
+    stars: [
+      star(53, 200, 300),
+      star(182, 600, 200, { constellation: 7 }),
+      star(167, 700, 260, { state: 'closed', status: 'decided' }),
+      star(5, 640, 240, { constellation: 7, status: 'blocked' }),
+      star(6, 900, 500, { state: 'closed', status: 'decided' }),
+    ],
+    constellations: [{ number: 7, name: 'Attention', segments: [[182, 5]] }],
+  };
+  const asterisms = (h: string) =>
+    Object.fromEntries(
+      [
+        ...h.matchAll(
+          /<g class="sh-ast [^"]*"[^>]*><title>(✧#?\d*)[\s\S]*?(?=<g class="sh-ast |<\/svg>)/g,
+        ),
+      ].map((m) => [m[1], m[0]]),
     );
+
+  test('the fixture Shelf, as the server sends it', () => {
+    location.search = '?source=fixtures';
+    api.setShelf(fixtureShelf());
+    api.setSky(sky);
     const sh = check();
     expect(sh).toContain('question map for #53 · reduced to a question');
     expect(sh).toContain('theory · passed with open objections');
     expect(sh).toContain('1 new term · 2 rules · 2 answers');
-    // One rival and one builds-on edge.
-    expect(sh.match(/class="sh-edge /g) ?? []).toHaveLength(2);
+    // The rivals share #182, so only the builds-on link is drawn.
+    expect(sh.match(/class="sh-link /g) ?? []).toHaveLength(1);
+    expect(sh).toContain('class="sh-link builds"');
     expect(sh).toMatch(/<li><b>✧#901 [^<]+<\/b>: ✧#902 builds on it/);
     // Closed as not planned is rejected.
     expect(sh).toMatch(/✧#904 Magic works like pressure[\s\S]*?rejected/);
+  });
+
+  test('the asterisms: claimed stars lit and joined, shared stars ringed once per theory', () => {
+    location.search = '?source=fixtures';
+    api.setShelf(fixtureShelf());
+    api.setSky(sky);
+    const sh = check();
+    const by = asterisms(sh);
+    // The map claims #53 and opens its viva.
+    expect(by['✧']).toContain('data-viva="example"');
+    expect(by['✧']).toContain('#53 Question 53?');
+    // #901 claims #182 and the closed #167, joined by one line.
+    expect(by['✧#901']).toContain('✧#901 Attention follows manifest force');
+    expect(by['✧#901'].match(/class="edge"/g) ?? []).toHaveLength(1);
+    expect(by['✧#901']).toContain('#167 Question 167? (closed: decided)');
+    expect(by['✧#901']).toContain('class="core gone"');
+    expect(by['✧#901']).toMatch(/class="sh-ast promising mock"/);
+    // #182 is shared with the rival map #903: each draws its own ring round it.
+    expect(by['✧#901']).toContain('#182 Question 182?. Claimed by ✧#901 and ✧#903');
+    expect(by['✧#901']).toContain('<circle class="ring" r="5.5"/>');
+    expect(by['✧#903']).toContain('<circle class="ring" r="9"/>');
+    expect(by['✧#904']).toMatch(/class="sh-ast rejected mock closed"/);
+    // Unclaimed open questions are dim; closed unclaimed ones are not drawn.
+    expect(sh).toContain('<g class="sh-dim blocked" transform="translate(640 240)">');
+    expect(sh).not.toContain('#6 Question 6?');
+    expect(sh).toContain('<g class="sh-cons"><title>Attention</title>');
+    // Theories that claim nothing sit off the map.
+    expect(sh).toContain('Off the map');
+    expect(by['✧#902']).toContain('✧#902 claims no question');
+  });
+
+  test('without a sky, claimed questions sit off the map', () => {
+    location.search = '?source=fixtures';
+    api.setShelf(fixtureShelf());
+    api.setSky({ error: 'no cache' });
+    const sh = check();
+    expect(sh).toContain('No sky: no cache');
+    expect(sh.match(/class="core missing"/g)?.length).toBeGreaterThanOrEqual(3);
+    expect(sh).toContain('#182 MOCK What draws Attention? (not in the question cache)');
+    expect(sh).toContain('class="sh-link builds"');
   });
 
   test('an empty Shelf says so', () => {
@@ -558,6 +643,49 @@ describe('the Shelf', () => {
     const sh = check();
     expect(sh).toContain('The shelf is empty');
     expect(sh).not.toMatch(/fixtures/);
+  });
+});
+
+describe('the sky, as the server lays it out', () => {
+  const question = (number: number, more: Partial<Question> = {}): Question => ({
+    number,
+    url: `https://github.com/TAGC/oneiros/issues/${number}`,
+    kind: 'open',
+    area: number % 2 ? 'Beliefs' : 'Memory',
+    state: 'open',
+    status: 'open',
+    title: { en: `Question ${number}?` },
+    text: { en: 'English.' },
+    properties: {},
+    blockedBy: [],
+    underminedBy: [],
+    ...more,
+  });
+  const list = [1, 2, 3, 4, 5].map((n) => question(n));
+  list[2] = question(3, { state: 'closed', status: 'decided', blockedBy: [1] });
+  list[3] = question(4, { kind: 'conflict' });
+
+  test("every star sits where the Astrolabe's night sky puts it, scaled to the page", () => {
+    const sky = skyFrom(list);
+    const astrolabe = layoutSky(chartQuestions(list, questionGraph(list), 'en'));
+    const k = SKY_WIDTH / astrolabe.width;
+    expect(sky.width).toBe(SKY_WIDTH);
+    expect(sky.by).toBe('areas');
+    expect(sky.stars.map((s) => s.number).sort()).toEqual([1, 2, 3, 4, 5]);
+    for (const s of sky.stars) {
+      const at = astrolabe.stars.find((a) => a.number === s.number)!;
+      expect(s.x).toBeCloseTo(at.x * k, 0);
+      expect(s.y).toBeCloseTo(at.y * k, 0);
+      expect(s.y).toBeLessThanOrEqual(sky.height);
+    }
+    const by = (n: number) => sky.stars.find((s) => s.number === n)!;
+    expect(by(3)).toMatchObject({ state: 'closed', status: 'decided', title: 'Question 3?' });
+    expect(by(4).conflict).toBe(true);
+    expect(sky.constellations).toEqual([]);
+  });
+
+  test('no questions, no stars', () => {
+    expect(skyFrom([])).toMatchObject({ stars: [], height: 0 });
   });
 });
 
@@ -619,7 +747,7 @@ describe('live replies', () => {
 
   test('leaving with no move in hand restarts nothing', async () => {
     await api.go(null);
-    expect(posts.map((p) => p.url)).toEqual(['api/theories']);
+    expect(posts.map((p) => p.url)).toEqual(['api/sky', 'api/theories']);
   });
 
   test('a restart the server refused says so', async () => {

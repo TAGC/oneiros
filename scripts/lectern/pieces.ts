@@ -60,6 +60,8 @@ export interface PageIssue {
   /** The open objections drawn on no piece: against the whole theory, or a piece it lacks. */
   objections: PageObjection[];
   links: PageLink[];
+  /** The questions it claims, by issue number: a theory's answers, or the one a map maps. */
+  claims: number[];
   /** Where the body departs from the format. */
   problems: string[];
 }
@@ -197,6 +199,7 @@ export function readIssue(issue: IssueText): PageIssue {
       pieces: [],
       objections: [],
       links: [],
+      claims: [],
       problems,
     };
   const verdict = doc.verdict
@@ -206,6 +209,12 @@ export function readIssue(issue: IssueText): PageIssue {
     (doc.relations[key] ?? []).map((to) => ({ to, kind: LINK_KIND[key] })),
   );
   const list = pieces(doc);
+  const claims =
+    doc.kind === 'map'
+      ? doc.maps.issue
+        ? [doc.maps.issue]
+        : []
+      : [...new Set((doc.answers ?? []).map((a) => a.issue))];
   return {
     head: {
       map: doc.kind === 'map',
@@ -215,6 +224,7 @@ export function readIssue(issue: IssueText): PageIssue {
     pieces: list,
     objections: placeObjections(doc, list, problems),
     links,
+    claims,
     problems,
   };
 }

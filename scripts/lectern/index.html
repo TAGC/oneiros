@@ -107,17 +107,46 @@
       .sh-order { border: 1px solid color-mix(in srgb, var(--link) 40%, var(--line)); background: color-mix(in srgb, var(--link) 6%, var(--page)); border-radius: 10px; padding: 12px 18px; margin: 8px 0 4px; }
       .sh-order ol { margin: 8px 0 0; padding-left: 1.4em; }
       .sh-order li { margin-bottom: 6px; }
-      .sh-map { width: 100%; height: auto; background: var(--page); border: 1px solid var(--line); border-radius: var(--radius); }
-      .sh-map .sh-node rect { fill: var(--soft); stroke: var(--line); stroke-width: 1.5; }
-      .sh-map .sh-node.mock rect { stroke-dasharray: 5 4; }
-      .sh-map .sh-node.promising rect { stroke: var(--link); }
-      .sh-map .sh-node.closed { opacity: 0.5; }
-      .sh-map .nt { font-family: var(--serif); font-size: 13px; font-weight: 600; fill: var(--ink); }
-      .sh-map .ns { font-size: 10.5px; fill: var(--mute); }
-      .sh-map .sh-edge line { stroke: var(--mute); stroke-width: 1.5; }
-      .sh-map .sh-edge.supersedes line { stroke-width: 3.5; }
-      .sh-map .sh-edge text { font-size: 10.5px; fill: var(--mute); }
-      .sh-map #sh-arrow path { fill: var(--mute); }
+      /* The sky of asterisms: always dark, like the Astrolabe's night sky. Wider than the Shelf. */
+      .sh-sky { width: min(1240px, calc(100vw - 40px)); margin-left: calc((100% - min(1240px, 100vw - 40px)) / 2); }
+      .sh-sky > svg { display: block; width: 100%; height: auto; background: var(--night); border-radius: 10px; }
+      .sh-sky text { font-family: var(--sans); }
+      .sh-cons line, .sh-key .cons { stroke: #b9b4ff; stroke-opacity: 0.18; stroke-width: 1; }
+      .sh-dim path, .sh-key path.dim { fill: #f0b062; fill-opacity: 0.42; }
+      .sh-dim circle, .sh-key circle.dim { fill: none; stroke: #f0b062; stroke-opacity: 0.45; stroke-width: 1; }
+      .sh-dim.conflict path { fill: #ff8578; }
+      .sh-dim.conflict circle { stroke: #ff8578; }
+      .sh-ast { --ast: #c3c6e8; }
+      .sh-ast.promising { --ast: #b4adff; }
+      .sh-ast.accepted { --ast: #7fd39b; }
+      .sh-ast.rejected { --ast: #ff8578; }
+      .sh-ast.closed { opacity: 0.5; }
+      .sh-ast[data-viva] { cursor: pointer; }
+      .sh-ast .edge, .sh-key .edge { stroke: var(--ast, #c3c6e8); stroke-width: 1.6; stroke-linecap: round; }
+      .sh-ast.promising .edge { stroke-width: 2.4; filter: drop-shadow(0 0 3px #b4adffaa); }
+      .sh-ast.mock .edge, .sh-key .edge.mock, .sh-ast.mock .ring { stroke-dasharray: 5 3; }
+      .sh-ast .ring, .sh-key .ring { fill: none; stroke: var(--ast, #c3c6e8); stroke-width: 1.5; }
+      .sh-ast .core, .sh-key .core { fill: #fff8ea; }
+      .sh-ast .glow { fill: url(#sh-glow); }
+      .sh-ast .core.gone, .sh-key .core.gone { fill: #8a87a6; }
+      .sh-ast .core.missing, .sh-key .core.missing { fill: #15163188; stroke: #a09eba; stroke-width: 1.2; stroke-dasharray: 2 1.6; }
+      .sh-ast .glyph { fill: var(--ast); font-size: 13px; }
+      .sh-ast text.sh-name, .sh-ast text.sh-sub, .sh-link text, .sh-row { paint-order: stroke; stroke: #151631; stroke-width: 4px; stroke-linejoin: round; }
+      .sh-name { font-size: 13px; font-weight: 600; fill: #ecebff; }
+      .sh-ast.promising .sh-name { fill: #d8d4ff; }
+      .sh-sub { font-size: 10.5px; fill: var(--ast); }
+      .sh-ast[data-viva]:hover .sh-name, .sh-ast[data-viva]:hover .edge { filter: brightness(1.3); text-decoration: underline; }
+      .sh-link line, .sh-key .arrow { stroke: #e6e5f2; stroke-opacity: 0.75; stroke-width: 1.4; }
+      .sh-link.supersedes line { stroke-width: 2.8; }
+      .sh-link.rival line, .sh-key .rival { stroke: #a09eba; stroke-opacity: 0.6; stroke-width: 1.2; stroke-dasharray: 1.5 4; stroke-linecap: round; }
+      .sh-link text { font-size: 10.5px; font-style: italic; fill: #c9c6e6; }
+      #sh-arrow path { fill: #e6e5f2; }
+      .sh-rule { stroke: #a09eba; stroke-opacity: 0.3; stroke-dasharray: 3 4; }
+      .sh-row { font-size: 11px; fill: #a09eba; }
+      .sh-key { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 0.8rem; color: var(--mute); margin-top: 8px; align-items: center; }
+      .sh-key span { display: inline-flex; gap: 5px; align-items: center; }
+      .sh-key svg { background: #1b1c3e; border-radius: 3px; }
+      .sh-key .hint { flex-basis: 100%; }
       .sh-rel { font-size: 0.85rem; color: var(--mute); margin-top: 14px; }
       .band button.shelf-btn { background: transparent; color: inherit; border: 1px solid rgba(236,235,255,.4); border-radius: 99px; padding: 1px 10px; font-size: 0.85rem; cursor: pointer; }
 
@@ -921,41 +950,137 @@
           meta: [`${h.map ? `question map${h.maps ? ` for ${h.maps}` : ''}` : 'theory'} · ${h.verdict.toLowerCase()}`,
             [n('held') && `${n('held')} held`, n('term') && `${n('term')} new ${n('term') === 1 ? 'term' : 'terms'}`, n('rule') && `${n('rule')} ${n('rule') === 1 ? 'rule' : 'rules'}`, n('answer') && `${n('answer')} ${n('answer') === 1 ? 'answer' : 'answers'}`, n('reading') && `${n('reading')} candidate ${n('reading') === 1 ? 'answer' : 'answers'}`, overturns && `✘ ${overturns} overturns`].filter(Boolean).join(' · ') || 'no pieces parsed'] };
       }
-      function shelfMap(list) {
-        const W = 250, H = 40, pos = {};
-        list.forEach((t, i) => (pos[t.key] = [150 + 300 * (i % 3), 50 + 100 * Math.floor(i / 3)]));
-        const byNum = (n) => list.find((t) => t.number === n);
-        const ends = (a, b) => {
-          const [ax, ay] = pos[a], [bx, by] = pos[b];
-          if (ay === by) { const d = Math.sign(bx - ax); return [ax + d * W / 2, ay, bx - d * W / 2, by]; }
-          const d = Math.sign(by - ay); return [ax, ay + d * H / 2, bx, by - d * H / 2];
-        };
-        const LABEL = { rival: 'rival', builds: 'builds on', supersedes: 'supersedes' };
-        const seen = new Set();
-        const edges = list.flatMap((t) => t.links.map((l) => {
-          const to = byNum(l.to);
-          // A rivalry is written on both issues: draw it once.
-          const key = l.kind === 'rival' ? [t.key, to?.key].sort().join() : `${t.key}>${to?.key}`;
-          if (!to || seen.has(key)) return '';
-          seen.add(key);
-          const [x1, y1, x2, y2] = ends(t.key, to.key);
-          const mx = (x1 + x2) / 2, my = (y1 + y2) / 2;
-          const arrow = l.kind === 'rival' ? '' : 'marker-end="url(#sh-arrow)"';
-          const lbl = y1 === y2 ? `<text x="${mx}" y="${my - 7}" text-anchor="middle">${LABEL[l.kind]}</text>` : `<text x="${mx + 8}" y="${my + 4}">${LABEL[l.kind]}</text>`;
-          return `<g class="sh-edge ${l.kind}"><line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" ${arrow}/>${lbl}</g>`;
-        })).join('');
-        const nodes = list.map((t) => {
-          const [x, y] = pos[t.key];
-          const cls = [t.mock ? 'mock' : '', t.open ? '' : 'closed', t.state === 'promising' ? 'promising' : ''].join(' ');
-          const title = t.title.replace(/^✧\s*/, '');
-          return `<a href="#sh-${esc(t.key)}" class="sh-node ${cls}"><rect x="${x - W / 2}" y="${y - H / 2}" width="${W}" height="${H}" rx="8"/>
-            <text x="${x}" y="${y - 2}" text-anchor="middle" class="nt">${esc(t.label)} ${esc(title.length > 30 ? title.slice(0, 29) + '…' : title)}</text>
-            <text x="${x}" y="${y + 13}" text-anchor="middle" class="ns">${t.state === 'promising' ? '👍 ' : ''}${esc(t.state)}</text></a>`;
+      // The sky of asterisms: the open questions dim, where the Astrolabe places them (/api/sky), and
+      // each theory's claimed questions lit and joined into one figure, its asterism. Claimed questions
+      // missing from the sky, and theories that claim none, sit in a row under it, in order.
+      let SKY = null;
+      const f1 = (v) => Math.round(v * 10) / 10;
+      const RAYS = (r) => { const w = f1(r * 0.2); return `M0,${-r}L${w},${-w}L${r},0L${w},${w}L0,${r}L${-w},${w}L${-r},0L${-w},${-w}Z`; };
+      const shortTitle = (t) => { const s = t.title.replace(/^✧\s*/, ''); return s.length > 34 ? s.slice(0, 33) + '…' : s; };
+      // A shortest tree through the stars, as the Astrolabe joins a constellation.
+      function tree(pts) {
+        const done = [0], edges = [];
+        while (done.length < pts.length) {
+          let best = null;
+          for (const i of done) pts.forEach((p, j) => {
+            if (done.includes(j)) return;
+            const d = Math.hypot(p.x - pts[i].x, p.y - pts[i].y);
+            if (!best || d < best.d) best = { i, j, d };
+          });
+          done.push(best.j); edges.push([pts[best.i], pts[best.j]]);
+        }
+        return edges;
+      }
+      const LINK_LABEL = { rival: 'rival', builds: 'builds on', supersedes: 'supersedes' };
+      const STATE_LABEL = { promising: '👍 promising', unreviewed: 'unreviewed', accepted: 'accepted', rejected: 'rejected' };
+      function shelfSky(list) {
+        const sky = SKY && Array.isArray(SKY.stars) ? SKY : { width: 1000, height: 0, stars: [], constellations: [] };
+        const W = sky.width, at = new Map(sky.stars.map((s) => [s.number, s]));
+        const claims = (t) => t.claims ?? [];
+        const missing = [...new Set(list.flatMap(claims).filter((n) => !at.has(n)))].sort((a, b) => a - b);
+        const starless = list.filter((t) => !claims(t).length);
+        const off = missing.length + starless.length;
+        const rowY = sky.height + 44, H = off ? rowY + 50 : Math.max(sky.height, 120);
+        const step = off ? Math.min(150, (W - 140) / off) : 0;
+        const offAt = (i) => ({ x: f1(120 + step * (i + 0.5)), y: rowY });
+        const pos = new Map(sky.stars.map((s) => [s.number, s]));
+        missing.forEach((n, i) => pos.set(n, { number: n, ...offAt(i), missing: true }));
+        const owners = new Map();
+        for (const t of list) for (const n of claims(t)) owners.set(n, [...(owners.get(n) ?? []), t]);
+        const figs = list.map((t) => {
+          const pts = claims(t).map((n) => pos.get(n));
+          const node = pts.length ? null : offAt(missing.length + starless.indexOf(t));
+          const all = node ? [node] : pts;
+          const c = { x: all.reduce((a, p) => a + p.x, 0) / all.length, y: all.reduce((a, p) => a + p.y, 0) / all.length };
+          const xs = all.map((p) => p.x), ys = all.map((p) => p.y);
+          const box = { x1: Math.min(...xs), y1: Math.min(...ys), x2: Math.max(...xs), y2: Math.max(...ys) };
+          return { t, pts, node, c, box, cls: ['sh-ast', t.state, t.mock ? 'mock' : '', t.open ? '' : 'closed'].filter(Boolean).join(' ') };
+        });
+        const figOf = (n) => figs.find((g) => g.t.number === n);
+
+        // Faint constellation lines, and the dim stars of the open questions no theory claims.
+        const cons = sky.constellations.map((c) => {
+          const segs = c.segments.map(([a, b]) => [at.get(a), at.get(b)]).filter(([a, b]) => a && b && a.state === 'open' && b.state === 'open');
+          return segs.length ? `<g class="sh-cons"><title>${esc(c.name)}</title>${segs.map(([a, b]) => `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}"/>`).join('')}</g>` : '';
         }).join('');
-        const rows = Math.max(1, Math.ceil(list.length / 3));
-        return `<svg class="sh-map" viewBox="0 0 900 ${rows * 100}" role="img" aria-label="Theories and how they relate">
-          <defs><marker id="sh-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z"/></marker></defs>
-          ${edges}${nodes}</svg>`;
+        const dim = sky.stars.filter((s) => s.state === 'open' && !owners.has(s.number)).map((s) =>
+          `<g class="sh-dim ${esc(s.status)}${s.conflict ? ' conflict' : ''}" transform="translate(${s.x} ${s.y})"><title>#${s.number} ${esc(s.title)}</title>${s.status === 'frontier' ? `<path d="${RAYS(4)}"${s.conflict ? ' transform="rotate(45)"' : ''}/>` : '<circle r="2.4"/>'}</g>`).join('');
+
+        // Builds-on and supersedes: an arrow from asterism to asterism. Rivals that share a star need no
+        // line; other rivals get a faint one. A rivalry is written on both issues: draw it once.
+        const seen = new Set();
+        const links = figs.flatMap((g) => g.t.links.map((l) => {
+          const h = figOf(l.to);
+          const key = l.kind === 'rival' ? [g.t.key, h?.t.key].sort().join() : `${g.t.key}>${h?.t.key}`;
+          if (!h || h === g || seen.has(key)) return '';
+          seen.add(key);
+          if (l.kind === 'rival' && claims(g.t).some((n) => claims(h.t).includes(n))) return '';
+          const dx = h.c.x - g.c.x, dy = h.c.y - g.c.y, d = Math.hypot(dx, dy) || 1, cut = Math.min(14, d / 3);
+          const [x1, y1, x2, y2] = [g.c.x + (dx / d) * cut, g.c.y + (dy / d) * cut, h.c.x - (dx / d) * cut, h.c.y - (dy / d) * cut].map(f1);
+          const arrow = l.kind === 'rival' ? '' : ' marker-end="url(#sh-arrow)"';
+          return `<g class="sh-link ${l.kind}"><line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"${arrow}/><text x="${f1((x1 + x2) / 2)}" y="${f1((y1 + y2) / 2 - 5)}" text-anchor="middle">${LINK_LABEL[l.kind]}</text></g>`;
+        })).join('');
+
+        // Each asterism's lines and lit stars. A star several theories claim carries a ring for each.
+        const lit = (g, p) => {
+          const n = p.number, mine = owners.get(n), s = at.get(n);
+          const answer = g.t.pieces?.find((q) => q.id === `#${n}`)?.title;
+          const what = s ? `${s.title}${s.state === 'closed' ? ` (closed: ${s.status.replace('-', ' ')})` : ''}` : `${answer ? `${answer} ` : ''}(not in the question cache)`;
+          const tip = `#${n} ${what}${mine.length > 1 ? `. Claimed by ${mine.map((u) => u.label).join(' and ')}` : ''}`;
+          const core = p.missing ? '<circle class="core missing" r="3.2"/>' : s.state === 'closed' ? '<circle class="core gone" r="2.8"/>' : `<path class="core" d="${RAYS(5)}"/>`;
+          return `<g class="sh-lit" transform="translate(${p.x} ${p.y})"><title>${esc(tip)}</title><circle class="glow" r="14"/><circle class="ring" r="${5.5 + 3.5 * mine.indexOf(g.t)}"/>${core}</g>`;
+        };
+        const bodies = figs.map((g) => {
+          const lines = g.pts.length > 1 ? tree(g.pts).map(([a, b]) => `<line class="edge" x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}"/>`).join('') : '';
+          if (g.node) return `<g class="sh-lit" transform="translate(${g.node.x} ${g.node.y})"><title>${esc(g.t.label)} claims no question</title><circle class="ring" r="6"/><text class="glyph" y="4" text-anchor="middle">✧</text></g>`;
+          return lines + g.pts.map((p) => lit(g, p)).join('');
+        });
+
+        // Names: beside each asterism, where they overlap least with the other names and lit stars.
+        const taken = [], litAt = figs.flatMap((g) => (g.node ? [g.node] : g.pts));
+        const hit = (a, b) => Math.max(0, Math.min(a.x2, b.x2) - Math.max(a.x1, b.x1)) * Math.max(0, Math.min(a.y2, b.y2) - Math.max(a.y1, b.y1));
+        const names = figs.map((g) => {
+          const head = `${g.t.label} ${shortTitle(g.t)}`, sub = `${STATE_LABEL[g.t.state] ?? g.t.state}${g.t.mock ? ' · mock' : ''}`;
+          const w = Math.max(head.length * 7, sub.length * 5.8) + 6, h = 30;
+          const { x1, y1, x2, y2 } = g.box;
+          const spots = [];
+          for (const dy of [0, 16, -16, 32, -32, 48]) {
+            spots.push({ x: g.c.x - w / 2, y: y1 - 14 - h + dy, a: 'middle' }, { x: g.c.x - w / 2, y: y2 + 14 + dy, a: 'middle' },
+              { x: x2 + 14, y: g.c.y - h / 2 + dy, a: 'start' }, { x: x1 - 14 - w, y: g.c.y - h / 2 + dy, a: 'end' });
+          }
+          let best = null;
+          spots.forEach((s, i) => {
+            const b = { x1: s.x, y1: s.y, x2: s.x + w, y2: s.y + h };
+            const out = Math.max(0, -b.x1) + Math.max(0, b.x2 - W) + Math.max(0, -b.y1) + Math.max(0, b.y2 - H);
+            const cost = taken.reduce((a, o) => a + hit(b, o) * 10, 0) + litAt.reduce((a, p) => a + hit(b, { x1: p.x - 8, y1: p.y - 8, x2: p.x + 8, y2: p.y + 8 }), 0) + out * 400 + i;
+            if (!best || cost < best.cost) best = { ...s, b, cost };
+          });
+          taken.push(best.b);
+          const tx = f1(best.a === 'middle' ? best.x + w / 2 : best.a === 'start' ? best.x : best.x + w);
+          return `<text class="sh-name" x="${tx}" y="${f1(best.y + 13)}" text-anchor="${best.a}">${esc(head)}</text><text class="sh-sub" x="${tx}" y="${f1(best.y + 26)}" text-anchor="${best.a}">${esc(sub)}</text>`;
+        });
+
+        const groups = figs.map((g, i) => {
+          const title = `${g.t.label} ${g.t.title.replace(/^✧\s*/, '')}${g.t.ref ? '. Click to open the viva.' : '. A mock: no viva.'}`;
+          const open = g.t.ref ? ` data-viva="${esc(g.t.ref)}" role="link"` : '';
+          return `<g class="${g.cls}"${open}><title>${esc(title)}</title>${bodies[i]}${names[i]}</g>`;
+        }).join('');
+        const row = off ? `<line class="sh-rule" x1="14" y1="${rowY - 26}" x2="${W - 14}" y2="${rowY - 26}"/><text class="sh-row" x="14" y="${rowY + 4}">Off the map</text>` : '';
+        const empty = sky.stars.length ? '' : `<text class="sh-row" x="${W / 2}" y="${Math.max(30, rowY - 60)}" text-anchor="middle">${SKY?.error ? `No sky: ${esc(SKY.error)}` : 'No question cache: run bun run pull to see the questions.'}</text>`;
+        const key = [
+          [`<path class="dim" d="${RAYS(4)}" transform="translate(9 7)"/><circle class="dim" cx="21" cy="7" r="2.4"/>`, 'open question, placed as on the Astrolabe'],
+          ['<line class="cons" x1="2" y1="11" x2="26" y2="3"/>', 'one constellation'],
+          [`<line class="edge" x1="5" y1="10" x2="23" y2="4"/><path class="core" d="${RAYS(4)}" transform="translate(5 10)"/><path class="core" d="${RAYS(4)}" transform="translate(23 4)"/>`, 'asterism: the questions a theory claims'],
+          ['<circle class="ring" cx="14" cy="7" r="3.5"/><circle class="ring" cx="14" cy="7" r="6.3"/>', 'one ring per theory claiming the star'],
+          ['<circle class="core gone" cx="8" cy="7" r="2.8"/><circle class="core missing" cx="20" cy="7" r="3.2"/>', 'claimed but closed; not in the question cache'],
+          ['<line class="arrow" x1="2" y1="7" x2="22" y2="7" marker-end="url(#sh-arrow)"/>', 'builds on, supersedes (thick)'],
+          ['<line class="rival" x1="2" y1="7" x2="26" y2="7"/>', 'rivals sharing no star'],
+          ['<line class="edge mock" x1="2" y1="7" x2="26" y2="7"/>', 'mock fixture theory'],
+        ].map(([sw, txt]) => `<span><svg viewBox="0 0 28 14" width="28" height="14" aria-hidden="true">${sw}</svg>${txt}</span>`).join('');
+        return `<div class="sh-sky"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="The theories as asterisms on the sky of open questions">
+          <defs><radialGradient id="sh-glow"><stop offset="0" stop-color="#fff8ea" stop-opacity="0.35"/><stop offset="1" stop-color="#fff8ea" stop-opacity="0"/></radialGradient><marker id="sh-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z"/></marker></defs>
+          ${cons}${dim}${row}${empty}${links}${groups}</svg>
+          <div class="sh-key">${key}<span class="hint">Lilac and bright: promising. Faded: closed. Click an asterism or its name to open its viva.</span></div></div>`;
       }
       // Suggested order, by rule: promising theories, those others build on first. Unreviewed ones need your 👍 first.
       function shelfOrder(list) {
@@ -991,7 +1116,7 @@
           <button data-reload>${icon('refresh')} Check again</button></div></div>`;
         return band + `<div class="shelf">
             <div class="sh-order"><b>➡️ Suggested viva order</b> <span class="mute">A suggestion, not a decision. You pick.</span>${shelfOrder(list)}</div>
-            <h2>Relations</h2>${shelfMap(list)}
+            <h2>Asterisms</h2>${shelfSky(list)}
             <h2>Open</h2>${open.map(th).join('') || '<p class="mute">None.</p>'}
             <h2>Closed</h2>${closed.map(th).join('') || '<p class="mute">None.</p>'}
             ${list.some((t) => t.mock) ? '<div class="sh-rel">Dashed: mock theories in the fixture; they propose nothing.</div>' : ''}
@@ -999,6 +1124,10 @@
       }
       function loadShelf() {
         SHELF = null; render();
+        // The sky comes from the local question cache; without it the asterisms sit off the map.
+        fetch('api/sky').then((r) => r.json())
+          .then((d) => { SKY = Array.isArray(d.stars) ? d : { error: d.error ?? 'bad reply' }; render(); })
+          .catch((e) => { SKY = { error: e.message }; render(); });
         return fetch(`api/theories${source() === 'fixtures' ? '?source=fixtures' : ''}`).then((r) => r.json())
           .then((d) => { SHELF = Array.isArray(d) ? d : { error: d.error ?? 'bad reply' }; render(); })
           .catch((e) => { SHELF = { error: e.message }; render(); });
