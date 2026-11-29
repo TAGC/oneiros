@@ -12,7 +12,8 @@
 - `src/components/LICENSE-lucide.txt`: the licence for the three Lucide icons on the Quality styles page.
 - `src/lib/`: the wiki link resolver, remark plugin and page helpers.
 - `src/lib/questions/`: the questions module, the only way into question data. It writes and reads the question cache.
-- `scripts/github.ts`: the GitHub module, the only way the scripts reach GitHub. It names every call (read the questions and milestones, edit an issue body, link, close, set milestones) and sends every text as a JSON request body (`gh api --input -`), never on the command line. `scripts/github-fake.ts` keeps the same calls in memory, so tests run the links, constellations and duplicate commands end to end.
+- `src/lib/theories/`: the theory format module, the one place that writes, reads and validates a theory issue's body ([Theories](theories.md#the-issue-body)).
+- `scripts/github.ts`: the GitHub module, the only way the scripts reach GitHub. It names every call (read the questions and milestones, read, open, edit and comment on an issue, link, close, set milestones) and sends every text as a JSON request body (`gh api --input -`), never on the command line. `scripts/github-fake.ts` keeps the same calls in memory, so tests run the links, constellations, duplicate and theory commands end to end.
 - `scripts/run.ts`: what those commands share: their options and the line each run ends with (nothing to change, a dry run's count, or the changes made).
 - `.questions/`: the question cache, one Markdown file per question issue, and one per milestone under `.questions/milestones/`. `bun run pull` wipes and rewrites it; it is gitignored.
 - `src/astrolabe/`: the Astrolabe, the star map of every question at `/astrolabe/`. Self-contained, with [its own README](../src/astrolabe/README.md); only a thin route sits in `src/pages/`.

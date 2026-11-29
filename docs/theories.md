@@ -152,3 +152,38 @@ Between two open theories:
 ## Revisiting
 
 When questions are settled or pages change, an open theory is checked again. The outcome is one of **unchanged**, **strengthened** (a decision confirmed part of it), **refreshed** (quotes or statuses updated), **weakened** (an answer contradicted, the core intact) or **overtaken**.
+
+## The issue body
+
+The body of a theory issue has one owner, `src/lib/theories/theory-format.ts`. It renders a theory or a question map from a structured plan into the shape of the theorise skill's step 7, reads a body back into the plan, and validates the plan. Its tests prove that reading a rendered theory gives the same theory. Code that writes or reads theory bodies goes through it.
+
+A plan is YAML with `kind: theory` or `kind: map`. Both kinds carry `title` (without ✧), `verdict`, `relations` (`rivals`, `buildsOn`, `supersedes`: issue numbers, all empty for Independent), `defence`, and in an invent run `judging`; in a hunch run `hunch` holds the designer's words. A theory adds `account`, `play`, `terms`, `rules`, `answers` and `weaknesses`; a map adds `maps` (`issue`, `question`), `held`, `rules`, `readings` and `judgement`. Both may carry `lead`, `opens`, `objections` and `rulings`. Rules, claims and readings are numbered by their place in the list. Each source line is `{ word, source, text }`; the module writes its mark. `bun run theory:read <N>` prints any theory issue as a plan, which is the easiest start for a new one.
+
+What the body looks like, so the plan can be checked by eye:
+
+- The first line: `A **theory**, Claude's suggestion and not a decision. Defence: <verdict>, after <n> rounds.`, or `A **question map** for #<N>, Claude's suggestion and not a decision: the settled pages do not decide <question>. Defence: reduced to a question, after <n> rounds.` A hunch says `from the designer's hunch, written up and defended by Claude, and not a decision` instead. Any `lead` follows on the same line.
+- The legend line, then `**Relations:** Independent.` or `**Relations:** Rival of ✧#3; builds on ✧#4.`
+- A theory: `## The theory` (with `### The designer's words` and `### Claude's write-up` in a hunch run), `## How it plays`, `## New terms`, `## New rules` (each "None." when empty), `## Answers`, `## Opens`, `## Open objections`, `## Weaknesses`, `## The author's closing judgement`.
+- A map: `## The designer's words` in a hunch run, `## What held`, `## New terms` when it has any, `## Rules`, `## Candidate answers`, `## Open objections`, `## The author's closing judgement`, `## Opens`.
+- Then `## Rulings`, the folded Defence and Judging sections, and the last line.
+- Pieces: `- **H1.** <claim>`, `- **R1.** <rule>` with `*Why:*`, `- **_<term>_.** <definition>` with `*Why no existing term fits:*`, `- [ ] **#182** <title>` with `*Answer:*`, `- [ ] **A1. <name>.** <what it says>` with `*Proposed by:*`, `*How it plays:*`, its source lines, `*Gains:*` and `*Costs in play:*`. Source lines sit beneath as `- ✔ *from* <page> (<status>): <quote>`.
+- An open objection: `- ⚔ **Against A1: <title>.** *(<examiner, round>)* <proof>`, with `*Author, conceded:*` or `*Author, rebutted:*` beneath. An Open: `- ❓ <text>`. A ruling: `- "<the designer's words>" *(<where>)*`, with at most two `*Claude's reading:*` lines.
+- A viva's marks: a ticked answer or reading is `[x]`; a struck piece is wrapped in `~~`.
+
+The checks: every source line names a page with its status or a closed issue, and a *needs* line names a rule of the theory, or one of a theory under "builds on"; nothing overturns a Dogma page; a theory answers at least one question, and has three weaknesses when no objection stands; a map has what held, at least two readings each with its source lines, proposer and costs in play, and no rule that no reading needs; the verdict fits the kind and the objections; an objection is against a piece of the theory; Claude's reading of a ruling is at most two lines; the closing judgement is at most 120 words; the Defence counts add up; scores are 1 to 5; there are no em dashes; and every wiki link names a page.
+
+`bun run theory:publish <plan.yaml>` prints the title and body with any problems and writes nothing. `--live` opens the issue labelled `kind:theory` and comments on each theory its Relations line names; `--issue N --live` replaces an existing theory issue's title and body, as a viva does when it ticks and strikes. A plan with problems is never published. The body goes through the GitHub module as a JSON request body, never on the command line. A live run does not pull, since the pull ignores theory issues.
+
+### Issue #189
+
+The first question map, #189, was written before this module, from step 7's prose. `bun run theory:read 189` lists where it departs from the format:
+
+- the first line is in its own words ("**This is a question map…** It maps #170 (…)"), so the question is not read;
+- "What is settled" for **What held**, with its claims unnumbered and an intro paragraph;
+- no **Rules** section: reading A's new rule is described in its bill, and the closing judgement calls it "R1";
+- the readings lettered A and B, not A1 and A2, with the proposer at the end of the text and the bill as nested bold labels and loose sentences;
+- two source lines in no fixed shape ("⚠ *stretches* or ✘ *overturns* …", "✘ *overturns*, in part, for a target …");
+- the objection as a paragraph under "Open objection", against no named piece;
+- the closing judgement as a blockquote, over 120 words;
+- an Opens line with no ❓, naming questions it does not decide;
+- prose before the Defence and Judging tables.
