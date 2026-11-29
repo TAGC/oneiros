@@ -345,10 +345,26 @@ async function viva(ref: string, action: string, req: Request) {
   }
 }
 
+// Only the page this server serves may use it. Another site's page could post a move (a form
+// sends no JSON), and DNS rebinding could read the replies under another host name.
+function refused(req: Request, port: number) {
+  const hosts = [`127.0.0.1:${port}`, `localhost:${port}`];
+  if (!hosts.includes(req.headers.get('host') ?? '')) return json({ error: 'wrong host' }, 403);
+  if (req.method === 'GET' || req.method === 'HEAD') return null;
+  const origin = req.headers.get('origin');
+  if (origin && !hosts.some((h) => origin === `http://${h}`))
+    return json({ error: 'wrong origin' }, 403);
+  const type = req.headers.get('content-type')?.split(';')[0].trim().toLowerCase();
+  if (type !== 'application/json') return json({ error: 'send application/json' }, 415);
+  return null;
+}
+
 const server = Bun.serve({
   hostname: '127.0.0.1',
   port: Number(process.env.PORT ?? 4400),
-  async fetch(req) {
+  async fetch(req, srv) {
+    const no = refused(req, srv.port ?? 0);
+    if (no) return no;
     const url = new URL(req.url);
     const move = url.pathname.match(/^\/api\/viva\/([^/]+)\/(move|restart)$/);
     if (move && req.method === 'POST') return viva(decodeURIComponent(move[1]), move[2], req);

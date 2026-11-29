@@ -623,7 +623,8 @@ describe('the server', () => {
   let base: string;
   beforeAll(async () => {
     proc = Bun.spawn(['bun', new URL('./serve.ts', import.meta.url).pathname], {
-      env: { ...process.env, PORT: '0' },
+      // No test ever reaches the real claude.
+      env: { ...process.env, PORT: '0', LECTERN_CLAUDE: 'false' },
       stdin: 'ignore',
       stdout: 'pipe',
       stderr: 'inherit',
@@ -650,5 +651,23 @@ describe('the server', () => {
     expect(await icon.text()).toStartWith('<svg');
     for (const path of ['/favicon.ico', '/index.html', '/api/nothing'])
       expect((await fetch(`${base}${path}`)).status).toBe(404);
+  });
+
+  test('only its own page may use it: host, origin and content type', async () => {
+    const port = new URL(base).port;
+    const get = (host: string) => fetch(`${base}/api/issue/example`, { headers: { host } });
+    expect((await get('evil.test')).status).toBe(403);
+    expect((await get(`evil.test:${port}`)).status).toBe(403);
+    expect((await get(`localhost:${port}`)).status).toBe(200);
+    expect((await get(`127.0.0.1:${port}`)).status).toBe(200);
+    const post = (action: string, headers: Record<string, string>) =>
+      fetch(`${base}/api/viva/lectern-test/${action}`, { method: 'POST', headers, body: '{}' });
+    const json = { 'content-type': 'application/json' };
+    expect((await post('move', { 'content-type': 'text/plain' })).status).toBe(415);
+    expect((await post('move', {})).status).toBe(415);
+    expect((await post('move', { ...json, origin: 'http://evil.test' })).status).toBe(403);
+    expect((await post('restart', { ...json, origin: `http://localhost:${port}` })).status).toBe(
+      200,
+    );
   });
 });

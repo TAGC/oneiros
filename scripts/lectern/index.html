@@ -1060,7 +1060,7 @@
         else if (t.hasAttribute('data-confirm')) { const c = document.querySelector('input[name=conf]:checked').value; closeModal(); act('accept', '', c); }
         else if (t.hasAttribute('data-restart')) {
           // A restart also starts a new Claude conversation for this viva.
-          if (live()) fetch(`api/viva/${encodeURIComponent(THEORY.ref)}/restart`, { method: 'POST' }).catch(() => {});
+          if (live()) fetch(`api/viva/${encodeURIComponent(THEORY.ref)}/restart`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' }).catch(() => {});
           reset(); render();
         }
         else if (t.hasAttribute('data-shelf') || t.hasAttribute('data-reload')) go(null);
