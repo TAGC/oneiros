@@ -329,7 +329,6 @@ const DESIGNER = { en: /designer/i, zh: /设计者|设计师/ };
 
 /** Pages that hold only undecided ideas, so they may name the designer anywhere. */
 const OPEN_PAGES: Record<string, string> = {
-  'parked-topics': 'Ideas flagged to discuss later; nothing on it is decided.',
   'other-ideas': 'Ideas liked but not worked through; nothing on it is decided.',
 };
 
