@@ -571,6 +571,11 @@ describe('the Shelf', () => {
       star(6, 900, 500, { state: 'closed', status: 'decided' }),
     ],
     constellations: [{ number: 7, name: 'Attention', segments: [[182, 5]] }],
+    art: '<g class="the-astrolabe-sky"/>',
+    glyphs: {
+      frontier: '<g class="al-glyph al-g-frontier"/>',
+      blocked: '<g class="al-glyph al-g-blocked"/>',
+    },
   };
   const asterisms = (h: string) =>
     Object.fromEntries(
@@ -617,10 +622,15 @@ describe('the Shelf', () => {
     expect(by['✧#901']).toContain('<circle class="ring" r="5.5"/>');
     expect(by['✧#903']).toContain('<circle class="ring" r="9"/>');
     expect(by['✧#904']).toMatch(/class="sh-ast rejected mock closed"/);
-    // Unclaimed open questions are dim; closed unclaimed ones are not drawn.
-    expect(sh).toContain('<g class="sh-dim blocked" transform="translate(640 240)">');
+    // The sky under them is the Astrolabe's, drawn by the server, in its clustering; the asterisms
+    // draw no star of their own over an open claimed one, so its glyph shows its status.
+    expect(sh).toMatch(
+      /<div class="sh-sky astrolabe" data-cluster="constellations" data-settled="linked"><svg class="al-view-sky"/,
+    );
+    expect(sh.indexOf('the-astrolabe-sky')).toBeLessThan(sh.indexOf('class="sh-ast '));
     expect(sh).not.toContain('#6 Question 6?');
-    expect(sh).toContain('<g class="sh-cons"><title>Attention</title>');
+    expect(by['✧#901']).not.toMatch(/class="core"/);
+    expect(sh).toContain('al-g-frontier');
     // Theories that claim nothing sit off the map.
     expect(sh).toContain('Off the map');
     expect(by['✧#902']).toContain('✧#902 claims no question');
@@ -664,6 +674,22 @@ describe('the sky, as the server lays it out', () => {
   const list = [1, 2, 3, 4, 5].map((n) => question(n));
   list[2] = question(3, { state: 'closed', status: 'decided', blockedBy: [1] });
   list[3] = question(4, { kind: 'conflict' });
+
+  test("draws the Astrolabe's night sky at the page's scale", () => {
+    const sky = skyFrom(list);
+    const astrolabe = layoutSky(chartQuestions(list, questionGraph(list), 'en'));
+    expect(sky.art).toContain(
+      `<g transform="scale(${Number((SKY_WIDTH / astrolabe.width).toFixed(6))})">`,
+    );
+    expect(sky.art).toContain('class="al-defs"');
+    expect(sky.art).toContain('class="al-specks"');
+    expect(sky.art).toContain('class="al-area-names"');
+    expect(sky.art.match(/class="al-glyph /g)).toHaveLength(astrolabe.stars.length);
+    // The stars are bare: the Shelf labels and links its own.
+    expect(sky.art).not.toContain('<a ');
+    expect(sky.art).not.toContain('al-label');
+    expect(sky.glyphs.frontier).toContain('al-g-frontier');
+  });
 
   test("every star sits where the Astrolabe's night sky puts it, scaled to the page", () => {
     const sky = skyFrom(list);

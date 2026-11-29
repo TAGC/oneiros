@@ -1,12 +1,14 @@
 // Lectern: the viva desk. Serves the page on 127.0.0.1:4400 (or $PORT).
 // Run: bun run lectern
 // /                          -> index.html (the Shelf; ?issue=<ref> opens a viva)
-// /favicon.svg               -> the wiki's favicon; any other path is 404
+// /favicon.svg               -> the wiki's favicon
+// /astrolabe.css             -> the Astrolabe's styles, for the sky the Shelf draws; any other path is 404
 // /api/issue/<ref>           -> one theory issue: a number from GitHub, or a fixture by name,
 //                               with its pieces read through the theory format module (pieces.ts)
 // /api/theories              -> every kind:theory issue on GitHub, each read the same way
 // /api/theories?source=fixtures -> fixtures/shelf.json instead
-// /api/sky                   -> the questions where the Astrolabe places them, from .questions/ (sky.ts)
+// /api/sky                   -> the questions where the Astrolabe places them, and its night sky
+//                               drawn, from .questions/ (sky.ts)
 // POST /api/viva/<ref>/move  -> Claude's reply to one move, from headless Claude Code: { lines } or { error }
 // POST /api/viva/<ref>/restart -> forget the viva's Claude conversation; the next move starts a new one
 // $LECTERN_CLAUDE names another claude binary (a stub, for testing), and $LECTERN_SESSIONS
@@ -416,6 +418,11 @@ const server = Bun.serve({
     if (url.pathname === '/favicon.svg') {
       return new Response(Bun.file(new URL('../../public/favicon.svg', dir)), {
         headers: { 'content-type': 'image/svg+xml' },
+      });
+    }
+    if (url.pathname === '/astrolabe.css') {
+      return new Response(Bun.file(new URL('../../src/astrolabe/astrolabe.css', dir)), {
+        headers: { 'content-type': 'text/css; charset=utf-8' },
       });
     }
     if (url.pathname !== '/') return new Response('Not found', { status: 404 });

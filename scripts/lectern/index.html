@@ -10,6 +10,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Lectern</title>
     <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="astrolabe.css" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -40,6 +41,15 @@
         --serif: 'Crimson Pro', Georgia, serif;
         --sans: 'Source Sans 3', system-ui, sans-serif;
         --mono: 'JetBrains Mono', ui-monospace, monospace;
+        /* The eight emotions, as in the wiki: the Astrolabe's area glows mix them. */
+        --joy: #e8962e;
+        --grief: #3a78c9;
+        --courage: #d94040;
+        --fear: #5cc4d6;
+        --hope: #c9d44a;
+        --despair: #7a4fb0;
+        --love: #d2508c;
+        --hate: #3a8f5c;
       }
       * { box-sizing: border-box; min-width: 0; }
       body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.55 var(--sans); }
@@ -109,13 +119,9 @@
       .sh-order li { margin-bottom: 6px; }
       /* The sky of asterisms: always dark, like the Astrolabe's night sky. Wider than the Shelf. */
       .sh-sky { width: min(1240px, calc(100vw - 40px)); margin-left: calc((100% - min(1240px, 100vw - 40px)) / 2); }
-      .sh-sky > svg { display: block; width: 100%; height: auto; background: var(--night); border-radius: 10px; }
-      .sh-sky text { font-family: var(--sans); }
-      .sh-cons line, .sh-key .cons { stroke: #b9b4ff; stroke-opacity: 0.18; stroke-width: 1; }
-      .sh-dim path, .sh-key path.dim { fill: #f0b062; fill-opacity: 0.42; }
-      .sh-dim circle, .sh-key circle.dim { fill: none; stroke: #f0b062; stroke-opacity: 0.45; stroke-width: 1; }
-      .sh-dim.conflict path { fill: #ff8578; }
-      .sh-dim.conflict circle { stroke: #ff8578; }
+      /* The sky is the Astrolabe's own (astrolabe.css); .al-view-sky gives its colours, not its dragging. */
+      .sh-sky > svg { display: block; width: 100%; height: auto; border-radius: 10px; cursor: auto; touch-action: auto; }
+      .sh-sky text.sh-name, .sh-sky text.sh-sub, .sh-sky .sh-link text, .sh-sky text.sh-row { font-family: var(--sans); }
       .sh-ast { --ast: #c3c6e8; }
       .sh-ast.promising { --ast: #b4adff; }
       .sh-ast.accepted { --ast: #7fd39b; }
@@ -145,7 +151,7 @@
       .sh-row { font-size: 11px; fill: #a09eba; }
       .sh-key { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 0.8rem; color: var(--mute); margin-top: 8px; align-items: center; }
       .sh-key span { display: inline-flex; gap: 5px; align-items: center; }
-      .sh-key svg { background: #1b1c3e; border-radius: 3px; }
+      .sh-key svg { background: #1b1c3e; border-radius: 3px; color-scheme: dark; }
       .sh-key .hint { flex-basis: 100%; }
       .sh-rel { font-size: 0.85rem; color: var(--mute); margin-top: 14px; }
       .band button.shelf-btn { background: transparent; color: inherit; border: 1px solid rgba(236,235,255,.4); border-radius: 99px; padding: 1px 10px; font-size: 0.85rem; cursor: pointer; }
@@ -950,12 +956,12 @@
           meta: [`${h.map ? `question map${h.maps ? ` for ${h.maps}` : ''}` : 'theory'} · ${h.verdict.toLowerCase()}`,
             [n('held') && `${n('held')} held`, n('term') && `${n('term')} new ${n('term') === 1 ? 'term' : 'terms'}`, n('rule') && `${n('rule')} ${n('rule') === 1 ? 'rule' : 'rules'}`, n('answer') && `${n('answer')} ${n('answer') === 1 ? 'answer' : 'answers'}`, n('reading') && `${n('reading')} candidate ${n('reading') === 1 ? 'answer' : 'answers'}`, overturns && `✘ ${overturns} overturns`].filter(Boolean).join(' · ') || 'no pieces parsed'] };
       }
-      // The sky of asterisms: the open questions dim, where the Astrolabe places them (/api/sky), and
-      // each theory's claimed questions lit and joined into one figure, its asterism. Claimed questions
-      // missing from the sky, and theories that claim none, sit in a row under it, in order.
+      // The sky of asterisms: the Astrolabe's night sky, drawn by the server with the Astrolabe's own
+      // code and styles (/api/sky, astrolabe.css), and each theory's claimed questions lit and joined
+      // into one figure, its asterism. Claimed questions missing from the sky, and theories that claim
+      // none, sit in a row under it, in order.
       let SKY = null;
       const f1 = (v) => Math.round(v * 10) / 10;
-      const RAYS = (r) => { const w = f1(r * 0.2); return `M0,${-r}L${w},${-w}L${r},0L${w},${w}L0,${r}L${-w},${w}L${-r},0L${-w},${-w}Z`; };
       const shortTitle = (t) => { const s = t.title.replace(/^✧\s*/, ''); return s.length > 34 ? s.slice(0, 33) + '…' : s; };
       // A shortest tree through the stars, as the Astrolabe joins a constellation.
       function tree(pts) {
@@ -974,8 +980,9 @@
       const LINK_LABEL = { rival: 'rival', builds: 'builds on', supersedes: 'supersedes' };
       const STATE_LABEL = { promising: '👍 promising', unreviewed: 'unreviewed', accepted: 'accepted', rejected: 'rejected' };
       function shelfSky(list) {
-        const sky = SKY && Array.isArray(SKY.stars) ? SKY : { width: 1000, height: 0, stars: [], constellations: [] };
+        const sky = SKY && Array.isArray(SKY.stars) ? SKY : { width: 1000, height: 0, by: 'areas', stars: [], constellations: [], art: '', glyphs: {} };
         const W = sky.width, at = new Map(sky.stars.map((s) => [s.number, s]));
+        const glyphs = sky.glyphs ?? {};
         const claims = (t) => t.claims ?? [];
         const missing = [...new Set(list.flatMap(claims).filter((n) => !at.has(n)))].sort((a, b) => a - b);
         const starless = list.filter((t) => !claims(t).length);
@@ -998,14 +1005,6 @@
         });
         const figOf = (n) => figs.find((g) => g.t.number === n);
 
-        // Faint constellation lines, and the dim stars of the open questions no theory claims.
-        const cons = sky.constellations.map((c) => {
-          const segs = c.segments.map(([a, b]) => [at.get(a), at.get(b)]).filter(([a, b]) => a && b && a.state === 'open' && b.state === 'open');
-          return segs.length ? `<g class="sh-cons"><title>${esc(c.name)}</title>${segs.map(([a, b]) => `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}"/>`).join('')}</g>` : '';
-        }).join('');
-        const dim = sky.stars.filter((s) => s.state === 'open' && !owners.has(s.number)).map((s) =>
-          `<g class="sh-dim ${esc(s.status)}${s.conflict ? ' conflict' : ''}" transform="translate(${s.x} ${s.y})"><title>#${s.number} ${esc(s.title)}</title>${s.status === 'frontier' ? `<path d="${RAYS(4)}"${s.conflict ? ' transform="rotate(45)"' : ''}/>` : '<circle r="2.4"/>'}</g>`).join('');
-
         // Builds-on and supersedes: an arrow from asterism to asterism. Rivals that share a star need no
         // line; other rivals get a faint one. A rivalry is written on both issues: draw it once.
         const seen = new Set();
@@ -1021,13 +1020,14 @@
           return `<g class="sh-link ${l.kind}"><line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"${arrow}/><text x="${f1((x1 + x2) / 2)}" y="${f1((y1 + y2) / 2 - 5)}" text-anchor="middle">${LINK_LABEL[l.kind]}</text></g>`;
         })).join('');
 
-        // Each asterism's lines and lit stars. A star several theories claim carries a ring for each.
+        // Each asterism's lines and lit stars: a glow and a ring for each theory claiming the star, round
+        // the Astrolabe's glyph. A closed star the sky may hide, and one missing from it, get a core.
         const lit = (g, p) => {
           const n = p.number, mine = owners.get(n), s = at.get(n);
           const answer = g.t.pieces?.find((q) => q.id === `#${n}`)?.title;
           const what = s ? `${s.title}${s.state === 'closed' ? ` (closed: ${s.status.replace('-', ' ')})` : ''}` : `${answer ? `${answer} ` : ''}(not in the question cache)`;
           const tip = `#${n} ${what}${mine.length > 1 ? `. Claimed by ${mine.map((u) => u.label).join(' and ')}` : ''}`;
-          const core = p.missing ? '<circle class="core missing" r="3.2"/>' : s.state === 'closed' ? '<circle class="core gone" r="2.8"/>' : `<path class="core" d="${RAYS(5)}"/>`;
+          const core = p.missing ? '<circle class="core missing" r="3.2"/>' : s.state === 'closed' ? '<circle class="core gone" r="2.8"/>' : '';
           return `<g class="sh-lit" transform="translate(${p.x} ${p.y})"><title>${esc(tip)}</title><circle class="glow" r="14"/><circle class="ring" r="${5.5 + 3.5 * mine.indexOf(g.t)}"/>${core}</g>`;
         };
         const bodies = figs.map((g) => {
@@ -1068,18 +1068,18 @@
         const row = off ? `<line class="sh-rule" x1="14" y1="${rowY - 26}" x2="${W - 14}" y2="${rowY - 26}"/><text class="sh-row" x="14" y="${rowY + 4}">Off the map</text>` : '';
         const empty = sky.stars.length ? '' : `<text class="sh-row" x="${W / 2}" y="${Math.max(30, rowY - 60)}" text-anchor="middle">${SKY?.error ? `No sky: ${esc(SKY.error)}` : 'No question cache: run bun run pull to see the questions.'}</text>`;
         const key = [
-          [`<path class="dim" d="${RAYS(4)}" transform="translate(9 7)"/><circle class="dim" cx="21" cy="7" r="2.4"/>`, 'open question, placed as on the Astrolabe'],
-          ['<line class="cons" x1="2" y1="11" x2="26" y2="3"/>', 'one constellation'],
-          [`<line class="edge" x1="5" y1="10" x2="23" y2="4"/><path class="core" d="${RAYS(4)}" transform="translate(5 10)"/><path class="core" d="${RAYS(4)}" transform="translate(23 4)"/>`, 'asterism: the questions a theory claims'],
+          [`<g transform="translate(8 7) scale(0.6)">${glyphs.frontier ?? ''}</g><g transform="translate(21 7)">${glyphs.blocked ?? ''}</g>`, 'question, as on the Astrolabe (its key reads the marks)'],
+          ['<line class="al-cline" x1="2" y1="11" x2="26" y2="3"/>', 'one constellation'],
+          [`<line class="edge" x1="5" y1="10" x2="23" y2="4"/><g transform="translate(5 10) scale(0.5)">${glyphs.frontier ?? ''}</g><g transform="translate(23 4) scale(0.5)">${glyphs.frontier ?? ''}</g>`, 'asterism: the questions a theory claims'],
           ['<circle class="ring" cx="14" cy="7" r="3.5"/><circle class="ring" cx="14" cy="7" r="6.3"/>', 'one ring per theory claiming the star'],
           ['<circle class="core gone" cx="8" cy="7" r="2.8"/><circle class="core missing" cx="20" cy="7" r="3.2"/>', 'claimed but closed; not in the question cache'],
           ['<line class="arrow" x1="2" y1="7" x2="22" y2="7" marker-end="url(#sh-arrow)"/>', 'builds on, supersedes (thick)'],
           ['<line class="rival" x1="2" y1="7" x2="26" y2="7"/>', 'rivals sharing no star'],
           ['<line class="edge mock" x1="2" y1="7" x2="26" y2="7"/>', 'mock fixture theory'],
         ].map(([sw, txt]) => `<span><svg viewBox="0 0 28 14" width="28" height="14" aria-hidden="true">${sw}</svg>${txt}</span>`).join('');
-        return `<div class="sh-sky"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="The theories as asterisms on the sky of open questions">
+        return `<div class="sh-sky astrolabe" data-cluster="${sky.by === 'constellations' ? 'constellations' : 'areas'}" data-settled="linked"><svg class="al-view-sky" viewBox="0 0 ${W} ${H}" role="img" aria-label="The theories as asterisms on the Astrolabe's night sky">
           <defs><radialGradient id="sh-glow"><stop offset="0" stop-color="#fff8ea" stop-opacity="0.35"/><stop offset="1" stop-color="#fff8ea" stop-opacity="0"/></radialGradient><marker id="sh-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z"/></marker></defs>
-          ${cons}${dim}${row}${empty}${links}${groups}</svg>
+          ${sky.art ?? ''}${row}${empty}${links}${groups}</svg>
           <div class="sh-key">${key}<span class="hint">Lilac and bright: promising. Faded: closed. Click an asterism or its name to open its viva.</span></div></div>`;
       }
       // Suggested order, by rule: promising theories, those others build on first. Unreviewed ones need your 👍 first.

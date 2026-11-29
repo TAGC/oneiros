@@ -194,7 +194,7 @@ const areaName = (t: UI, area: string | undefined) =>
   area ? (t.areaNames[area] ?? area) : t.noArea;
 
 /** Each area's name over its cluster. */
-function areaNamesSvg({ t }: SkyMap, layout: SkyLayout): string {
+export function areaNamesSvg({ t }: SkyMap, layout: SkyLayout): string {
   return el(
     'g',
     { class: 'al-area-names', 'aria-hidden': 'true' },
@@ -216,7 +216,7 @@ function areaNamesSvg({ t }: SkyMap, layout: SkyLayout): string {
 }
 
 /** The threads between stars, each with its kind's arrowhead. */
-function threadsSvg({ quiet }: SkyMap, layout: SkyLayout): string {
+export function threadsSvg({ quiet }: SkyMap, layout: SkyLayout): string {
   return el(
     'g',
     { class: 'al-threads', 'aria-hidden': 'true' },
@@ -238,7 +238,7 @@ function threadsSvg({ quiet }: SkyMap, layout: SkyLayout): string {
 }
 
 /** The name of the cluster of questions in no constellation. */
-function clusterNamesSvg({ t }: SkyMap, byConstellation: SkyLayout): string {
+export function clusterNamesSvg({ t }: SkyMap, byConstellation: SkyLayout): string {
   return el(
     'g',
     { class: 'al-cluster-names', 'aria-hidden': 'true' },
@@ -255,7 +255,7 @@ function clusterNamesSvg({ t }: SkyMap, byConstellation: SkyLayout): string {
 }
 
 /** Each constellation's lines, rings and name, where the layout by constellation puts its stars. */
-function constellationsSvg({ chart, t, quiet }: SkyMap, byConstellation: SkyLayout): string {
+export function constellationsSvg({ chart, t, quiet }: SkyMap, byConstellation: SkyLayout): string {
   const groupOf = new Map(chart.constellations.map((c) => [c.number, c]));
   const at = new Map(byConstellation.stars.map((s) => [s.number, s]));
   return el(
