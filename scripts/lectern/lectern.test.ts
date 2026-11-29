@@ -1230,6 +1230,37 @@ describe('undo and redo', () => {
     }
   });
 
+  test('a reply to Claude is undone and redone like a move; the undo note takes no reply', () => {
+    api.load(issue);
+    api.act('ask', 'Why?');
+    const answer = api.S.thread.findLast((e) => e.who === 'claude' && e.kind === 'reply')!;
+    press('r');
+    api.S.draft = 'Wrong page.';
+    press('Enter', { inWords: true });
+    expect(api.S.events.map((e) => e.move)).toEqual(['ask', 'reply']);
+    api.undo();
+    expect(api.S.events.map((e) => e.move)).toEqual(['ask']);
+    expect(api.S.thread.some((e) => e.move === 'reply')).toBe(false);
+    expect(api.S.thread.at(-1)!.lines).toEqual(['Undid: reply to Claude on H1.']);
+    // r answers Claude's last answer, not the page's note.
+    press('r');
+    expect(api.S.reply?.to.t).toBe(answer.t);
+    expect(api.S.reply?.to.lines).toEqual(answer.lines);
+    press('Escape', { inWords: true });
+    api.redo();
+    expect(api.S.events.map((e) => e.move)).toEqual(['ask', 'reply']);
+    expect(api.S.thread.findLast((e) => e.who === 'you')).toMatchObject({
+      move: 'reply',
+      words: 'Wrong page.',
+    });
+    // A new reply clears what redo holds.
+    api.undo();
+    press('r');
+    api.S.draft = 'Another page.';
+    press('Enter', { inWords: true });
+    expect(api.S.redo).toEqual([]);
+  });
+
   test("undo of a challenge's ruling puts the ribbon back", () => {
     play(2);
     expect(api.S.challenged).toBeNull();

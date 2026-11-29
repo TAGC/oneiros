@@ -2005,7 +2005,8 @@
       // Undo or redo: canned, at once; live, once the server says it is done. A note in the exchange
       // says what changed, or why nothing did.
       function shift(action, e, change) {
-        const note = (lines, kind = 'reply') => S.thread.push({ who: 'claude', kind, piece: S.done ? null : cur()?.id ?? null, t: now(), lines });
+        // The page's own note, not Claude's: there is nothing in it to reply to.
+        const note = (lines, kind = 'reply') => S.thread.push({ who: 'claude', kind, note: true, piece: S.done ? null : cur()?.id ?? null, t: now(), lines });
         if (!live()) { note([change()]); return render(); }
         const session = S;
         S.waiting = true;
