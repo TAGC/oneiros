@@ -2,7 +2,8 @@
 // Run: bun run lectern
 // /                          -> index.html (the Shelf; ?issue=<ref> opens a viva)
 // /favicon.svg               -> the wiki's favicon
-// /astrolabe.css             -> the Astrolabe's styles, for the sky the Shelf draws; any other path is 404
+// /astrolabe.css             -> the Astrolabe's styles, for the sky the Shelf draws
+// /viewbox.js                -> the Astrolabe's pan and zoom arithmetic, for the same sky; any other path is 404
 // /api/issue/<ref>           -> one theory issue: a number from GitHub, or a fixture by name,
 //                               with its pieces read through the theory format module (pieces.ts)
 // /api/theories              -> every kind:theory issue on GitHub, each read the same way
@@ -423,6 +424,12 @@ const server = Bun.serve({
     if (url.pathname === '/astrolabe.css') {
       return new Response(Bun.file(new URL('../../src/astrolabe/astrolabe.css', dir)), {
         headers: { 'content-type': 'text/css; charset=utf-8' },
+      });
+    }
+    if (url.pathname === '/viewbox.js') {
+      const ts = await Bun.file(new URL('../../src/astrolabe/viewbox.ts', dir)).text();
+      return new Response(new Bun.Transpiler({ loader: 'ts' }).transformSync(ts), {
+        headers: { 'content-type': 'text/javascript; charset=utf-8' },
       });
     }
     if (url.pathname !== '/') return new Response('Not found', { status: 404 });
