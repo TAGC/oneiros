@@ -138,6 +138,8 @@
       .sh-zoom span { background: #151631ee; color: #ffb3a8; border: 1px solid #ff857866; border-radius: 99px; padding: 2px 11px; font-size: 0.8rem; }
       @media (min-width: 901px) { .sh-cols .sh-sky > svg { touch-action: none; cursor: grab; } }
       .sh-sky.dragging > svg { cursor: grabbing; }
+      /* The Astrolabe's stars open a question there; here they open nothing, so they keep the sky's cursor. */
+      .sh-sky .al-star { cursor: inherit; }
       .sh-th.hot { border-color: var(--link); box-shadow: 0 0 0 1px var(--link); }
       .sh-sky.hovering .sh-ast:not(.hot) { opacity: 0.25; }
       .sh-sky.hovering .sh-ast.hot .spoke { opacity: 0.8; }
