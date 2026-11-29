@@ -517,23 +517,18 @@ function refused(req: Request, port: number) {
   return null;
 }
 
-/** A question issue in English, for the card a link to it shows on hover; theory issues are not questions. */
+/**
+ * A question issue for the card a link to it shows on hover: its English title, and its Context
+ * when it has one. Theory issues are not questions.
+ */
 function questionCard(n: number) {
   const q = getQuestions().get(n);
   if (!q) throw new Error(`#${n} is not a question in the cache`);
-  const lines = (text?: string) =>
-    (text ?? '')
-      .split('\n')
-      .filter((l) => l.trim())
-      .map(linkWiki);
-  return {
-    number: q.number,
-    kind: q.kind,
-    status: q.status,
-    title: q.title.en ?? '',
-    text: lines(q.text.en),
-    answer: lines(q.answer?.en),
-  };
+  const context = (q.context ?? '')
+    .split(/\n\s*\n/)
+    .map((p) => linkWiki(p.replace(/\s*\n\s*/g, ' ').trim()))
+    .filter(Boolean);
+  return { number: q.number, title: q.title.en ?? '', context };
 }
 
 const server = Bun.serve({

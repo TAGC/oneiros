@@ -2198,16 +2198,16 @@ describe('the server', () => {
       }));
     expect((await get(99999)).status).toBe(404);
     // The cache is pulled, not committed: check its shape only where it is.
-    const n = existsSync('.questions/71.md') ? 71 : null;
-    if (n) {
-      const card = await get(n);
-      expect(card).toMatchObject({
-        status: expect.any(String),
+    if (existsSync('.questions/71.md') && existsSync('.questions/132.md')) {
+      // No Context: the title alone.
+      expect(await get(71)).toMatchObject({
         number: 71,
-        kind: 'open',
         title: 'What lowers a mood, apart from spending?',
+        context: [],
       });
-      expect(card.text.join(' ')).toContain('apart from spending');
+      const card = await get(132);
+      expect(card.context).toHaveLength(1);
+      expect(card.context[0]).toMatch(/^Casting's lead, its infobox/);
     }
   });
 
