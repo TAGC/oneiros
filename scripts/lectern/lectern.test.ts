@@ -622,7 +622,7 @@ describe('the Shelf', () => {
     // #182 is shared with the rival map #903, which claims only it: #903's hub sits on the star in
     // place of a ring, and #901's ring goes round the hub.
     expect(by['✧#901']).toContain('#182 Question 182?. Claimed by ✧#901 and ✧#903');
-    expect(by['✧#901']).toContain('<circle class="ring" r="11"/>');
+    expect(by['✧#901']).toContain('<circle class="ring" r="15"/>');
     expect(by['✧#903']).toMatch(
       /<g transform="translate\(600 200\)"><title>#182 Question 182\?[^<]*<\/title><g class="hub">/,
     );

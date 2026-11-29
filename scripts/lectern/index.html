@@ -155,7 +155,8 @@
       .sh-key .sh-ast .hub { transform: none; }
       /* A theory's hub is filled; a question map's is hollow, as it answers nothing. */
       .sh-ast .hub circle { fill: var(--ast, #c3c6e8); stroke: var(--ast, #c3c6e8); stroke-width: 1.4; }
-      .sh-ast .hub .glyph { font-size: 12px; fill: #151631; }
+      .sh-ast .hub .glyph { font-size: 16px; fill: #151631; }
+      .sh-key .sh-ast .hub .glyph { font-size: 12px; }
       .sh-ast.map .hub circle { fill: #151631; }
       .sh-ast.map .hub .glyph { fill: var(--ast); }
       .sh-ast.promising .hub { filter: drop-shadow(0 0 3px #b4adffaa); }
@@ -1060,13 +1061,13 @@
           }
           const solo = pts.length === 1 && !soloAt.has(pts[0].number);
           if (solo) soloAt.set(pts[0].number, t);
-          const near = !solo && pts.find((p) => Math.hypot(p.x - c.x, p.y - c.y) < 18);
+          const near = !solo && pts.find((p) => Math.hypot(p.x - c.x, p.y - c.y) < 22);
           if (near) {
             const turn = (-90 + 55 * (owners.get(near.number) ?? [t]).indexOf(t)) * (Math.PI / 180);
-            c = { x: near.x + 30 * Math.cos(turn), y: near.y + 30 * Math.sin(turn) };
+            c = { x: near.x + 36 * Math.cos(turn), y: near.y + 36 * Math.sin(turn) };
           }
           c = { x: f1(c.x), y: f1(c.y) };
-          const box = { x1: c.x - 10, y1: c.y - 10, x2: c.x + 10, y2: c.y + 10 };
+          const box = { x1: c.x - 13, y1: c.y - 13, x2: c.x + 13, y2: c.y + 13 };
           return { t, pts, node, c, box, solo, cls: ['sh-ast', t.state, t.mock ? 'mock' : '', t.open ? '' : 'closed', t.map ? 'map' : ''].filter(Boolean).join(' ') };
         });
         const figOf = (n) => figs.find((g) => g.t.number === n);
@@ -1079,7 +1080,7 @@
           const key = l.kind === 'rival' ? [g.t.key, h?.t.key].sort().join() : `${g.t.key}>${h?.t.key}`;
           if (!h || h === g || seen.has(key)) return '';
           seen.add(key);
-          const dx = h.c.x - g.c.x, dy = h.c.y - g.c.y, d = Math.hypot(dx, dy) || 1, cut = Math.min(13, d / 3);
+          const dx = h.c.x - g.c.x, dy = h.c.y - g.c.y, d = Math.hypot(dx, dy) || 1, cut = Math.min(17, d / 3);
           const [x1, y1, x2, y2] = [g.c.x + (dx / d) * cut, g.c.y + (dy / d) * cut, h.c.x - (dx / d) * cut, h.c.y - (dy / d) * cut].map(f1);
           const arrow = l.kind === 'rival' ? '' : ' marker-end="url(#sh-arrow)"';
           return `<g class="sh-link ${l.kind}"><line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"${arrow}/><text x="${f1((x1 + x2) / 2)}" y="${f1((y1 + y2) / 2 - 5)}" text-anchor="middle">${LINK_LABEL[l.kind]}</text></g>`;
@@ -1095,18 +1096,18 @@
           if (g.solo) return tip;
           // A hub sitting on the star takes the inner place; the other theories' rings go round it.
           const others = mine.filter((u) => u !== soloAt.get(n));
-          const r = (soloAt.has(n) ? 11 : 5.5) + 3.5 * others.indexOf(g.t);
+          const r = (soloAt.has(n) ? 15 : 5.5) + 3.5 * others.indexOf(g.t);
           const core = p.missing ? '<circle class="core missing" r="3.2"/>' : s.state === 'closed' ? '<circle class="core gone" r="2.8"/>' : '';
           return `<g class="sh-lit" transform="translate(${p.x} ${p.y})"><title>${esc(tip)}</title><circle class="glow" r="14"/><circle class="ring" r="${r}"/>${core}</g>`;
         };
-        const hub = (g, tip) => `<g transform="translate(${g.c.x} ${g.c.y})">${tip ? `<title>${esc(tip)}</title>` : ''}<g class="hub"><circle r="8.5"/><text class="glyph" y="4.5" text-anchor="middle">✧</text></g></g>`;
+        const hub = (g, tip) => `<g transform="translate(${g.c.x} ${g.c.y})">${tip ? `<title>${esc(tip)}</title>` : ''}<g class="hub"><circle r="12"/><text class="glyph" y="6" text-anchor="middle">✧</text></g></g>`;
         const bodies = figs.map((g) => {
           const spokes = g.pts.map((p) => {
             const dx = p.x - g.c.x, dy = p.y - g.c.y, d = Math.hypot(dx, dy) || 1;
-            const [x1, y1, x2, y2] = [g.c.x + (dx / d) * 9, g.c.y + (dy / d) * 9, p.x - (dx / d) * 7, p.y - (dy / d) * 7].map(f1);
+            const [x1, y1, x2, y2] = [g.c.x + (dx / d) * 13, g.c.y + (dy / d) * 13, p.x - (dx / d) * 7, p.y - (dy / d) * 7].map(f1);
             return `<line class="spoke" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`;
           }).join('');
-          if (g.solo) return `<circle class="glow" cx="${g.c.x}" cy="${g.c.y}" r="14"/>` + hub(g, lit(g, g.pts[0]));
+          if (g.solo) return `<circle class="glow" cx="${g.c.x}" cy="${g.c.y}" r="20"/>` + hub(g, lit(g, g.pts[0]));
           return spokes + g.pts.map((p) => lit(g, p)).join('') + hub(g, g.node ? `${g.t.label} claims no question` : '');
         });
 
