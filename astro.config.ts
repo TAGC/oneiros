@@ -19,10 +19,5 @@ export default defineConfig({
       remarkPlugins: [[remarkWiki, { article: true, digest: renderDigest() }]],
     }),
   },
-  // Retired pages: old links land on the page that now lists their content.
-  redirects: {
-    '/wiki/parked-topics': `${BASE}/open-questions/`,
-    '/zh/wiki/parked-topics': `${BASE}/zh/open-questions/`,
-  },
   integrations: [mdx()],
 });
