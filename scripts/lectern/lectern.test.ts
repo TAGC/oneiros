@@ -1,6 +1,6 @@
 // Runs the page script under a minimal DOM stub, with no server: the pieces as the server reads
 // them (pieces.ts), the sky the Shelf draws on (sky.ts), a viva through every move, free play from
-// every point of it, the Shelf, and the live and canned replies.
+// every point of it, the desk's keys, the Shelf, and the live and canned replies.
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'bun:test';
 import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -23,6 +23,9 @@ type Piece = PagePiece & {
   confidence?: string | null;
   wasStale?: boolean;
   knocked?: PageLine[];
+  ruling?: string | null;
+  /** Claude's pick, which the page shows beside the moves; never the designer's. */
+  pick?: { text: string; conf?: string | null };
 };
 interface Aim {
   label: string;
@@ -179,9 +182,21 @@ const keyOf = (h: string, move: string) =>
 function press(key: string, more: { shift?: boolean; inWords?: boolean } = {}) {
   const target = {
     id: more.inWords ? 'words' : '',
-    closest: (sel: string) => (more.inWords && sel.includes('textarea') ? target : null),
+    closest: (sel: string) => (more.inWords && sel.includes('textarea') ? {} : null),
   };
   api.onKey({ key, shiftKey: !!more.shift, target, preventDefault() {} });
+}
+/** A click on the desk, on an element with these data attributes. */
+function click(attrs: Record<string, string>) {
+  const camel = (k: string) =>
+    k.replace(/^data-/, '').replace(/-(\w)/g, (_, c: string) => c.toUpperCase());
+  const target = {
+    dataset: Object.fromEntries(Object.entries(attrs).map(([k, v]) => [camel(k), v])),
+    hasAttribute: (a: string) => a in attrs,
+    closest: (sel: string) =>
+      sel.split(',').some((x) => x.trim().slice(1, -1) in attrs) ? target : null,
+  };
+  api.deskClick({ target });
 }
 
 const fixture = (name: string) => readFixture(read(`./fixtures/${name}.md`), name);
@@ -650,6 +665,373 @@ describe('the viva', () => {
       .sort()
       .join(' ');
     expect(got).toBe('#182:accepted R1:accepted R2:refuted pull:accepted');
+  });
+});
+
+// The desk: a ruler over the sheet, the aim strip and the bench, words written in place. Driven
+// by its keys, as the designer drives it.
+describe('the desk', () => {
+  /** The example, with every piece before `id` parked. */
+  const at = (id: string) => {
+    api.load(issue);
+    while (api.S.pieces[api.S.cur].id !== id) api.act('park');
+  };
+  const aimed = () => api.S.aim?.label ?? 'whole';
+  const said = () => api.S.log.at(-1);
+
+  test('the ruler stops at the title, each statement and each evidence line, then stays at the ends', () => {
+    at('R1');
+    let h = check();
+    // The whole piece aimed: the title and the statements in one band, said in the kicker.
+    expect(h).toContain('<div class="d-piece whole">');
+    expect(h).toContain('<span class="d-whole">· the whole piece</span>');
+    expect(h).not.toContain('lifts it to the whole piece');
+    const down: string[] = [];
+    for (let i = 0; i < 7; i++) {
+      press(i % 2 ? 'ArrowDown' : 'j');
+      down.push(aimed());
+    }
+    expect(down).toEqual([
+      'Statement 1',
+      'Statement 2',
+      '✔ from Raw magic (Tenet)',
+      '✔ from Calm (Notion)',
+      '⚠ stretches Held and manifest (Tenet)',
+      '✘ overturns Force (Tenet)',
+      '✘ overturns Force (Tenet)',
+    ]);
+    press('k');
+    press('ArrowUp');
+    expect(aimed()).toBe('✔ from Calm (Notion)');
+    h = check();
+    // A line aimed has the band to itself.
+    expect(h).toContain('<div class="d-piece ">');
+    expect(h.match(/class="d-line [^"]*\baimed\b/g) ?? []).toHaveLength(1);
+    expect(h).toContain('<div class="d-line k-ev aimed" data-stop="E1">');
+    expect(h).toContain('lifts it to the whole piece');
+    press('0');
+    expect(aimed()).toBe('whole');
+    // A click drops the ruler on its stop.
+    click({ 'data-stop': 'S2' });
+    expect(aimed()).toBe('Statement 2');
+    expect(check()).toContain('<div class="d-line k-stmt aimed" data-stop="S2">');
+  });
+
+  test('the aim strip names what the ruler is on and dims the moves that do not fit, in place', () => {
+    at('R1');
+    const strip = () => {
+      const h = check();
+      const keys = ['ask', 'challenge', 'reword', 'correct'];
+      return {
+        lab: h.match(/<div class="d-bar aim"><span class="lab"[^>]*>(.*?)<\/span><div/)?.[1],
+        off: keys.filter((m) => classOf(h, m).includes('off')),
+        order: [...h.matchAll(/<div class="d-bar aim">[\s\S]*?<\/div><\/div>/g)][0][0].match(
+          /data-move="\w+"/g,
+        ),
+      };
+    };
+    const whole = strip();
+    expect(whole.lab).toBe('on all of <b>R1</b>');
+    expect(whole.off).toEqual(['reword', 'correct']);
+    expect(keyOf(check(), 'correct')).toContain('title="Aim at an evidence line first."');
+    press('j');
+    const s1 = strip();
+    expect(s1.lab).toBe('on <b>S1</b>');
+    expect(s1.off).toEqual(['correct']);
+    press('j');
+    press('j');
+    const ev = strip();
+    expect(ev.lab).toBe('on <b>✔ Raw magic (Tenet)</b>');
+    expect(ev.off).toEqual(['reword']);
+    // Every stop shows the same four keys in the same order.
+    expect(s1.order).toEqual(whole.order);
+    expect(ev.order).toEqual(whole.order);
+    // A dimmed key does nothing but say why.
+    press('w');
+    expect(api.S.slip).toBeNull();
+    // The bench lines up under it, with the rulings on all of the piece.
+    expect(check()).toContain('<span class="lab">rulings on all of <b>R1</b></span>');
+  });
+
+  test('no box for words until a move is chosen; Enter sends, Shift+Enter does not', () => {
+    at('H2');
+    expect(check()).not.toContain('<textarea');
+    press('a');
+    expect(api.S.slip).toEqual({ move: 'ask' });
+    let h = check();
+    expect(h).toContain('<textarea id="words"');
+    // On the whole piece, the slip sits under the last statement, inside the band.
+    expect(h).toMatch(
+      /<div class="d-piece whole">[\s\S]*<div class="d-sliprow"><div class="d-slip ask">/,
+    );
+    expect(h).toContain('on all of H2');
+    api.S.draft = 'Walk me through it.';
+    press('Enter', { shift: true, inWords: true });
+    expect(said()?.move).not.toBe('ask');
+    press('Enter', { inWords: true });
+    expect(said()).toMatchObject({ move: 'ask', words: 'Walk me through it.' });
+    h = check();
+    expect(h).not.toContain('<textarea');
+  });
+
+  test('Esc backs out one level: the slip, then the ruler, then nothing', () => {
+    at('R1');
+    press('j');
+    press('j');
+    press('c');
+    api.S.draft = 'Not so.';
+    expect(check()).toMatch(
+      /data-stop="S2">[\s\S]*?<div class="d-sliprow"><div class="d-slip challenge">/,
+    );
+    press('Escape', { inWords: true });
+    expect(api.S.slip).toBeNull();
+    expect(aimed()).toBe('Statement 2');
+    press('Escape');
+    expect(aimed()).toBe('whole');
+    const before = JSON.stringify([api.S.slip, api.S.aim, api.S.accepting, api.S.log.length]);
+    press('Escape');
+    expect(JSON.stringify([api.S.slip, api.S.aim, api.S.accepting, api.S.log.length])).toBe(before);
+    // Esc closes the accept chips too, and a ruling's slip.
+    press('y');
+    expect(api.S.accepting).not.toBeNull();
+    press('Escape');
+    expect(api.S.accepting).toBeNull();
+    press('m');
+    expect(check()).toContain('If your amendment changes the framing, these would go stale: A1.');
+    press('Escape');
+    expect(api.S.slip).toBeNull();
+  });
+
+  test('reword turns the statement into a diff, prefilled, and sends only new words', () => {
+    at('R1');
+    press('j');
+    press('j');
+    press('w');
+    const old =
+      "Force from a spell that lands past the emotion's mood capacity joins the mood as Calm.";
+    expect(api.S.slip).toEqual({ move: 'reword' });
+    expect(api.S.draft).toBe(old);
+    const h = check();
+    expect(h).toContain(
+      `<div class="d-minus"><span class="d-n">S2</span><span class="sg">−</span><span class="old">${old}</span></div>`,
+    );
+    expect(h).toMatch(/<div class="d-plus">[\s\S]*?<textarea id="words"/);
+    // The same words again are no reword.
+    const n = api.S.log.length;
+    press('Enter', { inWords: true });
+    expect(api.S.log.length).toBe(n);
+    api.S.draft = 'Force landing past it joins the mood as Calm.';
+    press('Enter', { inWords: true });
+    expect(said()).toMatchObject({ move: 'reword', aim: 'Statement 2' });
+    expect(q('R1').says).toBe(
+      'Mood capacity caps a lobe only. Force landing past it joins the mood as Calm.',
+    );
+    expect(api.S.slip).toBeNull();
+    // On a piece of one statement, reword fits the whole piece and aims at that statement.
+    at('H2');
+    press('w');
+    expect(aimed()).toBe('Statement 1');
+    expect(api.S.slip?.move).toBe('reword');
+  });
+
+  test('an offer is a card in the exchange, taken with t into the reword, and retired by a reword', () => {
+    at('R1');
+    press('j');
+    press('j');
+    press('a');
+    api.S.draft = 'Plainer?';
+    press('Enter', { inWords: true });
+    // The canned reply offers new wording for S2.
+    const offer = api.S.thread.at(-1)!;
+    expect(offer).toMatchObject({ kind: 'offer', piece: 'R1', n: 2 });
+    let h = check();
+    expect(h).toContain('offer · reword S2</span>');
+    expect(h).toMatch(/<div class="d-offer  next" data-offer="\d+"/);
+    expect(h).toContain('<span class="take"><kbd>t</kbd>take</span>');
+    // The move put the ruler back on the whole piece: the strip keeps the take key's place, hidden.
+    expect(h).toContain('<button class="key offer away" data-take disabled>');
+    press('j');
+    press('j');
+    expect(check()).toContain('<button class="key offer " data-take >');
+    press('0');
+    // t takes it from anywhere: the reword opens on S2 with Claude's words, still editable.
+    press('t');
+    expect(aimed()).toBe('Statement 2');
+    expect(api.S.slip?.move).toBe('reword');
+    expect(api.S.slip?.offer).toBe(offer);
+    expect(api.S.draft).toBe(offer.words!);
+    h = check();
+    expect(h).toContain('Claude’s words: yours only once you send.');
+    expect(h).toContain('<button class="key offer away" data-take disabled>');
+    press('Enter', { inWords: true });
+    expect(said()).toMatchObject({ move: 'reword', words: offer.words });
+    h = check();
+    expect(h).toContain('Taken: sent as your reword.');
+    expect(h).not.toContain('data-offer=');
+    expect(h).not.toContain('data-take');
+    // A newer offer on S1, then the designer's own reword of S1: the offer is retired.
+    press('j');
+    press('a');
+    api.S.draft = 'And this one?';
+    press('Enter', { inWords: true });
+    press('j');
+    press('w');
+    api.S.draft = 'Mood capacity caps one lobe, no more.';
+    press('Enter', { inWords: true });
+    h = check();
+    expect(h).toContain('Retired: you reworded S1.');
+    // No open offer: t takes nothing.
+    press('t');
+    expect(api.S.slip).toBeNull();
+  });
+
+  test('a click on an offer card takes it, as t does', () => {
+    at('R1');
+    press('j');
+    press('c');
+    api.S.draft = 'Too broad.';
+    press('Enter', { inWords: true });
+    const offer = api.S.thread.at(-1)!;
+    expect(offer.kind).toBe('offer');
+    // While the challenge waits for a ruling, the offer waits too.
+    let h = check();
+    expect(h).toContain('<span>after your ruling</span>');
+    expect(h).not.toContain('data-offer=');
+    press('t');
+    expect(api.S.slip).toBeNull();
+    press('s');
+    h = check();
+    const i = h.match(/data-offer="(\d+)"/)![1];
+    click({ 'data-offer': i });
+    expect(api.S.slip?.offer).toBe(offer);
+    expect(aimed()).toBe('Statement 1');
+  });
+
+  test('hollow words stop the send: Enter again sends them anyway, Esc goes back to them', () => {
+    at('R1');
+    press('j');
+    press('a');
+    api.S.draft = 'Plainer?';
+    press('Enter', { inWords: true });
+    press('m');
+    api.S.draft = 'yes, reword it';
+    press('Enter', { inWords: true });
+    expect(api.S.warn).toBe('yes, reword it');
+    expect(q('R1').status).toBe('todo');
+    const h = check();
+    expect(h).toContain('This would record “yes, reword it” bare.');
+    expect(h).toContain('<kbd>t</kbd>takes Claude’s offer</button>');
+    // Esc: back to the words, still in their slip.
+    press('Escape');
+    expect(api.S.warn).toBeNull();
+    expect(api.S.slip?.move).toBe('amend');
+    expect(api.S.draft).toBe('yes, reword it');
+    // Stopped again, then sent anyway.
+    press('Enter', { inWords: true });
+    expect(api.S.warn).toBe('yes, reword it');
+    press('Enter');
+    expect(q('R1').status).toBe('amended');
+    expect(q('R1').ruling).toBe('yes, reword it');
+    // Words with a claim in them go straight through; so does a lean, which records nothing.
+    press('x');
+    api.S.draft = 'No page lets Calm be spent.';
+    press('Enter', { inWords: true });
+    expect(api.S.warn).toBeNull();
+    expect(said()).toMatchObject({ move: 'refute', words: 'No page lets Calm be spent.' });
+  });
+
+  test('t in the hollow-words warning takes the offer instead', () => {
+    at('R1');
+    press('j');
+    press('a');
+    api.S.draft = 'Plainer?';
+    press('Enter', { inWords: true });
+    press('j');
+    press('w');
+    api.S.draft = 'ok';
+    press('Enter', { inWords: true });
+    expect(api.S.warn).toBe('ok');
+    press('t');
+    expect(api.S.warn).toBeNull();
+    expect(api.S.slip?.offer?.kind).toBe('offer');
+    expect(api.S.draft).toBe(api.S.slip!.offer!.words!);
+  });
+
+  test('accept lists what it also accepts, shows Claude’s pick as grey text, and Esc closes it', () => {
+    at('A1');
+    q('A1').pick = { text: 'accept A1 at Notion', conf: 'Notion' };
+    press('y');
+    const h = check();
+    expect(h).toContain('Accepting it also accepts:');
+    expect(h).toMatch(/<span class="ref">R1<\/span>[^<]*<span class="mute">\(parked\)<\/span>/);
+    expect(h).toContain('Claude’s pick: Notion</span>');
+    expect(h).not.toContain('d-conf lit');
+    // The aim strip goes while the confidences are up.
+    expect(h).not.toContain('class="d-bar aim"');
+    click({ 'data-conf': 'Certainty' });
+    expect(api.S.accepting).toEqual({ conf: 'Certainty' });
+    press('Escape');
+    expect(api.S.accepting).toBeNull();
+    expect(q('A1').status).toBe('todo');
+  });
+
+  test('after a challenge, the bench holds only the rulings, and correct aims at the line it knocks out', () => {
+    at('H2');
+    press('c');
+    api.S.draft = 'That line is wrong.';
+    press('Enter', { inWords: true });
+    let h = check();
+    expect(h).toContain('<div class="d-ribbon"><b>Rule on H2</b>');
+    expect(h).not.toContain('class="d-bar aim"');
+    const bench = h.match(/<div class="d-bar forced">[\s\S]*$/)![0];
+    expect([...bench.matchAll(/data-move="(\w+)"/g)].map((m) => m[1])).toEqual([
+      'amend',
+      'refute',
+      'correct',
+      'stand',
+    ]);
+    // Other moves wait for the ruling.
+    press('a');
+    press('p');
+    expect(api.S.slip).toBeNull();
+    expect(q('H2').status).toBe('todo');
+    // Correct the evidence: the ruler goes to the first evidence line and keeps to the lines.
+    press('e');
+    expect(api.S.arm).toBe(true);
+    expect(aimed()).toBe('✔ from Bead (Tenet)');
+    press('j');
+    press('j');
+    expect(aimed()).toBe('✔ from Mood (Tenet)');
+    press('k');
+    press('k');
+    press('k');
+    expect(aimed()).toBe('✔ from Bead (Tenet)');
+    expect(check()).toContain('<div class="d-line k-ev aimed armed" data-stop="E0">');
+    // e strikes it and opens the reason under it.
+    press('e');
+    expect(api.S.slip).toEqual({ move: 'correct' });
+    h = check();
+    expect(h).toContain('<div class="d-line k-ev aimed struck" data-stop="E0">');
+    expect(h).toMatch(/data-stop="E0">[\s\S]*?<div class="d-sliprow"><div class="d-slip correct">/);
+    api.S.draft = 'I never agreed that line.';
+    press('Enter', { inWords: true });
+    expect(q('H2').knocked?.[0]?.ref).toBe('Bead (Tenet)');
+    expect(api.S.challenged).toBeNull();
+    expect(check()).not.toContain('d-ribbon');
+  });
+
+  test('a piece with no source lines is corrected as a whole, on the bench', () => {
+    at('R1');
+    q('R1').lines = [];
+    press('c');
+    api.S.draft = 'No.';
+    press('Enter', { inWords: true });
+    press('e');
+    expect(api.S.arm).toBe(false);
+    expect(api.S.slip).toEqual({ move: 'correct' });
+    expect(check()).toContain(
+      'The piece has no source lines: this corrects the evidence of the whole piece.',
+    );
   });
 });
 
@@ -1181,7 +1563,7 @@ describe('live replies', () => {
     expect(h).toContain('“Force landing past it joins the mood as Calm.”');
     expect(h).toContain('Claude’s words, not yours yet.');
     // The sitting log keeps the raw lines: replayed, they make the same offers.
-    const logged = [
+    const log = [
       { piece: 'H1', move: 'challenge', words: 'No.', conf: null, aim: null, lines: ['✘ no'] },
       { piece: 'H1', move: 'stand', words: '', conf: null, aim: null, lines: ['Stands.'] },
       {
@@ -1193,7 +1575,7 @@ describe('live replies', () => {
         lines: ['Offer S1: "A lobe is an amount of force, capped by mood capacity."'],
       },
     ];
-    api.resume(logged);
+    api.resume(log);
     expect(
       api.S.thread.filter((e) => e.kind === 'offer').map((e) => [e.piece, e.n, e.words]),
     ).toEqual([['H1', 1, 'A lobe is an amount of force, capped by mood capacity.']]);
