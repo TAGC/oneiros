@@ -322,6 +322,7 @@
       .d-past button { margin-left: auto; border: 1px solid var(--link); background: var(--page); border-radius: 99px; padding: 3px 12px; }
       .d-rw { font: 0.68rem var(--mono); color: var(--link); border: 1px solid var(--link); border-radius: 6px; padding: 0 5px; margin-left: 6px; vertical-align: 0.15em; cursor: help; }
       .d-chip .nd { color: var(--mute); font-size: 0.72rem; margin-left: 4px; }
+      .d-conf .conf { width: 1.4em; height: 1.4em; vertical-align: middle; margin: -0.3em 4px -0.3em 0; }
       .d-chip .conf { width: 1.5em; height: 1.5em; vertical-align: middle; margin: -0.3em -0.2em -0.3em 4px; }
       .d-main { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 12px; align-items: start; }
       .d-card { background: var(--page); border: 1px solid var(--line); border-radius: 10px; padding: 16px 20px; }
@@ -1502,7 +1503,7 @@
         const pick = p.pick ? `<span class="d-pickline" title="A suggestion. Nothing is selected for you.">Claude’s pick: ${esc(S.accepting && p.pick.conf ? p.pick.conf : p.pick.text)}</span>` : '';
         if (S.accepting) {
           const c = S.accepting.conf;
-          return `<div class="d-bar accept"><span class="lab">how sure?</span><div class="keys">${CONFS.map((x, i) => `<button class="d-conf ${c === x ? 'lit' : ''}" data-conf="${x}">${kbd(i + 1)}${x}</button>`).join('')}</div>
+          return `<div class="d-bar accept"><span class="lab">how sure?</span><div class="keys">${CONFS.map((x, i) => `<button class="d-conf ${c === x ? 'lit' : ''}" data-conf="${x}">${kbd(i + 1)}${confIcon(x)}${x}</button>`).join('')}</div>
             ${pick}<span class="sp"></span><button class="d-seal" data-seal ${c ? '' : 'disabled'}>${kbd('⏎')}accept${c ? ` at ${c}` : ''}</button></div>`;
         }
         if (S.challenged === p.id) {

@@ -357,6 +357,12 @@ describe('the issue, read by the server', () => {
 
   test("an accepted piece's confidence shows as its status icon, named in the tooltip", () => {
     api.load(issue);
+    // The accept buttons carry the same icons beside their words.
+    api.S.accepting = { conf: null };
+    expect(check()).toContain(
+      'data-conf="Dogma"><kbd>4</kbd><img class="conf" src="icons/dogma-128.webp" alt="Dogma" title="Dogma">Dogma</button>',
+    );
+    api.S.accepting = null;
     api.act('accept', '', 'Tenet');
     const h = check();
     expect(h).toMatch(
