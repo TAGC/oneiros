@@ -43,4 +43,4 @@ Excess you have not spent bursts out through your body as an [[outburst]], which
 - **After a burn.** You can spend the burnt material while you are [[Ablaze]]. Being above your mood capacity does not harm you by itself; only the outburst when the burn ends does.
 - **After a spell.** The excess lasts a moment. Spending it on a spell of your own before it bursts takes great skill, and costs Coherence even if you spend it all. You can also [[Redirecting|redirect]] the spell instead of taking it in, which costs nothing.
 
-The top [[Intensity|intensities]] cost more than a developed character's mood capacity, so they need a source outside what you hold: burning a memory, or a spell from someone else, taken in and spent. The designer has not confirmed describing burning this way (see [[Burning]]).
+The top [[Intensity|intensities]] cost more than a developed character's mood capacity, so they need a source outside what you hold: burning a memory, or a spell from someone else, taken in and spent. Describing burning this way is still open (see [[Burning]]).

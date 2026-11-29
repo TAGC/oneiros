@@ -41,4 +41,4 @@ As in Dwarf Fortress, the Dreamer dreams a whole world into existence and its hi
 
 ## Seeds
 
-The game's first dream seeds and recurring motifs come from the designer's own dream journal.
+The game's first dream seeds and recurring motifs come from a real dream journal.

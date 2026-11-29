@@ -33,6 +33,6 @@ Persona gear can support a [[guise]] in the Dreamlands, of either kind: an illus
 
 ## Gear
 
-Gear has [[stability]] too, so it reshapes, slips off or binds the change when you [[Flicker|flicker]] (see [[Stability#Gear]]). Gear can amplify, protect, widen or store, using the shared effects grammar; the designer has not confirmed that list (see [[Crafting]]).
+Gear has [[stability]] too, so it reshapes, slips off or binds the change when you [[Flicker|flicker]] (see [[Stability#Gear]]). Gear can amplify, protect, widen or store, using the shared effects grammar; that list is still open (see [[Crafting]]).
 
 Among the vision's [[Inspirations|inspirations]], Dwarf Fortress gives layered body parts and clothing.

@@ -40,6 +40,6 @@ Wonder smooths a [[mood]]'s pinched circle towards a pure circle. Like lucidity,
 
 Sometimes you keep a **wonder memory**, the rarest kind of [[memory]] and the medium for Stillness magic.
 
-Wonder memories, new experiences felt deeply, are the most prized; the designer has not confirmed this yet (see [[Economy]]).
+Wonder memories, new experiences felt deeply, are the most prized; this is still open (see [[Economy]]).
 
 > [!ISSUE 126]
