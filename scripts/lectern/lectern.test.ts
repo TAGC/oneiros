@@ -145,6 +145,15 @@ const served = (ref: string, text: IssueText, more: Partial<Issue> = {}): Issue 
   ...more,
 });
 const example = fixture('example');
+const theory = fixture('theory-example');
+/** The theory fixture with more open objections after its own. */
+const theoryWith = (objections: string) => {
+  const body = theory.body.replace(
+    '  - *Author, conceded:* MOCK. A real cost of R2.\n',
+    `  - *Author, conceded:* MOCK. A real cost of R2.\n${objections}\n`,
+  );
+  return { body, ...readIssue({ title: theory.title, body }) };
+};
 const issue = served('example', example);
 const parsed = issue.pieces;
 const pieceIn = (list: PagePiece[]) => (id: string) => list.find((p) => p.id === id)!;
@@ -216,14 +225,32 @@ describe('the issue, read by the server', () => {
     expect(by('A2').needs).toEqual([]);
     expect(by('A2').bill).toMatch(/^Gains: No new rule/);
     // The open objection is against A1 alone.
-    expect(by('A1').objection).toEqual({
-      who: 'Occam, rounds 2 and 3',
-      text: expect.stringMatching(/^Reading A2 answers\. A count from the text/),
-      answer: expect.stringMatching(
-        /^conceded: "Rival-2 answers #170[\s\S]*a map and not a theory$/,
-      ),
-    });
-    expect(by('A2').objection).toBeUndefined();
+    expect(by('A1').objections).toEqual([
+      {
+        who: 'Occam, rounds 2 and 3',
+        text: expect.stringMatching(/^Reading A2 answers\. A count from the text/),
+        answer: expect.stringMatching(
+          /^conceded: "Rival-2 answers #170[\s\S]*a map and not a theory$/,
+        ),
+      },
+    ]);
+    expect(by('A2').objections).toBeUndefined();
+  });
+
+  test('two open objections against one piece: both kept, both drawn', () => {
+    const t = theoryWith(
+      '- ⚔ **Against R2: a second cost.** *(Occam)* MOCK. Another proof.\n  - *Author, rebutted:* MOCK. No.',
+    );
+    expect(t.problems).toEqual([]);
+    const r2 = pieceIn(t.pieces)('R2');
+    expect(r2.objections?.map((o) => o.who)).toEqual(['Exploiter', 'Occam']);
+    api.load(served('theory-example', { title: theory.title, body: t.body }));
+    api.act('accept', '', 'Notion');
+    api.act('park');
+    expect(api.S.pieces[api.S.cur].id).toBe('R2');
+    const h = check();
+    expect(h.match(/class="d-attack"/g) ?? []).toHaveLength(2);
+    expect(h).toContain('a second cost. MOCK. Another proof.');
   });
 
   test('a theory: new terms, new rules and answers by issue number', () => {
@@ -238,11 +265,13 @@ describe('the issue, read by the server', () => {
     expect(by('#182').says).toMatch(/strongest manifest force/);
     expect(by('#182').title).toMatch(/What draws Attention/);
     expect(by('#167').lines).toHaveLength(2);
-    expect(by('R2').objection).toEqual({
-      who: 'Exploiter',
-      text: 'it hides every held feeling. MOCK. Hold everything and nothing notices you.',
-      answer: 'conceded: MOCK. A real cost of R2',
-    });
+    expect(by('R2').objections).toEqual([
+      {
+        who: 'Exploiter',
+        text: 'it hides every held feeling. MOCK. Hold everything and nothing notices you.',
+        answer: 'conceded: MOCK. A real cost of R2',
+      },
+    ]);
     expect(t.head).toEqual({ map: false, maps: null, verdict: 'Passed with open objections' });
     expect(t.links).toEqual([{ to: 903, kind: 'rival' }]);
   });

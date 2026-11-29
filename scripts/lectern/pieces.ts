@@ -29,7 +29,14 @@ export interface PagePiece {
   by?: string | null;
   play?: string;
   bill?: string;
-  objection?: { who: string; text: string; answer: string };
+  /** The open objections against this piece. */
+  objections?: PageObjection[];
+}
+
+export interface PageObjection {
+  who: string;
+  text: string;
+  answer: string;
 }
 
 export interface PageHeader {
@@ -150,11 +157,14 @@ function pieces(doc: TheoryDoc): PagePiece[] {
   for (const o of doc.objections ?? []) {
     const target = out.find((p) => p.id === o.against);
     if (!target) continue;
-    target.objection = {
-      who: o.by,
-      text: `${plain(o.title)}. ${plain(o.proof)}`,
-      answer: `${o.answer.move}: ${plain(o.answer.text)}`.replace(/\.$/, ''),
-    };
+    target.objections = [
+      ...(target.objections ?? []),
+      {
+        who: o.by,
+        text: `${plain(o.title)}. ${plain(o.proof)}`,
+        answer: `${o.answer.move}: ${plain(o.answer.text)}`.replace(/\.$/, ''),
+      },
+    ];
   }
   return out;
 }

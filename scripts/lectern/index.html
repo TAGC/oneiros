@@ -290,7 +290,7 @@
       // ---------- The theory issue, as the server reads it. ----------
       // serve.ts reads each issue body through the theory format module (pieces.ts) and sends
       // the header facts ({ map, maps, verdict }), the pieces ({ id, kind, title, says, lines,
-      // needs, by, play, bill, note, objection }) and, for the Shelf, the relations ({ to, kind }).
+      // needs, by, play, bill, note, objections }) and, for the Shelf, the relations ({ to, kind }).
       // Claude's picks and re-expressions of stale pieces are not on the issue: a real viva would
       // have Claude write them.
 
@@ -761,7 +761,7 @@
             <div class="acts"><button class="d-mini" data-dispute="${esc(label)}" data-aimtext="${esc(text)}" data-line="${i}" ${allowed(p).includes('correct') && !S.waiting ? '' : 'disabled'} title="That page is wrong, or I never agreed that">correct the evidence</button></div></div>`;
         }).join('');
         const knocked = (p.knocked ?? []).length ? `<div class="d-hint" style="margin-top:6px">Knocked out by your correction:</div>${knockedHtml(p)}` : '';
-        const atk = knocked + (p.objection ? `<div class="d-attack">⚔ <b>attack</b> <span class="mute">(${esc(p.objection.who)})</span> ${esc(p.objection.text)}<br><span class="mute">Author: ${esc(p.objection.answer)}.</span></div>` : '');
+        const atk = knocked + (p.objections ?? []).map((o) => `<div class="d-attack">⚔ <b>attack</b> <span class="mute">(${esc(o.who)})</span> ${esc(o.text)}<br><span class="mute">Author: ${esc(o.answer)}.</span></div>`).join('');
         return `<div class="d-card"><h3>Evidence <span class="mute" style="font-size:.85rem;font-family:var(--sans)">what the piece rests on and costs</span></h3>
           ${ev || '<div class="mute" style="font-size:.9rem">No source lines.</div>'}${atk}
           ${p.note ? `<div class="mute" style="font-size:.9rem;margin-top:6px">${esc(p.note)}</div>` : ''}
