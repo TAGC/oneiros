@@ -332,11 +332,13 @@
           const needs = [...new Set([...idsIn(m[2]), ...lines.flatMap((l) => idsIn(l.ref + ' ' + l.text))])].filter((x) => x !== m[1]);
           pieces.push({ id: m[1], kind, says: plain(m[2]).replace(/\s*\([HR]\d+\)/g, ''), lines, needs });
         });
-        // A labelled sub-bullet ("*Answer:* …") feeds a field; the rest are source lines.
+        // A labelled sub-bullet ("*Answer:* …", or "**Bill.** …" as theorise step 7 writes it)
+        // feeds a field; the rest are source lines.
+        const labelOf = (sub) => sub.match(/^\*([^*:]+):\*\s*(.*)$/) ?? sub.match(/^\*\*([^*]+?)[.:]\*\*\s*(.*)$/);
         const labelled = (subs) => {
           const lines = [], fields = {};
           for (const sub of subs) {
-            const label = sub.match(/^\*([^*:]+):\*\s*(.*)$/);
+            const label = labelOf(sub);
             if (label) fields[label[1].toLowerCase()] = plain(label[2]);
             else { const l = parseLine(sub); if (l) lines.push(l); }
           }
@@ -344,6 +346,12 @@
         };
         const needsOf = (text, lines) => [...new Set([...idsIn(text), ...lines.filter((l) => l.word === 'needs').flatMap((l) => idsIn(l.ref))])];
         numbered('What held', 'held');
+        // theorise step 7's wording: "What is settled", a bold claim per bullet, numbered H1… here.
+        items(sections['What is settled']).forEach(({ head, subs }) => {
+          if (!/^\*\*/.test(head)) return;
+          const n = pieces.filter((q) => q.kind === 'held').length + 1;
+          pieces.push({ id: `H${n}`, kind: 'held', says: plain(head), lines: subs.map(parseLine).filter(Boolean), needs: [] });
+        });
         // A theory's new terms: "- **_term_.** definition", with "*Why no existing term fits:* …" beneath.
         items(sections['New terms']).forEach(({ head, subs }) => {
           const m = head.match(/^\*\*_(.+?)_\.\*\*\s*(.*)$/);
@@ -364,38 +372,57 @@
           pieces.push({ id: m[1], kind: 'answer', title: plain(m[2]), says: answer.replace(/\s*\([HR]\d+\)/g, ''), lines, needs: needsOf(answer, lines) });
         });
         items(sections['Candidate answers']).forEach(({ head, subs }, i) => {
-          const m = head.match(/^\[[ x]\]\s*\*\*(?:(A\d+)\.\s*)?(.+?)\.\*\*\s*(?:\*([^*]+)\*)?\s*(.*)$/);
+          // "**A1. Name.** *by* says" or, as theorise step 7 writes it, "**A. Name.** says *by*".
+          const m = head.match(/^\[[ x]\]\s*\*\*(?:([A-Z]\d*)\.\s+)?(.+?)\.\*\*\s*(.*)$/);
           if (!m) return;
+          const by = m[3].match(/^\*([^*]+)\*\s*(.*)$/) ?? m[3].match(/^(.*?)\s*\*([^*]+)\*$/)?.map((x, i, a) => (i === 1 ? a[2] : i === 2 ? a[1] : x));
+          const [byText, says] = by ? [by[1], by[2]] : [null, m[3]];
           const lines = [], extra = {};
+          const addBill = (t) => { extra.bill = [extra.bill, t].filter(Boolean).join(' '); };
           for (const sub of subs) {
-            const label = sub.match(/^\*([^*:]+):\*\s*(.*)$/);
+            const label = labelOf(sub);
             if (label) {
               const k = label[1].toLowerCase();
               if (k.startsWith('how it plays')) extra.play = plain(label[2]);
-              else extra.bill = [extra.bill, plain(label[2])].filter(Boolean).join(' ');
+              else addBill(k === 'bill' ? plain(label[2]) : `${plain(label[1])}: ${plain(label[2])}`);
               continue;
             }
             const l = parseLine(sub);
             if (l) lines.push(l);
+            else addBill(plain(sub));
           }
-          pieces.push({ id: m[1] ?? `A${i + 1}`, kind: 'reading', title: plain(m[2]), says: plain(m[4]), by: m[3] ? plain(m[3]) : null,
+          pieces.push({ id: m[1] ?? `A${i + 1}`, kind: 'reading', title: plain(m[2]), says: plain(says), by: byText ? plain(byText) : null,
             lines, needs: lines.filter((l) => l.word === 'needs' && /^[HR]\d+$/.test(l.ref)).map((l) => l.ref), ...extra });
         });
         // Open objections attach to the piece they name: "⚔ **Against R2: …**".
-        items(sections['Open objections']).forEach(({ head, subs }) => {
+        // A map's objection, as theorise step 7 writes it, is a paragraph naming the readings it
+        // weighs: "⚔ **Reading B answers #170 for less than reading A** (Occam, …). … The author …"
+        const objections = sections['Open objections'] ?? sections['Open objection'] ?? [];
+        const heads = [...items(objections), ...objections.filter((l) => /^⚔/u.test(l)).map((head) => ({ head, subs: [] }))];
+        heads.forEach(({ head, subs }) => {
           const m = head.match(/^⚔\s*\*\*Against (.+?):\s*(.+?)\*\*\s*(?:\*\(([^)]+)\)\*)?\s*(.*)$/u);
-          if (!m) return;
-          const target = pieces.find((q) => q.id === m[1]);
-          const ans = subs.map((x) => x.match(/^\*Author, ([^:]+):\*\s*(.*)$/)).find(Boolean);
-          if (target) target.objection = { who: m[3] ?? 'examiner', text: `${plain(m[2])} ${plain(m[4])}`.trim(), answer: ans ? `${ans[1]}: ${plain(ans[2])}` : 'no answer recorded' };
+          if (m) {
+            const target = pieces.find((q) => q.id === m[1]);
+            const ans = subs.map((x) => x.match(/^\*Author, ([^:]+):\*\s*(.*)$/)).find(Boolean);
+            if (target) target.objection = { who: m[3] ?? 'examiner', text: `${plain(m[2])} ${plain(m[4])}`.trim(), answer: ans ? `${ans[1]}: ${plain(ans[2])}` : 'no answer recorded' };
+            return;
+          }
+          const p = head.match(/^⚔\s*\*\*(.+?)\*\*\s*(?:\*?\(([^)]+)\)\*?)?\s*(.*)$/u);
+          if (!p) return;
+          const [before, after] = p[3].split(/(?=\bThe author\b)/);
+          const objection = { who: p[2] ?? 'examiner', text: `${plain(p[1])}. ${plain(before)}`.trim(), answer: after ? plain(after).replace(/\.$/, '') : 'no answer recorded' };
+          const named = [...p[1].matchAll(/\breading ([A-Z]\d*)\b/gi)].map((x) => x[1]);
+          pieces.filter((q) => q.kind === 'reading' && named.includes(q.id)).forEach((q) => { q.objection = objection; });
         });
         return pieces;
       }
-      // The first line names what the issue is: "A **question map** for #53 … Defence: <verdict> …".
+      // The first line names what the issue is, in either wording: "A **question map** for #53 …
+      // Defence: <verdict> …" or "This is a question map … It maps #170 … Defence verdict: <verdict>."
       function parseHeader(md) {
         const first = md.split('\n').find((l) => l.trim() && !l.startsWith('<!--') && !/^\s/.test(l)) ?? '';
-        const verdict = first.match(/Defence:\s*([^.]+?)(?:\s+after\b[^.]*)?\./)?.[1] ?? 'verdict not stated';
-        return { map: /\*\*question map\*\*/.test(first), maps: first.match(/question map\*\* for (#\d+)/)?.[1] ?? null, verdict: verdict[0].toUpperCase() + verdict.slice(1) };
+        const verdict = first.match(/Defence(?: verdict)?:\s*([^.]+?)(?:\s+after\b[^.]*)?\./)?.[1] ?? 'verdict not stated';
+        const maps = first.match(/question map\**\s+for (#\d+)/)?.[1] ?? first.match(/\bmaps (#\d+)/)?.[1] ?? null;
+        return { map: /question map/i.test(first), maps, verdict: verdict[0].toUpperCase() + verdict.slice(1) };
       }
 
 

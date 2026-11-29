@@ -72,6 +72,14 @@ expect(
   head.map && head.maps === '#53' && head.verdict === 'Reduced to a question',
   `parse: header ${JSON.stringify(head)}`,
 );
+// The first line as theorise step 7 words it on a posted map (#189).
+const head189 = api.parseHeader(
+  "**This is a question map, Claude's suggestion and not a decision.** It maps #170 (what happens). The settled pages do not decide it. Defence verdict: reduced to a question.",
+);
+expect(
+  head189.map && head189.maps === '#170' && head189.verdict === 'Reduced to a question',
+  `parse: #189 header ${JSON.stringify(head189)}`,
+);
 console.log(
   parsed
     .map(
@@ -388,6 +396,33 @@ expect(
   check('empty shelf').includes('The shelf is empty') && !/fixtures/.test(el('app').innerHTML),
   'shelf: empty message',
 );
+
+// A posted map in theorise step 7's wording (#189): "What is settled", lettered readings with
+// bold labels, and an open objection written as a paragraph.
+const m189 = api.parseIssue(fs.readFileSync(__dirname + '/fixtures/map-189.md', 'utf8'));
+const mby = (id) => m189.find((p) => p.id === id) ?? {};
+expect(
+  m189.map((p) => p.id).join(' ') === 'H1 H2 H3 A B',
+  `#189: ids ${m189.map((p) => p.id).join(' ')}`,
+);
+expect(
+  m189.map((p) => p.kind).join(' ') === 'held held held reading reading',
+  `#189: kinds ${m189.map((p) => p.kind).join(' ')}`,
+);
+expect(/never causes an outburst/.test(mby('H1').says ?? ''), '#189: H1 keeps its claim');
+expect(mby('H1').lines?.length === 3, `#189: H1 keeps its three source lines (${mby('H1').lines?.length})`);
+expect(mby('A').title === 'The surplus leaves at once', `#189: A title ${mby('A').title}`);
+expect(/theorycrafter/.test(mby('A').by ?? ''), `#189: A says who proposed it (${mby('A').by})`);
+expect(!/Proposed by/.test(mby('A').says ?? ''), '#189: the proposer is not one of the statements');
+expect(/Fed full/.test(mby('A').play ?? ''), '#189: A keeps how it plays');
+expect(/One new rule/.test(mby('A').bill ?? '') && /Gains/.test(mby('A').bill ?? ''), `#189: A keeps its bill (${mby('A').bill})`);
+expect(mby('A').lines?.some((l) => l.word === 'overturns'), '#189: A keeps its overturns lines');
+expect(/No other overturn/.test(mby('B').bill ?? ''), '#189: B keeps its plain bill line');
+expect(
+  mby('A').objection && mby('B').objection && /Occam/.test(mby('A').objection.who),
+  '#189: the open objection attaches to both readings it names',
+);
+expect(/conceded the count/.test(mby('A').objection?.answer ?? ''), '#189: the objection keeps the author\'s answer');
 
 console.log(errs.length ? 'ERRORS:\n' + errs.join('\n') : 'All checks passed.');
 process.exit(errs.length ? 1 : 0);
