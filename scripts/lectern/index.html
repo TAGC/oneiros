@@ -347,18 +347,6 @@
       .d-aimchip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
       .d-aimchip button { border: none; background: transparent; color: var(--mute); padding: 0 6px; }
       .d-ex { display: grid; gap: 8px; max-height: 46vh; overflow-y: auto; }
-      /* Side by side, the exchange and the moves stay in view: scrolling the page takes the track
-         away, then the exchange column sticks and fills the window's height while the piece
-         scrolls on. The exchange scrolls on its own, and never runs on into the page. */
-      .d-ex { overscroll-behavior: contain; }
-      @media (min-width: 901px) {
-        .d-wrap { padding-bottom: 12px; }
-        .d-main { min-height: calc(100vh - 64px); }
-        .d-main > div:last-child { position: sticky; top: 12px; height: calc(100vh - 64px); display: flex; flex-direction: column; }
-        .d-main > div:last-child > .d-card { flex: none; }
-        .d-main > div:last-child > .d-card:first-child { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
-        .d-main > div:last-child .d-ex { flex: 1 1 auto; min-height: 0; max-height: none; align-content: start; }
-      }
       .d-you { border-left: 3px solid var(--link); padding: 4px 10px; }
       .d-you .aim { font-size: 0.8rem; color: var(--mute); }
       .d-claude { border-left: 3px solid var(--line); padding: 4px 10px; font-size: 0.93rem; }
