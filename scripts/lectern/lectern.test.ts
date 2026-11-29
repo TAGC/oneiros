@@ -529,7 +529,7 @@ describe('the viva', () => {
     expect(q('A3').status).toBe('todo');
     expect(api.S.pieces[api.S.cur].id).toBe('R1');
     expect(api.S.done).toBe(false);
-    expect(check()).toMatch(/Recorded on the issue[\s\S]*?H1[\s\S]*?Landed/);
+    expect(check()).toMatch(/<b>Recorded<\/b>[\s\S]*?H1[\s\S]*?<b>Landed/);
   });
 
   test('an issue closed as completed: accepted and amended pieces land', () => {

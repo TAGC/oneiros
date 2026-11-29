@@ -285,36 +285,29 @@
     <style>
       /* The desk (d- classes): a cross-examination. Statements, evidence, rivals side by side, a track to landing. */
       .d-wrap { max-width: 1280px; margin: 0 auto; padding: 14px 18px 110px; display: grid; gap: 12px; }
-      .d-track { display: flex; align-items: center; gap: 0; flex-wrap: wrap; font-size: 0.85rem; background: var(--page); border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; }
-      .d-stage { display: flex; align-items: center; gap: 6px; padding: 2px 8px; }
+      /* One strip: each stage is a pip and a label, with its tokens in a row beside it. Captions are tooltips. */
+      .d-track { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 0; font-size: 0.85rem; background: var(--page); border: 1px solid var(--line); border-radius: 10px; padding: 6px 10px; }
+      .d-stage { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; padding: 2px 6px; min-width: 0; cursor: help; }
       .d-stage .pip { width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--line); background: var(--page); flex: none; }
       .d-stage.past .pip { background: var(--mute); border-color: var(--mute); }
       .d-stage.here .pip { background: var(--link); border-color: var(--link); box-shadow: 0 0 0 3px color-mix(in srgb, var(--link) 25%, transparent); }
       .d-stage.later { color: var(--mute); }
-      .d-stage small { color: var(--mute); }
-      .d-leg { flex: 0 0 26px; height: 2px; background: var(--line); }
-      .d-law { margin-left: auto; color: var(--mute); font-size: 0.82rem; }
-      .d-track { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0; align-items: start; padding: 10px 6px; }
-      .d-track .d-stage { display: grid; gap: 3px; align-content: start; padding: 0 8px; border-left: 1px solid var(--line); }
-      .d-track .d-stage:first-child { border-left: none; }
-      .d-track .d-head { display: flex; align-items: center; gap: 6px; font-size: 0.86rem; }
-      .d-track .d-stage small { font-size: 0.74rem; line-height: 1.3; }
-      .d-toks { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
-      .d-toks { flex-direction: column; align-items: flex-start; }
-      .d-toks .d-chip { font-size: 0.72rem; padding: 2px 8px; border-radius: 8px; white-space: nowrap; max-width: 100%; }
-      .d-toks .d-chip .nd { display: block; margin-left: 1.4em; }
+      .d-stage.later.has { color: inherit; }
+      .d-stage b { white-space: nowrap; }
+      .d-leg { flex: 0 0 18px; height: 2px; background: var(--line); }
+      .d-toks { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-left: 2px; cursor: default; }
+      .d-toks .d-chip { font-size: 0.72rem; padding: 2px 8px; border-radius: 8px; white-space: nowrap; }
+      .d-toks .d-chip .nd { color: var(--mute); }
       .d-toks .d-chip .nd:empty { display: none; }
-      /* Groups in a map's Viva stage: a thin labelled rule, no box. */
-      .d-toks .d-grp { align-self: stretch; display: flex; align-items: center; gap: 6px; margin: 8px 0 0; font: 0.66rem var(--mono); letter-spacing: 0.06em; color: var(--mute); }
-      .d-toks .d-grp::after { content: ''; flex: 1; border-top: 1px solid var(--line); }
+      /* Groups in a map's Viva stage: a short label after a thin divider. */
+      .d-toks .d-grp { display: flex; align-items: center; margin-left: 4px; padding-left: 8px; border-left: 1px solid var(--line); font: 0.66rem var(--mono); letter-spacing: 0.06em; color: var(--mute); }
+      .d-toks .d-grp::after { content: ':'; }
       .d-toks .d-chip.missing { border: 1px dashed var(--mute); color: var(--mute); background: transparent; }
       .d-chip .km { display: inline-block; width: 1.1em; text-align: center; vertical-align: -0.15em; }
       .d-chip .km svg { display: block; margin: auto; }
       .d-chip.st-accepted { background: color-mix(in srgb, var(--ok) 14%, var(--page)); border-color: var(--ok); }
       .d-chip.st-parked, .d-chip.st-leaned { opacity: 0.85; }
       .d-chip.gone { text-decoration: line-through; opacity: 0.6; }
-      .d-law { color: var(--mute); font-size: 0.8rem; text-align: right; margin-top: -6px; }
-      @media (max-width: 900px) { .d-track { grid-template-columns: 1fr 1fr; row-gap: 10px; } }
       .d-chip { font-family: var(--mono); font-size: 0.8rem; border: 1px solid var(--line); background: var(--page); padding: 3px 9px; border-radius: 99px; }
       .d-chip.now { border-color: var(--link); box-shadow: 0 0 0 2px color-mix(in srgb, var(--link) 30%, transparent); }
       .d-chip.stale { border-style: dashed; border-color: var(--open); }
@@ -373,7 +366,7 @@
       .d-rival .bill { font-family: var(--mono); font-size: 0.76rem; color: var(--mute); }
       .d-calls { font-size: 0.9rem; }
       .d-calls .row { display: grid; grid-template-columns: 6.5em 1fr 1fr; gap: 8px; padding: 3px 0; border-bottom: 1px solid var(--line); }
-      @media (max-width: 900px) { .d-main, .d-bench { grid-template-columns: 1fr; } .d-law { margin-left: 0; } }
+      @media (max-width: 900px) { .d-main, .d-bench { grid-template-columns: 1fr; } }
     </style>
   </head>
   <body>
@@ -825,7 +818,7 @@
         // Short tags: the glyph and the stage already say most of it (○ is "to come"; the
         // Accepted stage already says "not recorded, not landed").
         const back = S.afterRound && q.wasStale && !['refuted', 'moot'].includes(q.status) && dStage(q) === 'viva';
-        const tag = back ? 'round done' : { now: 'now', todo: '', leaned: 'lean', parked: 'parked', refuted: 'struck', moot: 'moot', stale: 'stale', amended: 'amended', accepted: `${q.confidence}` }[st] ?? st;
+        const tag = back ? 'round done' : { now: '', todo: '', leaned: 'lean', parked: 'parked', refuted: 'struck', moot: 'moot', stale: 'stale', amended: 'amended', accepted: `${q.confidence}` }[st] ?? st;
         const tip = `${KIND_LABEL[q.kind]}; ${q.status}${q.needs.length ? `; rests on ${q.needs.join(', ')}` : ''}`;
         // The icon is the piece's kind, in the issue's own marks; the status is the tag, the border and the stage.
         const mark = icon(q.status === 'accepted' ? ({ reading: 'readingAccepted', held: 'heldAccepted' }[q.kind] ?? 'accepted') : q.kind);
@@ -845,18 +838,17 @@
             return h + dToken(q);
           }).join('');
         };
+        // Every piece arrives written and defended, so that stage is left out: the band shows the verdict.
+        // Each caption is the stage's tooltip.
         const stages = [
-          // Always empty: every piece arrives written and defended. Kept as one greyed stage for the verdict.
-          ['past', 'Written and defended', THEORY.verdict.toLowerCase(), ''],
-          S.afterRound ? ['here', 'Viva', 'second viva, on the changed parts', atViva()] : [S.done ? 'past' : 'here', 'Viva', S.done ? 'closed' : 'you are here', atViva()],
-          [S.afterRound ? 'past' : 'later', 'Defence round', S.afterRound ? 'run on the changed parts' : 'offered at the close, on the changed parts', at('round')],
-          ['later', 'Accepted in this viva', 'not recorded, not landed', at('accepted')],
-          ['later', 'Recorded on the issue', THEORY.record.date ? `from the viva of ${THEORY.record.date}` : THEORY.number ? `#${THEORY.number}, only when you say “post”` : 'a fixture: nothing to post to', at('recorded')],
-          ['later', 'Landed', THEORY.landed ? 'issue closed as completed' : 'only on your go-ahead', at('landed')],
+          S.afterRound ? ['here', 'Viva', 'Second viva, on the changed parts.', atViva()] : [S.done ? 'past' : 'here', 'Viva', S.done ? 'Closed.' : 'You are here.', atViva()],
+          [S.afterRound ? 'past' : 'later', 'Defence round', S.afterRound ? 'Run on the changed parts.' : 'Offered at the close, on the changed parts.', at('round')],
+          ['later', 'Accepted', 'Accepted in this viva. Not recorded, not landed.', at('accepted')],
+          ['later', 'Recorded', THEORY.record.date ? `Recorded on the issue by the viva of ${THEORY.record.date}.` : THEORY.number ? `Recorded on #${THEORY.number} only when you say “post”.` : 'A fixture: nothing to post to.', at('recorded')],
+          ['later', 'Landed', THEORY.landed ? 'Issue closed as completed.' : 'Lands only on your go-ahead.', at('landed')],
         ];
         const roundBtn = S.done && S.pieces.some((q) => q.wasStale) ? `<div style="text-align:right;margin-top:6px"><button data-round>${S.afterRound ? '← Back to the close' : 'Show the board after the defence round →'}</button></div>` : '';
-        return `<div class="d-track">${stages.map(([c, t, sub, toks]) => `<div class="d-stage ${c}"><div class="d-head"><span class="pip"></span><b>${t}</b></div><small>${esc(sub)}</small><div class="d-toks">${toks}</div></div>`).join('')}</div>${roundBtn}
-          <div class="d-law">Your word is law on the theory. On the settled design it changes nothing until you ask to record it.</div>`;
+        return `<div class="d-track">${stages.map(([c, t, tip, toks]) => `<div class="d-stage ${c}${toks ? ' has' : ''}" title="${esc(tip)}"><span class="pip"></span><b>${t}</b>${toks ? `<div class="d-toks">${toks}</div>` : ''}</div>`).join('<span class="d-leg"></span>')}</div>${roundBtn}`;
       }
       // What a move would reach, shown before it is sent (from candidate 1).
       function dReach(p) {
@@ -1033,7 +1025,7 @@
       function sourceBar() {
         const from = THEORY.fixture ? `fixture ${THEORY.ref}` : `issue #${THEORY.number}, from GitHub`;
         return `${THEORY.problems.length ? `<div class="warn">The body departs from the format: ${esc(THEORY.problems.join('; '))}. Pieces may be missing or misread.</div>` : ''}
-          <div class="row"><b>${esc(from)}</b><span>${live() ? 'Live: Claude replies from headless Claude Code, read-only.' : 'Rehearsal: Claude’s replies are canned placeholders.'} Nothing is posted or recorded.</span><span style="flex:1"></span><button data-restart title="Start the viva again">⟲ restart</button></div>`;
+          <div class="row"><b>${esc(from)}</b><span>${live() ? 'Live: Claude replies from headless Claude Code, read-only.' : 'Rehearsal: Claude’s replies are canned placeholders.'} Nothing is posted or recorded. Your word is law on the theory; on the settled design it changes nothing until you ask to record it.</span><span style="flex:1"></span><button data-restart title="Start the viva again">⟲ restart</button></div>`;
       }
 
       // ---------- Shelf: every theory issue by state. ----------
