@@ -120,7 +120,8 @@ Everything is laid out at build time and written as static SVG, so positions are
 | `text.ts` | Rough text widths and line wrapping for English and Chinese, since no fonts are measured at build time. |
 | `Astrolabe.astro` | The page, inside the wiki layout. The route in `src/pages/[...locale]/astrolabe.astro` only renders it. |
 | `Sky.astro`, `Tiers.astro`, `Brass.astro` | The three views. The sky is drawn by area, with the layout by constellation as data; the tiers are drawn once each way. |
-| `Backdrop.astro`, `backdrop.ts` | The night sky's decoration: specks, the engraved dial and the area glows, in their own SVG layer behind the map. The specks are merged into a few paths (`backdrop.ts`). |
+| `sky-svg.ts`, `glyph.ts`, `svg.ts` | The night sky drawn as SVG strings: its shared definitions, its decoration, its map layers and a star's glyph, on a small string helper. `SharedDefs.astro`, `Backdrop.astro`, `Sky.astro` and `Glyph.astro` render them, and Lectern's Shelf (`scripts/lectern/`) draws the same sky from them, so the two never drift. |
+| `Backdrop.astro`, `backdrop.ts` | The night sky's decoration: specks, the engraved dial and the area glows, in their own SVG layer behind the map (drawn by `backdropSvg` in `sky-svg.ts`). The specks are merged into a few paths (`backdrop.ts`). |
 | `Glyph.astro` | A star's glyph, shared by the views, the panel and the key. |
 | `Panels.astro` | One panel per star. Without JavaScript, `:target` shows the panel a star links to. |
 | `BrassPanels.astro`, `BrassKey.astro` | One panel per constellation, and how to read the dial, for the constellations view. |
@@ -141,7 +142,7 @@ Everything is laid out at build time and written as static SVG, so positions are
 
 The Astrolabe reads question data only through the questions module: `getQuestions()` and `questionGraph()` from `src/lib/questions`, and `getConstellations()`. Every graph fact (a star's place, steps out and roles, and the threads with their kinds) comes from `questionGraph()`, whose terms `docs/open-questions.md` defines. Which questions appear is decided in one place, `chartQuestions` in `chart.ts`: duplicates stay off the map (`withoutDuplicates`). Which cluster a question sits in, and the clusters' order, are decided in one place too, `clusterList` in `src/lib/questions/clusters.ts`, which the open questions page also reads. Interface strings live under `astrolabe` in `src/i18n/ui.ts`, in both languages; the Chinese name, 星盘, is that one string. Its Chinese terms are in `src/i18n/zh-terms.md`.
 
-The graph facts are tested in `src/lib/questions/graph.test.ts`, and cluster membership and order in `src/lib/questions/clusters.test.ts`. The layout logic is tested with `bun test` (`chart.test.ts`, `sky.test.ts`, `tiers.test.ts`, `brass.test.ts`, `backdrop.test.ts`, `viewbox.test.ts`, `motion.test.ts`, `fullscreen.test.ts`, `state.test.ts`); the page itself is checked by eye in the dev server.
+The graph facts are tested in `src/lib/questions/graph.test.ts`, and cluster membership and order in `src/lib/questions/clusters.test.ts`. The layout logic is tested with `bun test` (`chart.test.ts`, `sky.test.ts`, `tiers.test.ts`, `brass.test.ts`, `backdrop.test.ts`, `sky-svg.test.ts`, `viewbox.test.ts`, `motion.test.ts`, `fullscreen.test.ts`, `state.test.ts`); the page itself is checked by eye in the dev server.
 
 ## Keeping it fast
 
@@ -156,4 +157,4 @@ The night sky is one large SVG, so every repaint redraws all of it. A few rules 
 
 ## Art
 
-The designer ruled the Astrolabe interface decoration, so it is drawn as code: the star glyphs, threads, the area glows, the specks, the engraved dial and the brass instrument of the constellations view. The sky's decoration stays in `Backdrop.astro` all the same, so it is easy to find and change.
+The designer ruled the Astrolabe interface decoration, so it is drawn as code: the star glyphs, threads, the area glows, the specks, the engraved dial and the brass instrument of the constellations view. The sky's decoration stays in one function all the same, `backdropSvg` in `sky-svg.ts`, so it is easy to find and change.
