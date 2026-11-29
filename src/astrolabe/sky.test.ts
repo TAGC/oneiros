@@ -284,7 +284,9 @@ describe('the sky clustered by constellation', () => {
       for (const placed of layoutSkies(chart).constellations!.constellations) {
         const c = chart.constellations.find((x) => x.number === placed.number)!;
         const box = placed.label.box;
-        expect(box.x2 - box.x1).toBeGreaterThanOrEqual(textWidth(constellationFacts(c, t), 12));
+        // The box is built from rounded edges, so allow for float error.
+        const facts = textWidth(constellationFacts(c, t), 12);
+        expect(box.x2 - box.x1).toBeGreaterThanOrEqual(facts - 1e-9);
       }
     }
   });
