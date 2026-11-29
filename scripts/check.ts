@@ -315,6 +315,64 @@ function checkEditHistory(): Problem[] {
   return problems;
 }
 
+// ---------------------------------------------------------------- designer mentions
+
+const DESIGNER = { en: /designer/i, zh: /设计者|设计师/ };
+
+/** Pages that hold only undecided ideas, so they may name the designer anywhere. */
+const OPEN_PAGES: Record<string, string> = {
+  'parked-topics': 'Ideas flagged to discuss later; nothing on it is decided.',
+  'other-ideas': 'Ideas liked but not worked through; nothing on it is decided.',
+};
+
+/**
+ * Settled design never names the designer. A page may name them only in a
+ * section that holds an `[!ISSUE N]` marker, or on an open page.
+ */
+function checkDesignerMentions(): Problem[] {
+  const problems: Problem[] = [];
+  for (const locale of LOCALES) {
+    for (const file of files(WIKI_DIRS[locale], isPage)) {
+      const slug = file.replace(/^.*\//, '').replace(/\.mdx?$/, '');
+      if (slug in OPEN_PAGES) continue;
+      const lines = read(file).split('\n');
+      const sections: { start: number; end: number }[] = [];
+      lines.forEach((line, i) => {
+        if (i === 0 || /^#{2,6} /.test(line)) sections.push({ start: i, end: lines.length });
+        if (sections.length > 1)
+          sections[sections.length - 2].end = sections[sections.length - 1].start;
+      });
+      for (const { start, end } of sections) {
+        const body = lines.slice(start, end);
+        if (body.some((l) => /^> \[!ISSUE \d+\]/.test(l))) continue;
+        body.forEach((line, j) => {
+          const m = DESIGNER[locale].exec(line);
+          if (!m) return;
+          const col = m.index + 1;
+          problems.push({
+            where: `${file}:${start + j + 1}:${col}`,
+            message:
+              `names the designer in settled design: "${line.slice(Math.max(0, col - 30), col + 30).trim()}". ` +
+              'State the rule itself; name the designer only in a section with an [!ISSUE N] marker.',
+          });
+        });
+      }
+    }
+    for (const file of files(SHEET[locale], (f) => f.endsWith('.json'))) {
+      read(file)
+        .split('\n')
+        .forEach((line, i) => {
+          if (DESIGNER[locale].test(line))
+            problems.push({
+              where: `${file}:${i + 1}`,
+              message: 'sheet data names the designer; state the rule itself.',
+            });
+        });
+    }
+  }
+  return problems;
+}
+
 // ---------------------------------------------------------------- question markers
 
 /** Every page in both locales with its markers, for the question checks. */
@@ -513,6 +571,7 @@ const CHECKS: [string, () => Problem[] | Promise<Problem[]>][] = [
   ['Red links', checkRedLinks],
   ['English style', checkEnglishStyle],
   ['Edit history', checkEditHistory],
+  ['Designer mentions', checkDesignerMentions],
   ['Chinese page parity', checkPageParity],
   ['Chinese sheet parity', checkSheetParity],
   ['Chinese terms', checkChineseTerms],
