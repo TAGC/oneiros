@@ -318,7 +318,7 @@
       .d-toks .d-chip[data-view] { cursor: pointer; }
       .d-toks .d-chip[data-view]:hover { background: var(--soft); }
       .d-chip.viewing { outline: 2px solid var(--link); outline-offset: 1px; }
-      .d-past { background: color-mix(in srgb, var(--link) 12%, transparent); border: 1px solid var(--link); padding: 8px 12px; border-radius: var(--radius); display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; font-size: 0.92rem; }
+      .d-past { background: color-mix(in srgb, var(--link) 12%, transparent); border: 1px solid var(--link); padding: 5px 6px 5px 14px; border-radius: var(--radius); display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; font-size: 0.92rem; }
       .d-past button { margin-left: auto; border: 1px solid var(--link); background: var(--page); border-radius: 99px; padding: 3px 12px; }
       .d-stmt.ro, .d-stmt.ro:hover { cursor: text; background: transparent; }
       .d-chip .nd { color: var(--mute); font-size: 0.72rem; margin-left: 4px; }
@@ -385,6 +385,8 @@
         body:has(#app .d-wrap.desk) > #app > .band { flex: none; }
         body:has(#app .d-wrap.desk) > .replay { position: static; flex: none; }
         .d-wrap.desk { flex: 1; min-height: 0; width: 100%; box-sizing: border-box; padding-bottom: 12px; grid-template-rows: auto minmax(0, 1fr); }
+        /* Reading a past piece: its slim strip takes its own height, the cards the rest. */
+        .d-wrap.desk:has(> .d-past) { grid-template-rows: auto auto minmax(0, 1fr); }
         .d-wrap.desk .d-main { min-height: 0; align-items: stretch; grid-template-rows: minmax(0, 1fr); }
         .d-wrap.desk .d-main > div { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
         .d-wrap.desk .d-main > div:last-child { display: flex; flex-direction: column; }
