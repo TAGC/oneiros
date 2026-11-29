@@ -118,6 +118,7 @@ The theory is defended like a thesis before the designer ever sees it.
   - **Ask:** a question or "walk me through a case". Nothing changes.
   - **Challenge:** "this is wrong because". Claude checks the pages and replies once, then the designer rules.
   - **Correct the evidence:** "that page is wrong" or "I have changed my mind". A change to the settled design, not an attack on the theory.
+  - **Reword:** "say it like this". The designer's words replace one statement of the piece, credited; the claim stays the same. Claude checks it does. The piece stays open for a ruling.
   - **Amend:** "make it X instead". The designer's words go in, credited.
   - **Lean:** a preference. It decides nothing.
   - **Refute:** "it does not work like that". The piece is struck, with the designer's reason.
