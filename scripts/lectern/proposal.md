@@ -108,47 +108,52 @@ LECTERN  Question map  ✧#NN2  maps #NN <question title>
 
 ### Viva desk
 
-The sitting. A rail of pieces across the top, the current piece in the middle, Claude's reply below it, the move keys at the bottom. Only the current piece takes moves.
+The sitting. A rail of pieces across the top. On the left, the current piece as a sheet: its title, its numbered statements, its evidence lines. A **ruler** marks what the next move is aimed at: the whole piece (the title and every statement in one band), one statement, or one evidence line. Aiming never changes a row's height. At the foot of the sheet, the **aim strip** holds the moves on a line and the **bench** the rulings on the whole piece. On the right, the exchange with Claude, in order. Only the current piece takes moves.
 
 ```
-LECTERN  Viva  ✧#NN1 <Fixture theory A>   27 Nov            piece 3 of 7
+LECTERN  Viva  ✧#NN1 <Fixture theory A>                         piece 3 of 7
 ==============================================================================
  T1 ● accepted   R1 ◆ amended   R2 ▶ now   #NN ○   #NN ◌ stale   #NN ○   ⚔1 ○
 ------------------------------------------------------------------------------
- R2  <rule text, in Glossary terms>
-   ✔ from      <page> (Tenet)  "<quoted line>"
-   🔗 needs     R1 (amended by the designer, piece 2)
-   ⚠ stretches <page> (Tenet)  <how>
-   ⚔ <strongest open objection> · author: <last answer>
-   ➡️ Pick: accept R2 at Notion.
-
- CLAUDE  re your challenge
-   ✔ <page> agrees: "<quoted line>"
-   ✘ <page> clashes: "<quoted line>"
-   Rebuttal: <one reply, with quote or scenario>
-   Reach: framing. Stale now: #NN (built on R2's old wording).
-   Replied once. Your ruling: amend, refute, correct the evidence, or let it
-   stand.
+ NEW RULE · R2 · PIECE 3 OF 7             │ EXCHANGE ON R2
+ S1  <first statement>                    │ YOU · ASK · PRESS
+▌S2  <second statement>                   │   aimed at Statement 2
+▌   ASK press  on statement 2             │   "<the designer's question>"
+▌   <your words, kept bare>_              │ CLAUDE
+▌   ⏎ send  ⇧⏎ new line  esc drop        │   ✔ <page> (Tenet): "<quoted line>"
+ EVIDENCE                                 │   ❓ not said: <a step no page gives>
+   ✔ from      <page> (Tenet) "<line>"    │ ┌ OFFER · REWORD S2
+   🔗 needs     R1                         │ │ "<Claude's wording for S2>"
+   ⚠ stretches <page> (Tenet) <how>       │ │ Claude's words, not yours yet. t take
+ ↑↓ or jk slide the ruler · click drops it · 0 or esc lifts it to the whole piece
 ------------------------------------------------------------------------------
- EXAMINE  [a] ask  [c] challenge
- FIX      [w] reword  [e] correct the evidence   (aim at a statement or line)
- RULE     [m] amend  [l] lean  [x] refute  [y] accept  [p] park
- Your words: ________________________________________________   [enter] send
-                                                     ● Claude is listening
+ on S2                  [a] ask press  [c] challenge  [w] reword  ·e· correct the evidence
+                        [t] take Claude's offer
+ rulings on all of R2   [m] amend  [l] lean  [x] refute  [y] accept  [p] park
+                                                       ● Claude is listening
 ```
 
-Rail glyphs: ● accepted, ◆ amended, ✕ refuted, ○ to come, ◌ stale, ‒ moot, ⏸ parked.
+Rail glyphs: ● accepted, ◆ amended, ✕ refuted, ○ to come, ◌ stale, ‒ moot, ⏸ parked. A move that does not fit the aimed line stays in the strip, dimmed (`·e·`), with the reason as its tooltip.
 
-**Accept** first lists what comes with it, then asks how sure:
+**Keys.** ↑ ↓ or j k slide the ruler, a click drops it, 0 lifts it to the whole piece. On a line: a ask, c challenge, w reword, e correct the evidence, t take Claude's offer. On the whole piece: m amend, l lean, x refute, y accept, p park. Enter sends, Shift+Enter is a new line. Esc backs out one level: the slip (the aim stays), then the ruler to the whole piece.
+
+**Words in place.** No box for words until a move is chosen. Ask and challenge open a slip under the aimed line. Reword turns the statement into a diff: the old line struck, a new line under it, prefilled. Correct the evidence strikes the line and opens a slip for the reason. Amend, lean and refute open a slip above the strip, saying what would go stale or moot; park acts at once. Words with no claim in them ("yes", "do it", "reword it") on an amend, a refutation or a reword stop before they are sent: "This would record "<words>" bare." Enter again sends them anyway.
+
+**Offers.** When Claude proposes new wording for one statement, its reply carries a line `Offer S<n>: "<words>"`, shown as an offer card in the exchange. t or a click opens the reword with those words, still editable: they become the designer's only when sent. A reword of the statement retires older offers on it.
+
+**After a challenge** a ribbon "Rule on R2" sits over the sheet, the strip goes, and the bench holds only the rulings: amend, refute, correct the evidence (then aim at the line it knocks out), let it stand.
+
+**Accept** turns the bench into the four confidences, none lit, with what accepting also accepts listed above them:
 
 ```
-┌ Accept #NN
-│ This also accepts:
-│   🔗 needs R1          (already accepted)
-│   ✘ overturns <page> (Tenet): "<quoted line>"
-│ How sure?   ( ) Notion   (•) Tenet   ( ) Certainty   ( ) Dogma
-│ [esc] cancel                                   [enter] accept at Tenet
+ ACCEPT #NN  Accepting it also accepts:                         esc cancel
+   🔗 needs R1          (accepted)
+   ✘ overturns <page> (Tenet): "<quoted line>"
+------------------------------------------------------------------------------
+ how sure?   [1] Notion  [2] Tenet  [3] Certainty  [4] Dogma      ⏎ accept
 ```
+
+1 to 4 lights one; Enter does nothing until one is lit. Claude's pick, if any, is grey text beside them, never lit.
 
 On a stale piece the accept key is greyed, with "stale: one more defence round first", and the piece carries the banner "Re-expressed by Claude. Not examined."
 
