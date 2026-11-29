@@ -1418,11 +1418,20 @@
         act(S.move, words);
       }
 
-      // Hovering a card lights its asterism, and hovering an asterism lights its card.
-      document.addEventListener('mouseover', (e) => {
-        const k = e.target.closest?.('[data-k]')?.dataset.k ?? null;
+      // Hovering a card lights its asterism, and hovering an asterism lights its card. An asterism
+      // has empty sky between its name, hub and spokes: crossing it keeps the light for a moment,
+      // so it does not flicker. Pointing at another asterism or card lights that one at once.
+      let hotKey = null, unlight = 0;
+      const light = (k) => {
+        clearTimeout(unlight); unlight = 0;
+        hotKey = k;
         document.querySelector('.sh-sky')?.classList.toggle('hovering', !!k);
         document.querySelectorAll('[data-k]').forEach((el) => el.classList.toggle('hot', el.dataset.k === k));
+      };
+      document.addEventListener('mouseover', (e) => {
+        const k = e.target.closest?.('[data-k]')?.dataset.k ?? null;
+        if (k) light(k);
+        else if (hotKey && !unlight) unlight = setTimeout(() => light(null), 250);
       });
 
       document.addEventListener('click', (e) => {
