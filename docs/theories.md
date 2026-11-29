@@ -29,6 +29,14 @@ Every new rule and every answer says what it rests on. One line each:
 
 **Marks.** The sign before each word is its mark. A theory's issue and a viva use the marks so a bill can be read at a glance, always with the word beside them. Two more: ❓ for an Open or something not said yet, and ⚔ for a standing attack or an open objection. In a viva the same marks go on fact-checks: ✔ the pages agree, ✘ the pages clash, ⚠ a stretch or a cost, ❓ no page says, and ➡️ for the pick. Question issues do not use marks: their text renders on the wiki.
 
+## How it plays
+
+Source lines are the **evidence**: why a piece is true. **How it plays** is the **example**: what the piece means, as one worked moment from the player's side. Every held claim, rule and candidate answer carries one, and a theory has one for the whole account.
+
+- Concrete: a named emotion, a named thing (a bead, a memory, a spell) and numbers wherever the piece turns on an amount. Two or three short sentences.
+- Glossary terms only, used as their pages define them. It shows the piece and nothing more: no step the piece and its source lines do not give.
+- It cites nothing, so no quote check covers it. The examiners check it instead: an example that the piece does not give, or whose sums do not add up, is a flaw in the piece and is attacked like one.
+
 ## Writing and judging
 
 A theory comes in by one of two ways:
@@ -168,7 +176,7 @@ What the body looks like, so the plan can be checked by eye:
 - A theory: `## The theory` (with `### The designer's words` and `### Claude's write-up` in a hunch run), `## How it plays`, `## New terms`, `## New rules` (each "None." when empty), `## Answers`, `## Opens`, `## Open objections`, `## Weaknesses`, `## The author's closing judgement`.
 - A map: `## The designer's words` in a hunch run, `## What held`, `## New terms` when it has any, `## Rules`, `## Candidate answers`, `## Open objections`, `## The author's closing judgement`, `## Opens`.
 - Then `## Rulings`, the folded Defence and Judging sections, and the last line.
-- Pieces: `- **H1.** <claim>`, `- **R1.** <rule>` with `*Why:*`, `- **_<term>_.** <definition>` with `*Why no existing term fits:*`, `- [ ] **#182** <title>` with `*Answer:*`, `- [ ] **A1. <name>.** <what it says>` with `*Proposed by:*`, `*How it plays:*`, its source lines, `*Gains:*` and `*Costs in play:*`. Source lines sit beneath as `- ✔ *from* <page> (<status>): <quote>`.
+- Pieces: `- **H1.** <claim>` with `*How it plays:*`, `- **R1.** <rule>` with `*How it plays:*` and `*Why:*`, `- **_<term>_.** <definition>` with `*Why no existing term fits:*`, `- [ ] **#182** <title>` with `*Answer:*`, `- [ ] **A1. <name>.** <what it says>` with `*Proposed by:*`, `*How it plays:*`, its source lines, `*Gains:*` and `*Costs in play:*`. Source lines sit beneath as `- ✔ *from* <page> (<status>): <quote>`.
 - An open objection: `- ⚔ **Against A1: <title>.** *(<examiner, round>)* <proof>`, with `*Author, conceded:*` or `*Author, rebutted:*` beneath. An Open: `- ❓ <text>`. A ruling: `- "<the designer's words>" *(<where>)*`, with at most two `*Claude's reading:*` lines.
 - A viva's marks: a ticked answer or reading is `[x]`; a struck piece is wrapped in `~~`.
 

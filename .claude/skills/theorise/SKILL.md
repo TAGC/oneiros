@@ -95,7 +95,7 @@ Every theory has the same shape, 900 words at most:
 - **The theory:** the account in a few plain sentences.
 - **How it plays:** one or two concrete moments from the player's side.
 - **New terms:** each word the theory coins, one per bullet as "**_<term>_.** <definition>": the term in italics, then a one-sentence definition that links every Glossary term it uses. Beneath it, "*Why no existing term fits:* …". "None" if none.
-- **New rules:** each rule the theory adds, numbered R1, R2 and so on, with its source lines and a *why* line: why the design is simpler with it than without. "None" if none. Give each part the designer could accept or strike on its own a number of its own; never bundle separable clauses under one rule. Everywhere else, including a question map, cite a rule by its number.
+- **New rules:** each rule the theory adds, numbered R1, R2 and so on, with a *how it plays* line (the rule's own worked moment, as `docs/theories.md` defines it), its source lines and a *why* line: why the design is simpler with it than without. "None" if none. Give each part the designer could accept or strike on its own a number of its own; never bundle separable clauses under one rule. Everywhere else, including a question map, cite a rule by its number.
 - **Answers:** each question or conflict it would settle, by issue number, with the answer in a line or two and its source lines. Only questions the theory truly settles; no answers stapled on. An answer to part of a question says which part.
 - **Opens:** new questions the theory would raise.
 - **Weaknesses:** at least three, honest, each with a mitigation.
@@ -154,7 +154,7 @@ The theory is defended like a thesis: examiners attack it, the author answers, a
 
 **Examiners.** Three sub-agents, one lens each, on different models where possible, and on cheaper models than the chair's. Each reads the brief and the submitted theory, and may read the repo. They report attacks only and fix nothing.
 
-- **Canon:** the theory against the settled design. A source line that is false, a settled rule it breaks without an *overturns* line, a Glossary term misused, an answer that does not answer its question.
+- **Canon:** the theory against the settled design. A source line that is false, a settled rule it breaks without an *overturns* line, a Glossary term misused, an answer that does not answer its question, a *how it plays* line that its piece does not give or whose sums do not add up.
 - **Exploiter:** a player trying to break or abuse the rules. A loop with no end, a free gain, a mechanic made pointless, a moment that is unreadable or no fun.
 - **Occam:** what can be cut. A new rule or term the answers do not need, a simpler reading of the settled rules that gives the same answers, an answer bought at too high a cost. When the theory is a rival of an open theory, Occam also reads that theory and attacks whichever answer costs more for the same question, with proof.
 
@@ -239,8 +239,8 @@ A **question map** uses the same issue and label, with a different body:
 
 - the first line says it is a question map, names the question it maps, and says the settled pages do not decide it;
 - the same legend line and the same marks as a theory;
-- **What held:** the claims that held against every examiner, one per bullet, numbered "**H1.** …", "**H2.** …", each with its source lines. Give each claim the designer could accept or challenge on its own a number of its own, as with rules. Rules and readings that rest on one cite it by its number;
-- **Rules:** each new rule a reading needs, stated once as "**R1.** …" with its source lines, as under New rules in step 3. "None" if none. A rule no reading needs is cut, or becomes a question under Opens. Readings and objections cite a rule by its number only;
+- **What held:** the claims that held against every examiner, one per bullet, numbered "**H1.** …", "**H2.** …", each with a *How it plays* line beneath it, then its source lines. Give each claim the designer could accept or challenge on its own a number of its own, as with rules. Rules and readings that rest on one cite it by its number;
+- **Rules:** each new rule a reading needs, stated once as "**R1.** …" with its *How it plays* line and source lines, as under New rules in step 3. "None" if none. A rule no reading needs is cut, or becomes a question under Opens. Readings and objections cite a rule by its number only;
 - **Candidate answers:** one task-list checkbox per reading, numbered A1, A2 and so on ("- [ ] **A1. <its name>.**"), each with what it says in a line or two, how it plays, and its full bill on the same terms as the others: overturns, stretches, new rules (by number) or terms it needs, and what it costs or gains in play. Say who proposed each reading: a theorycrafter, or an examiner and in which round;
 - the author's closing judgement;
 - Opens, then the folded Defence and Judging sections as usual;
