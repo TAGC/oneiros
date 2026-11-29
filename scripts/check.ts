@@ -280,6 +280,41 @@ function checkEnglishStyle(): Problem[] {
   return problems;
 }
 
+// ---------------------------------------------------------------- edit history
+
+/** Phrases that report an edit to the wiki instead of stating the design. */
+const EDIT_HISTORY = {
+  en: /\b(?:is|are|was|were|has been|have been|now) (?:dropped|removed|deleted|cut)(?![-\w])/gi,
+  zh: /已(?:删去|删除|移除|去掉|删掉)/g,
+};
+
+function checkEditHistory(): Problem[] {
+  const problems: Problem[] = [];
+  for (const locale of LOCALES) {
+    const targets = [
+      ...files(WIKI_DIRS[locale], isPage),
+      ...files(SHEET[locale], (f) => f.endsWith('.json')),
+    ];
+    for (const file of targets) {
+      read(file)
+        .split('\n')
+        .forEach((line, i) => {
+          for (const m of line.matchAll(EDIT_HISTORY[locale])) {
+            const col = (m.index ?? 0) + 1;
+            const from = Math.max(0, col - 30);
+            problems.push({
+              where: `${file}:${i + 1}:${col}`,
+              message:
+                `edit history "${m[0]}": "${line.slice(from, col + 30).trim()}". ` +
+                'State the current design only; record what changed in the commit and the issue answer comment.',
+            });
+          }
+        });
+    }
+  }
+  return problems;
+}
+
 // ---------------------------------------------------------------- question markers
 
 /** Every page in both locales with its markers, for the question checks. */
@@ -477,6 +512,7 @@ const CHECKS: [string, () => Problem[] | Promise<Problem[]>][] = [
   ['Section links', checkSectionLinks],
   ['Red links', checkRedLinks],
   ['English style', checkEnglishStyle],
+  ['Edit history', checkEditHistory],
   ['Chinese page parity', checkPageParity],
   ['Chinese sheet parity', checkSheetParity],
   ['Chinese terms', checkChineseTerms],
