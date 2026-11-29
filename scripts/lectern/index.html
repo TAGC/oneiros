@@ -370,6 +370,21 @@
       .d-calls { font-size: 0.9rem; }
       .d-calls .row { display: grid; grid-template-columns: 6.5em 1fr 1fr; gap: 8px; padding: 3px 0; border-bottom: 1px solid var(--line); }
       @media (max-width: 900px) { .d-main, .d-bench { grid-template-columns: 1fr; } }
+      /* Side by side, the desk fills the window and the page stays put. The source strip takes its own
+         height at the foot; the piece column scrolls on its own; the exchange takes the height the moves leave. */
+      @media (min-width: 901px) {
+        body:has(#app .d-wrap.desk) { height: 100dvh; display: flex; flex-direction: column; padding-bottom: 0; }
+        body:has(#app .d-wrap.desk) > #app { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+        body:has(#app .d-wrap.desk) > #app > .band { flex: none; }
+        body:has(#app .d-wrap.desk) > .replay { position: static; flex: none; }
+        .d-wrap.desk { flex: 1; min-height: 0; width: 100%; box-sizing: border-box; padding-bottom: 12px; grid-template-rows: auto minmax(0, 1fr); }
+        .d-wrap.desk .d-main { min-height: 0; align-items: stretch; grid-template-rows: minmax(0, 1fr); }
+        .d-wrap.desk .d-main > div { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+        .d-wrap.desk .d-main > div:last-child { display: flex; flex-direction: column; }
+        .d-wrap.desk .d-main > div:last-child > * { flex: none; }
+        .d-wrap.desk .d-main > div:last-child > .d-card:first-child { flex: 1 0 200px; min-height: 200px; display: flex; flex-direction: column; }
+        .d-wrap.desk .d-ex { flex: 1; min-height: 0; max-height: none; align-content: start; }
+      }
     </style>
   </head>
   <body>
@@ -969,7 +984,7 @@
         if (S.done) return band() + `<div class="d-wrap">${dTrack()}</div>` + closeView() + (S.pieces.some((q) => q.pick) ? `<div class="d-wrap" style="max-width:900px;padding-top:0">${dCalls()}</div>` : '');
         const p = cur();
         const pick = isDone(p) || !p.pick ? '' : `<div class="d-pick">➡️ <b>Pick:</b> ${esc(p.pick.text)} <span class="mute">A suggestion. Nothing is selected for you.</span></div>`;
-        return band() + `<div class="d-wrap">${dTrack()}
+        return band() + `<div class="d-wrap desk">${dTrack()}
           <div class="d-main"><div>
             <div class="d-card"><div class="d-kicker">${KIND_LABEL[p.kind]} · ${esc(p.id)} · piece ${S.cur + 1} of ${S.pieces.length}</div>
               ${p.title ? `<h2>${esc(p.title)}</h2>` : ''}${dStatements(p)}${pick}</div>
