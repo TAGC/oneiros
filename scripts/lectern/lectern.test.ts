@@ -776,6 +776,21 @@ describe('live replies', () => {
     expect(posts.map((p) => p.url)).toEqual(['api/sky', 'api/theories']);
   });
 
+  test("opening a viva starts Claude's conversation again, and takes no move till then", async () => {
+    let answer!: (d: unknown) => void;
+    restarted = new Promise((r) => (answer = r));
+    reply = issue;
+    const opened = api.go('example');
+    await settle();
+    expect(posts.map((p) => p.url)).toEqual(['api/issue/example', 'api/viva/example/restart']);
+    expect(api.S.waiting).toBe(true);
+    api.act('ask', 'too soon');
+    expect(moves()).toHaveLength(0);
+    answer({ ok: true });
+    await opened;
+    expect(api.S.waiting).toBe(false);
+  });
+
   test('a restart the server refused says so', async () => {
     restarted = Promise.resolve({ error: 'wrong host' });
     api.restart();

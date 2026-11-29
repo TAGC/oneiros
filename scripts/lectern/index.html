@@ -1133,10 +1133,12 @@
           .catch((e) => { SHELF = { error: e.message }; render(); });
       }
       let LOAD_ERROR = null;
+      // Opening a viva, a reload included, starts it from the first piece; live, Claude's conversation
+      // starts again with it, so Claude never remembers moves the page has forgotten.
       function loadIssue(ref) {
         THEORY = null; LOAD_ERROR = null; render();
         return fetch(`api/issue/${encodeURIComponent(ref)}`).then((r) => r.json())
-          .then((d) => { if (d.error) LOAD_ERROR = d.error; else load(d); render(); })
+          .then((d) => { if (d.error) { LOAD_ERROR = d.error; return render(); } load(d); return restart(); })
           .catch((e) => { LOAD_ERROR = e.message; render(); });
       }
       // Forget the viva's Claude conversation on the server: { ok } or { error }.

@@ -2,7 +2,7 @@
 
 Claude's proposal, synthesised from an arena of three independent proposals (notes at the end). Mostly built: the Shelf, the viva desk, the question map, the Close view's draft, and live replies from headless Claude Code. What is left:
 
-- **Sitting log:** `.viva/<issue>.jsonl` (section 2). Moves live in the page's memory, so a reload loses them, though not Claude's conversation.
+- **Sitting log:** `.viva/<issue>.jsonl` (section 2). Moves live in the page's memory, so a reload loses them; Claude's conversation starts again with the page, so the two never disagree. Once the log exists, a reload should resume both from it instead.
 - **Posting the record:** `draft` and `verify` (section 4, "Close and record"). The Close view shows a draft; Claude still posts with `gh` in chat.
 - **The small sky** (section 3, Bill), last and optional.
 - **The vocabulary test:** interface labels in one strings file, with a test against game terms used as process words (section 2, Code).
