@@ -354,6 +354,8 @@
       q.q { quotes: '“' '”'; font-family: var(--serif); font-size: 1.08em; color: var(--ink); }
       /* A cited passage: on its own lines, indented behind a bar, greyed. */
       .bq { margin: 4px 0 6px 2px; padding: 1px 0 1px 10px; border-left: 3px solid var(--line); color: var(--mute); font-family: var(--serif); font-size: 1.05em; }
+      .bq .src { display: block; margin-top: 2px; font-family: var(--sans); font-size: 0.82em; }
+      .bq .src::before { content: '– '; }
       .d-who { font-family: var(--mono); font-size: 0.7rem; letter-spacing: 0.08em; color: var(--mute); display: block; }
       .d-bench { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
       .d-rival { border: 1px solid var(--line); border-radius: var(--radius); padding: 8px 10px; font-size: 0.86rem; background: var(--page); display: grid; gap: 4px; align-content: start; }
@@ -660,7 +662,10 @@
         .replace(/\[([^\]]+)\]\((https:\/\/[^\s)]+)\)/g, (all, text, url) => url.startsWith(WIKI) ? `<a href="${url}" target="_blank" rel="noopener">${text}</a>` : all)
         .replace(/`([^`]+)`/g, '<code>$1</code>')
         .replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>')
-        .replace(/(^|[^*\w])\*([^*\s][^*]*?)\*(?![*\w])/g, '$1<i>$2</i>');
+        .replace(/(^|[^*\w])\*([^*\s][^*]*?)\*(?![*\w])/g, '$1<i>$2</i>')
+        // A passage's source, "Page (Status):" just before it, moves under it, after a dash (CSS).
+        .replace(/(<a [^>]*>[^<]+<\/a>|[A-Z][\w'’ -]*?) \(([A-Z][a-z]+)\):\s*<blockquote class="bq">([\s\S]*?)<\/blockquote>/g,
+          (all, page, status, text) => `<blockquote class="bq">${text}<span class="src">${page} (${status})</span></blockquote>`);
       const WORD = { from: 'from', stretches: 'stretches', needs: 'needs', overturns: 'overturns', open: 'not said', attack: 'attack' };
       const lineHtml = (l) => `<div class="ln"><span class="mk">${MARK[l.word]}</span><span class="wd">${WORD[l.word]}</span><span>${l.ref ? `<span class="ref">${esc(l.ref)}</span>` : ''}<span class="q">${esc(l.text)}</span></span></div>`;
       function sortedLines(p) {

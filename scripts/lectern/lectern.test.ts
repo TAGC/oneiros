@@ -976,7 +976,20 @@ describe('live replies', () => {
     api.act('ask', 'quote ask');
     await settle();
     expect(check()).toContain(
-      'Coherence (Tenet): <blockquote class="bq">A will\'s maximum is the material of every memory and belief it holds.</blockquote> Next.',
+      '✔ <blockquote class="bq">A will\'s maximum is the material of every memory and belief it holds.<span class="src">Coherence (Tenet)</span></blockquote> Next.',
+    );
+  });
+
+  test("a passage's linked source moves under it", async () => {
+    reply = {
+      lines: [
+        '✔ It caps force. [Force](https://tagc.github.io/oneiros/wiki/force/) (Tenet): "A will\'s total force is capped by its maximum Coherence."',
+      ],
+    };
+    api.act('ask', 'source ask');
+    await settle();
+    expect(check()).toContain(
+      '✔ It caps force. <blockquote class="bq">A will\'s total force is capped by its maximum Coherence.<span class="src"><a href="https://tagc.github.io/oneiros/wiki/force/" target="_blank" rel="noopener">Force</a> (Tenet)</span></blockquote>',
     );
   });
 
