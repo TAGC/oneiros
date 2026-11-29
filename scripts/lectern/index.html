@@ -148,6 +148,15 @@
       .sh-sky.hovering .sh-ast.hot .spoke { opacity: 0.8; }
       .sh-sky.hovering .sh-ast.hot .hub { filter: drop-shadow(0 0 4px var(--ast)); }
       @media (max-width: 900px) { .sh-cols { grid-template-columns: 1fr; } .sh-cols .sh-skycol { position: static; } }
+      /* Side by side, the Shelf fills the window and the page stays put: the list scrolls on its own. */
+      @media (min-width: 901px) {
+        #app:has(> .shelf.cols) { height: 100dvh; display: flex; flex-direction: column; }
+        #app:has(> .shelf.cols) > .band { flex: none; }
+        .shelf.cols { flex: 1; min-height: 0; width: 100%; padding-bottom: 18px; display: flex; flex-direction: column; box-sizing: border-box; }
+        .shelf.cols .sh-cols { flex: 1; min-height: 0; grid-template-rows: minmax(0, 1fr); }
+        .sh-cols .sh-list { height: 100%; overflow-y: auto; overscroll-behavior: contain; padding-right: 8px; }
+        .sh-cols .sh-sky > svg { max-height: calc(100dvh - 150px); }
+      }
       .sh-sky text.sh-name, .sh-sky text.sh-sub, .sh-sky .sh-link text, .sh-sky text.sh-row { font-family: var(--sans); }
       .sh-ast { --ast: #c3c6e8; }
       .sh-ast.promising { --ast: #b4adff; }
