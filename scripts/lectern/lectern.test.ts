@@ -48,6 +48,7 @@ interface State {
   waiting: boolean;
   move: string | null;
   view: number | null;
+  log: { piece: string; move: string; words: string | null; aim?: string }[];
 }
 /** An issue as the server sends it to the page. */
 type Issue = PageIssue & {
