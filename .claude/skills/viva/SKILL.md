@@ -56,6 +56,8 @@ Fact-check everything the designer says, whatever the move. Before you act on a 
 - **Accept.** The piece is accepted. Ask how sure the designer is, on the page-status scale: Notion, Tenet, Certainty or Dogma. Accepting an answer accepts every rule it *needs* and every *overturns* line under it; say so before taking the yes.
 - **Park.** Leave the piece open and move on.
 
+A reply to Claude, in Lectern, is not a move: it corrects what Claude said, rules on nothing and is not recorded.
+
 **Rulings.** Whatever the designer says that rules on the theory (an amendment, a refutation's reason, a clarification, an answer to a question) is a ruling. Record every ruling the same way, in chat, on the issue and in any brief:
 
 - The designer's words, quoted exactly and bare. Nothing added inside the quote, and no paraphrase standing in for it.

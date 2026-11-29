@@ -134,11 +134,13 @@ LECTERN  Viva  ✧#NN1 <Fixture theory A>                         piece 3 of 7
 
 Rail glyphs: ● accepted, ◆ amended, ✕ refuted, ○ to come, ◌ stale, ‒ moot, ⏸ parked. A move that does not fit the aimed line stays in the strip, dimmed (`·e·`), with the reason as its tooltip.
 
-**Keys.** ↑ ↓ or j k slide the ruler, a click drops it, 0 lifts it to the whole piece. On a line: a ask, c challenge, w reword, e correct the evidence, t take Claude's offer. On the whole piece: m amend, l lean, x refute, y accept, p park. Enter sends, Shift+Enter is a new line. Esc backs out one level: the slip (the aim stays), then the ruler to the whole piece.
+**Keys.** ↑ ↓ or j k slide the ruler, a click drops it, 0 lifts it to the whole piece. On a line: a ask, c challenge, w reword, e correct the evidence, t take Claude's offer. On the whole piece: m amend, l lean, x refute, y accept, p park. r replies to Claude. Enter sends, Shift+Enter is a new line. Esc backs out one level: the slip (the aim stays), then the ruler to the whole piece.
 
 **Words in place.** No box for words until a move is chosen. Ask and challenge open a slip under the aimed line. Reword turns the statement into a diff: the old line struck, a new line under it, prefilled. Correct the evidence strikes the line and opens a slip for the reason. Amend, lean and refute open a slip above the strip, saying what would go stale or moot; park acts at once. Words with no claim in them ("yes", "do it", "reword it") on an amend, a refutation or a reword stop before they are sent: "This would record "<words>" bare." Enter again sends them anyway.
 
 **Offers.** When Claude proposes new wording for one statement, its reply carries a line `Offer S<n>: "<words>"`, shown as an offer card in the exchange. t or a click opens the reword with those words, still editable: they become the designer's only when sent. A reword of the statement retires older offers on it.
+
+**Replies to Claude.** r, or the reply link on one of Claude's answers, opens a slip at the foot of the exchange: "reply to Claude", on the answer it replies to. It corrects what Claude said (a misquote, a wrong page, a misread). It is not a move: the piece, a challenge waiting for a ruling, the aim and the offers stay as they are, and it never reaches the issue. When Claude was wrong, its answer begins "Corrected.": the answer it corrects is struck and dimmed, "corrected below". The sitting log keeps replies, so a reload replays them.
 
 **After a challenge** a ribbon "Rule on R2" sits over the sheet, the strip goes, and the bench holds only the rulings: amend, refute, correct the evidence (then aim at the line it knocks out), let it stand.
 
