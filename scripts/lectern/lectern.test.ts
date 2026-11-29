@@ -1,10 +1,14 @@
 // Runs the page script under a minimal DOM stub, with no server: the pieces as the server reads
-// them (pieces.ts), a viva through every move, free play from every point of it, the Shelf, and
-// the live and canned replies.
+// them (pieces.ts), the sky the Shelf draws on (sky.ts), a viva through every move, free play from
+// every point of it, the Shelf, and the live and canned replies.
 import { beforeEach, describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
+import { chartQuestions } from '../../src/astrolabe/chart';
+import { layoutSky } from '../../src/astrolabe/sky';
+import { type Question, questionGraph } from '../../src/lib/questions';
 import type { IssueText } from '../../src/lib/theories/theory-format';
 import { type PageIssue, type PageLine, type PagePiece, readFixture, readIssue } from './pieces';
+import { SKY_WIDTH, skyFrom } from './sky';
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
 const html = read('./index.html');
@@ -466,6 +470,49 @@ describe('the Shelf', () => {
     const sh = check();
     expect(sh).toContain('The shelf is empty');
     expect(sh).not.toMatch(/fixtures/);
+  });
+});
+
+describe('the sky, as the server lays it out', () => {
+  const question = (number: number, more: Partial<Question> = {}): Question => ({
+    number,
+    url: `https://github.com/TAGC/oneiros/issues/${number}`,
+    kind: 'open',
+    area: number % 2 ? 'Beliefs' : 'Memory',
+    state: 'open',
+    status: 'open',
+    title: { en: `Question ${number}?` },
+    text: { en: 'English.' },
+    properties: {},
+    blockedBy: [],
+    underminedBy: [],
+    ...more,
+  });
+  const list = [1, 2, 3, 4, 5].map((n) => question(n));
+  list[2] = question(3, { state: 'closed', status: 'decided', blockedBy: [1] });
+  list[3] = question(4, { kind: 'conflict' });
+
+  test("every star sits where the Astrolabe's night sky puts it, scaled to the page", () => {
+    const sky = skyFrom(list);
+    const astrolabe = layoutSky(chartQuestions(list, questionGraph(list), 'en'));
+    const k = SKY_WIDTH / astrolabe.width;
+    expect(sky.width).toBe(SKY_WIDTH);
+    expect(sky.by).toBe('areas');
+    expect(sky.stars.map((s) => s.number).sort()).toEqual([1, 2, 3, 4, 5]);
+    for (const s of sky.stars) {
+      const at = astrolabe.stars.find((a) => a.number === s.number)!;
+      expect(s.x).toBeCloseTo(at.x * k, 0);
+      expect(s.y).toBeCloseTo(at.y * k, 0);
+      expect(s.y).toBeLessThanOrEqual(sky.height);
+    }
+    const by = (n: number) => sky.stars.find((s) => s.number === n)!;
+    expect(by(3)).toMatchObject({ state: 'closed', status: 'decided', title: 'Question 3?' });
+    expect(by(4).conflict).toBe(true);
+    expect(sky.constellations).toEqual([]);
+  });
+
+  test('no questions, no stars', () => {
+    expect(skyFrom([])).toMatchObject({ stars: [], height: 0 });
   });
 });
 

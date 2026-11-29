@@ -5,6 +5,7 @@
 //                               with its pieces read through the theory format module (pieces.ts)
 // /api/theories              -> every kind:theory issue on GitHub, each read the same way
 // /api/theories?source=fixtures -> fixtures/shelf.json instead
+// /api/sky                   -> the questions where the Astrolabe places them, from .questions/ (sky.ts)
 // POST /api/viva/<ref>/move  -> Claude's reply to one move, from headless Claude Code: { lines } or { error }
 // POST /api/viva/<ref>/restart -> forget the viva's Claude conversation; the next move starts a new one
 // $LECTERN_CLAUDE names another claude binary (a stub, for testing).
@@ -13,6 +14,7 @@
 // comments), its body taken from the .md named by "bodyFrom".
 import { mkdir, rm } from 'node:fs/promises';
 import { readFixture, readIssue } from './pieces';
+import { readSky } from './sky';
 
 const dir = new URL('./', import.meta.url);
 const fixtures = new URL('fixtures/', dir);
@@ -360,6 +362,7 @@ const server = Bun.serve({
       if (url.pathname === '/api/theories') {
         return json(await theories(url.searchParams.get('source')));
       }
+      if (url.pathname === '/api/sky') return json(readSky());
     } catch (e) {
       return json({ error: (e as Error).message }, 404);
     }
