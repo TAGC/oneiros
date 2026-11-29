@@ -290,7 +290,7 @@
       // ---------- The theory issue, as the server reads it. ----------
       // serve.ts reads each issue body through the theory format module (pieces.ts) and sends
       // the header facts ({ map, maps, verdict }), the pieces ({ id, kind, title, says, lines,
-      // needs, by, play, bill, note, objections }) and, for the Shelf, the relations ({ to, kind }).
+      // needs, by, play, bill, note, objections }), the open objections on no piece, and, for the Shelf, the relations ({ to, kind }).
       // Claude's picks and re-expressions of stale pieces are not on the issue: a real viva would
       // have Claude write them.
 
@@ -347,6 +347,7 @@
         const head = issue.head;
         THEORY = { ...head, ref: issue.ref, number: issue.number, url: issue.url, fixture: issue.fixture, title: issue.title.replace(/^✧\s*/, ''),
           pieces: head.map ? mapOrder(issue.pieces) : issue.pieces,
+          objections: issue.objections ?? [],
           record: parseRecord(issue.comments), landed: issue.state === 'closed' && issue.stateReason === 'completed' };
         reset();
       }
@@ -394,11 +395,14 @@
         S.thread.push({ who: 'claude', kind: 'reply', piece: null, t: now(), lines: [
           `Viva open on “${THEORY.title}”${THEORY.maps ? `, a question map for ${THEORY.maps}` : ''}. ${THEORY.verdict}.`,
           S.pieces.length ? `${S.pieces.length} pieces, in order: ${parts.join(', ')}.` : 'No pieces found on the issue.',
+          ...THEORY.objections.map(looseObjection),
           ...(rec.date ? [`From the viva of ${rec.date}: recorded ${Object.keys(rec.pieces).join(', ') || 'nothing'}${rec.stale.length ? `; stale since then ${rec.stale.join(', ')}` : ''}. The rest comes back.`] : []),
         ] });
         const first = S.pieces.findIndex((p) => p.status === 'todo' || p.status === 'stale');
         if (first >= 0) present(first, now()); else S.done = true;
       }
+      // An open objection drawn on no piece: against the whole theory, or a piece the body lacks.
+      const looseObjection = (o) => `⚔ Open objection against ${o.against ? `${o.against}, which is not a piece` : 'the whole theory'} (${o.who}): ${o.text} Author: ${o.answer}.`;
       const P = (id) => S.pieces.find((p) => p.id === id);
       const cur = () => S.pieces[S.cur];
       const isDone = (p) => ['accepted', 'amended', 'refuted', 'parked', 'leaned', 'moot'].includes(p.status);
@@ -627,6 +631,7 @@
         return `<div class="close"><h2>Close</h2>
           <p>${['accepted', 'refuted', 'parked', 'leaned', 'moot'].map((k) => `${k} ${t[k] || 0}`).join(' · ')}</p>
           ${stale.length ? `<p>◌ Went stale in this viva: ${stale.join(', ')}. Offer: revise the map in your framing, one defence round, then a short second viva.</p>` : ''}
+          ${THEORY.objections.length ? `<h3>Open objections on no piece</h3>${THEORY.objections.map((o) => `<div class="d-attack">${esc(looseObjection(o))}</div>`).join('')}` : ''}
           <div class="cols"><div><h3>The designer’s words</h3>${words}${yes}</div><div><h3>Claude’s readings <span class="mute">(Claude’s, not yours)</span></h3>${readings}</div></div>
           <h3>Draft comment</h3><pre>${esc(draft)}</pre>
           <p><b>Nothing is posted.</b> ${THEORY.number ? `Say “post” in chat to post it on <a href="${esc(THEORY.url)}">#${THEORY.number}</a>.` : 'This theory is a fixture, not an issue: there is nowhere to post it.'}</p></div>`;

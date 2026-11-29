@@ -253,6 +253,39 @@ describe('the issue, read by the server', () => {
     expect(h).toContain('a second cost. MOCK. Another proof.');
   });
 
+  test('an objection on no piece is kept: shown at the opening and the close', () => {
+    const t = theoryWith(
+      [
+        '- ⚔ **A theory-wide cost.** *(Canon)* MOCK. Proof one.',
+        '  - *Author, rebutted:* MOCK. No.',
+        '- ⚔ **Against R9: a lost piece.** *(Occam)* MOCK. Proof two.',
+        '  - *Author, conceded:* MOCK. Yes.',
+      ].join('\n'),
+    );
+    expect(t.objections).toEqual([
+      expect.objectContaining({ who: 'Canon', text: 'A theory-wide cost. MOCK. Proof one.' }),
+      expect.objectContaining({ who: 'Occam', against: 'R9' }),
+    ]);
+    expect(t.objections[0].against).toBeUndefined();
+    expect(t.problems).toEqual(['Open objections: "a lost piece" is against R9, not a piece']);
+    api.load(served('theory-example', { title: theory.title, body: t.body }));
+    const opening = api.S.thread[0].lines!.join('\n');
+    expect(opening).toContain(
+      '⚔ Open objection against the whole theory (Canon): A theory-wide cost. MOCK. Proof one. Author: rebutted: MOCK. No.',
+    );
+    expect(opening).toContain('⚔ Open objection against R9, which is not a piece (Occam)');
+    expect(check()).toContain('A theory-wide cost.');
+    api.act('accept', '', 'Notion');
+    api.act('park');
+    api.act('park');
+    api.act('park');
+    api.act('park');
+    expect(api.S.done).toBe(true);
+    const close = check();
+    expect(close).toContain('Open objections on no piece');
+    expect(close).toContain('against R9, which is not a piece');
+  });
+
   test('a theory: new terms, new rules and answers by issue number', () => {
     const t = readIssue(fixture('theory-example'));
     const by = pieceIn(t.pieces);

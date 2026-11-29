@@ -4,6 +4,7 @@
  */
 import {
   type IssueText,
+  type Objection,
   parseTheory,
   type SourceLine,
   type TheoryDoc,
@@ -37,6 +38,8 @@ export interface PageObjection {
   who: string;
   text: string;
   answer: string;
+  /** Kept only on an objection against a piece the body lacks. */
+  against?: string;
 }
 
 export interface PageHeader {
@@ -54,6 +57,8 @@ export interface PageLink {
 export interface PageIssue {
   head: PageHeader;
   pieces: PagePiece[];
+  /** The open objections drawn on no piece: against the whole theory, or a piece it lacks. */
+  objections: PageObjection[];
   links: PageLink[];
   /** Where the body departs from the format. */
   problems: string[];
@@ -153,29 +158,44 @@ function pieces(doc: TheoryDoc): PagePiece[] {
       });
     });
   }
-  // An open objection is drawn on the piece it is against; one against no piece has no place.
-  for (const o of doc.objections ?? []) {
-    const target = out.find((p) => p.id === o.against);
-    if (!target) continue;
-    target.objections = [
-      ...(target.objections ?? []),
-      {
-        who: o.by,
-        text: `${plain(o.title)}. ${plain(o.proof)}`,
-        answer: `${o.answer.move}: ${plain(o.answer.text)}`.replace(/\.$/, ''),
-      },
-    ];
-  }
   return out;
+}
+
+const objectionOf = (o: Objection): PageObjection => ({
+  who: o.by,
+  text: `${plain(o.title)}. ${plain(o.proof)}`,
+  answer: `${o.answer.move}: ${plain(o.answer.text)}`.replace(/\.$/, ''),
+});
+
+/**
+ * Draws each open objection on the piece it is against, and returns the rest: those against the
+ * whole theory, and those against a piece the body lacks (a departure from the format).
+ */
+function placeObjections(doc: TheoryDoc, list: PagePiece[], problems: string[]): PageObjection[] {
+  const rest: PageObjection[] = [];
+  for (const o of doc.objections ?? []) {
+    const target = o.against ? list.find((p) => p.id === o.against) : undefined;
+    if (target) {
+      target.objections = [...(target.objections ?? []), objectionOf(o)];
+      continue;
+    }
+    if (o.against)
+      problems.push(`Open objections: "${plain(o.title)}" is against ${o.against}, not a piece`);
+    rest.push({ ...objectionOf(o), ...(o.against && { against: o.against }) });
+  }
+  return rest;
 }
 
 /** Reads a theory issue into what the page needs. */
 export function readIssue(issue: IssueText): PageIssue {
-  const { doc, problems } = parseTheory(issue);
+  const parsed = parseTheory(issue);
+  const { doc } = parsed;
+  const problems = [...parsed.problems];
   if (!doc)
     return {
       head: { map: false, maps: null, verdict: 'Verdict not stated' },
       pieces: [],
+      objections: [],
       links: [],
       problems,
     };
@@ -185,13 +205,15 @@ export function readIssue(issue: IssueText): PageIssue {
   const links = (Object.keys(LINK_KIND) as (keyof typeof LINK_KIND)[]).flatMap((key) =>
     (doc.relations[key] ?? []).map((to) => ({ to, kind: LINK_KIND[key] })),
   );
+  const list = pieces(doc);
   return {
     head: {
       map: doc.kind === 'map',
       maps: doc.kind === 'map' && doc.maps.issue ? `#${doc.maps.issue}` : null,
       verdict,
     },
-    pieces: pieces(doc),
+    pieces: list,
+    objections: placeObjections(doc, list, problems),
     links,
     problems,
   };
