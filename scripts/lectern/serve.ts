@@ -10,7 +10,8 @@
 // /api/theories?source=fixtures -> fixtures/shelf.json instead
 // /api/sky                   -> the questions where the Astrolabe places them, and its night sky
 //                               drawn, from .questions/ (sky.ts)
-// POST /api/viva/<ref>/move  -> Claude's reply to one move, from headless Claude Code: { lines } or { error }
+// POST /api/viva/<ref>/move  -> Claude's reply to one move, from headless Claude Code: { lines } or { error };
+//                               wiki links and page paths in it become links to the hosted wiki (links.ts)
 // POST /api/viva/<ref>/restart -> forget the viva's Claude conversation; the next move starts a new one
 // $LECTERN_CLAUDE names another claude binary (a stub, for testing), and $LECTERN_SESSIONS
 // another folder for the conversations.
@@ -19,6 +20,7 @@
 // comments), its body taken from the .md named by "bodyFrom".
 import { mkdir, rm } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
+import { linkWiki } from './links';
 import { readFixture, readIssue } from './pieces';
 import { readSky } from './sky';
 
@@ -208,7 +210,7 @@ const SYSTEM = (
 - You may read the repo (the wiki pages in src/content/wiki/, src/data/, docs/, .questions/ if present) to check what the pages say. Never read .chats/.
 - You record nothing, post nothing and change no file. The page tracks the pieces and their states and presents the next piece itself: reply only to the move.
 - The designer's words are a ruling on the theory: quote them exactly and bare, never paraphrased.
-- Reply in a few short lines (at most eight), plain text, no headings or tables. Start each line with its mark: ✔ from, ✘ clash, ⚠ stretch, ❓ not said, ➡️ pick. Every ✔ line carries an exact quote and its file.`;
+- Reply in a few short lines (at most eight), plain text, no headings or tables. Start each line with its mark: ✔ from, ✘ clash, ⚠ stretch, ❓ not said, ➡️ pick. Every ✔ line carries an exact quote and its page, as a wiki link with the page's status, such as [[Force]] (Tenet); never a file path. The page links each one to the hosted wiki.`;
 
 function moveText(m: Move) {
   const p = m.piece;
@@ -348,7 +350,8 @@ async function vivaMove(ref: string, m: Move, gen: number) {
   return text
     .split('\n')
     .map((l) => l.trim())
-    .filter(Boolean);
+    .filter(Boolean)
+    .map(linkWiki);
 }
 
 async function viva(ref: string, action: string, req: Request) {
