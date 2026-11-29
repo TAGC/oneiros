@@ -41,7 +41,7 @@ One outcome per theory:
 
 ## 4. Update
 
-Edit the issue body (`gh issue edit <number> --body-file <file>`), keeping the shape in `.claude/skills/theorise`:
+Read the issue as a plan (`bun run theory:read <number>`: it also lists every quote and status that no longer matches its source), change the plan, and replace the body with `bun run theory:publish <plan.yaml> --issue <number>`, a dry run first, then `--live`. Never edit a theory body with `gh`: only `theory:publish` checks quotes and statuses. Keep the shape in `.claude/skills/theorise`:
 
 - **Confirmed answer:** tick its checkbox and add "Settled by #<number>" with a link. Its *needs* line becomes *from* `closed #<number>`.
 - **Contradicted answer:** strike it through and add "Settled otherwise by #<number>". Do not delete it.

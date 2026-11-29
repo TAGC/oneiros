@@ -1,12 +1,13 @@
 /**
- * The one way the scripts reach GitHub: every call by name, for this repo's question issues
- * and milestones. `liveGitHub()` runs them with the `gh` CLI (signed in); `fakeGitHub()` in
+ * The one way the scripts reach GitHub: every call by name, for this repo's question issues,
+ * theory issues and milestones. `liveGitHub()` runs them with the `gh` CLI (signed in); `fakeGitHub()` in
  * `github-fake.ts` keeps them in memory for tests. Every text the live module sends goes as a
  * JSON request body (`gh api --input -`), never on the command line.
  */
 import { execFileSync } from 'node:child_process';
 import type { PulledIssue } from '../src/lib/questions';
 import type { MilestoneText } from '../src/lib/questions/constellation-format';
+import type { IssueText } from '../src/lib/theories/theory-format';
 import type { GithubMilestone, MilestonedIssue } from '../src/lib/questions/constellations';
 import { REPO } from '../src/lib/site';
 
@@ -27,6 +28,14 @@ export interface GitHub {
   /** Every milestone, open and closed. */
   milestones(): GithubMilestone[];
   editIssueBody(issue: number, body: string): void;
+  /** Any issue's title, body and label names. */
+  issueText(issue: number): IssueText & { labels: string[] };
+  /** Any issue's comments, oldest first. */
+  issueComments(issue: number): string[];
+  /** Returns the new issue's number. */
+  createIssue(text: IssueText, labels: string[]): number;
+  editIssue(issue: number, text: IssueText): void;
+  comment(issue: number, body: string): void;
   /** Makes `issue` blocked by `blocker`. */
   addBlockedBy(issue: number, blocker: number): void;
   removeBlockedBy(issue: number, blocker: number): void;
@@ -222,6 +231,24 @@ export function liveGitHub(): GitHub {
     milestones: () => list<GithubMilestone>('milestones?state=all&per_page=100'),
     editIssueBody(issue, body) {
       send('PATCH', `issues/${issue}`, { body }, '--silent');
+    },
+    issueText(issue) {
+      const jq = '{title, body: (.body // ""), labels: [.labels[].name]}';
+      return JSON.parse(api(['--jq', jq, `repos/${SLUG}/issues/${issue}`]));
+    },
+    issueComments(issue) {
+      return list<{ body: string | null }>(`issues/${issue}/comments?per_page=100`).map(
+        (c) => c.body ?? '',
+      );
+    },
+    createIssue({ title, body }, labels) {
+      return Number(send('POST', 'issues', { title, body, labels }, '--jq', '.number'));
+    },
+    editIssue(issue, { title, body }) {
+      send('PATCH', `issues/${issue}`, { title, body }, '--silent');
+    },
+    comment(issue, body) {
+      send('POST', `issues/${issue}/comments`, { body }, '--silent');
     },
     addBlockedBy(issue, blocker) {
       send('POST', blockedBy(issue), { issue_id: known(blocker).id }, '--silent');

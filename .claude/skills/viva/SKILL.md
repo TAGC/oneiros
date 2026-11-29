@@ -46,14 +46,17 @@ Reason with the designer's principles in `docs/principles.md`: they are reasons,
 
 Fact-check everything the designer says, whatever the move. Before you act on a statement about the design, find what the pages, the data and the closed questions say on it. If they agree, say so with the quote. If they disagree, say so with the quote before doing anything else, and ask whether the designer means to change the design. The designer's word still rules; the check makes sure it is given knowingly. Mark each line of a fact-check: ✔ the pages agree, ✘ the pages clash, ⚠ a stretch or a cost, ❓ no page says.
 
-- **Ask.** A question, or "walk me through a case". Answer from the pages, with quotes, or walk the case step by step, each step quoting the page line or ruling it applies. Say a step no page gives as ❓ not said, and offer it as a question. The theory does not change. Stay on the piece.
+- **Ask.** A question, or "walk me through a case". When the piece has a *How it plays* line, start from it. Answer from the pages, with quotes, or walk the case step by step, each step quoting the page line or ruling it applies. Say a step no page gives as ❓ not said, and offer it as a question. The theory does not change. Stay on the piece.
 - **Challenge.** "This is wrong because...". The designer is now an examiner, and needs no proof. Answer once as the author would in the defence (`.claude/skills/theorise`, step 6): rebut with an exact quote or a worked scenario, patch, or concede. Check the pages before you answer. Try to rebut first, and never defend what you cannot prove. A rebuttal is not an attempt to win: it tells the designer what the pages say, so the designer can tell whether the theory is wrong or the page is. Reply once, then the designer rules: amend the piece, refute it, correct the evidence, or let it stand. Do not argue a second time. When you concede or patch, show the new wording and say the wiki is untouched.
 - **Correct the evidence.** "That page is wrong", "I never agreed that", "I have changed my mind". This is not an attack on the theory. It is the designer changing the settled design, or disputing it. Say which source lines it knocks out and what is left of the piece. Then ask whether to record it: a changed rule is a decision to land (step 5); a doubt about where a rule came from is a question issue, or a matter for `.claude/skills/canon-audit`.
+- **Reword.** "Say it like this." The designer's words replace one statement of the piece, or its only one; the claim is meant to stay the same. Check that it does, with the pages: if the new words change what the piece claims, say what changes and offer to make it an amendment instead. Otherwise show the piece in its new wording. Nothing goes stale. Stay on the piece: the designer still rules on it.
 - **Amend.** "Make it X instead." Write the designer's words into the piece exactly, marked as the designer's. Say what else in the theory the change touches. An amended rule has not been examined: after the viva, offer one defence round on the changed parts.
 - **Lean.** "I like this", or a preference between readings. Note it. It decides nothing.
 - **Refute.** "No. It does not work like that." The piece is struck, or the whole theory if it is the core rule. Take the reason in the designer's own words. Then ask one thing: is the reason itself a rule to record? A refutation often says what is true instead.
 - **Accept.** The piece is accepted. Ask how sure the designer is, on the page-status scale: Notion, Tenet, Certainty or Dogma. Accepting an answer accepts every rule it *needs* and every *overturns* line under it; say so before taking the yes.
 - **Park.** Leave the piece open and move on.
+
+A reply to Claude, in Lectern, is not a move: it corrects what Claude said, rules on nothing and is not recorded.
 
 **Rulings.** Whatever the designer says that rules on the theory (an amendment, a refutation's reason, a clarification, an answer to a question) is a ruling. Record every ruling the same way, in chat, on the issue and in any brief:
 
@@ -77,7 +80,7 @@ Do not restart the viva and do not carry on as if nothing changed. Present each 
 
 When the pieces are done, give the tally: accepted, amended, refuted, parked, and the objections now standing in the designer's name.
 
-**Record the viva on the issue.** One comment, "Viva, <date>": each piece with the move made on it; each ruling as "Rulings" in step 4 records it, Claude's readings kept apart; "Accepted Claude's proposal" where they only said yes. Then update the body: tick accepted answers, strike refuted ones through without deleting them, and mark amended text "Amended by the designer".
+**Record the viva on the issue.** One comment, "Viva, <date>": each piece with the move made on it; each ruling as "Rulings" in step 4 records it, Claude's readings kept apart; "Accepted Claude's proposal" where they only said yes. Then update the body: tick accepted answers, strike refuted ones through without deleting them, mark amended text "Amended by the designer", and put reworded statements in the designer's words, marked "Reworded by the designer". Change the body only through its plan (`bun run theory:read <number>`, then `bun run theory:publish <plan.yaml> --issue <number> --live`), never with `gh`, so every quote and status is checked again.
 
 **Then, by outcome:**
 

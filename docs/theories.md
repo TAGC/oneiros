@@ -29,6 +29,14 @@ Every new rule and every answer says what it rests on. One line each:
 
 **Marks.** The sign before each word is its mark. A theory's issue and a viva use the marks so a bill can be read at a glance, always with the word beside them. Two more: ❓ for an Open or something not said yet, and ⚔ for a standing attack or an open objection. In a viva the same marks go on fact-checks: ✔ the pages agree, ✘ the pages clash, ⚠ a stretch or a cost, ❓ no page says, and ➡️ for the pick. Question issues do not use marks: their text renders on the wiki.
 
+## How it plays
+
+Source lines are the **evidence**: why a piece is true. **How it plays** is the **example**: what the piece means, as one worked moment from the player's side. Every held claim, rule and candidate answer carries one, and a theory has one for the whole account.
+
+- Concrete: a named emotion, a named thing (a bead, a memory, a spell) and numbers wherever the piece turns on an amount. A few steps in order, one short sentence each, as the desk numbers them.
+- Glossary terms only, used as their pages define them. It shows the piece and nothing more: no step the piece and its source lines do not give.
+- It cites nothing, so no quote check covers it. The examiners check it instead: an example that the piece does not give, or whose sums do not add up, is a flaw in the piece and is attacked like one.
+
 ## Writing and judging
 
 A theory comes in by one of two ways:
@@ -118,11 +126,13 @@ The theory is defended like a thesis before the designer ever sees it.
   - **Ask:** a question or "walk me through a case". Nothing changes.
   - **Challenge:** "this is wrong because". Claude checks the pages and replies once, then the designer rules.
   - **Correct the evidence:** "that page is wrong" or "I have changed my mind". A change to the settled design, not an attack on the theory.
+  - **Reword:** "say it like this". The designer's words replace one statement of the piece, credited; the claim stays the same. Claude checks it does. The piece stays open for a ruling.
   - **Amend:** "make it X instead". The designer's words go in, credited.
   - **Lean:** a preference. It decides nothing.
   - **Refute:** "it does not work like that". The piece is struck, with the designer's reason.
   - **Accept:** the piece is accepted, at a confidence on the page-status scale.
   - **Park:** no move yet. Leave the piece open and go on.
+  - A reply to Claude is not a move: it corrects what Claude said, rules on nothing and is not recorded.
 - **Ruling:** the designer's words on the theory: an amendment, a refutation's reason, a clarification, an answer to a question. Recorded bare, quoted exactly.
 - **Claude's reading:** at most two lines under a ruling, labelled as Claude's. It carries none of the designer's weight and no ✔ *from* mark without a quoted page line. Anything more, or any case the designer did not name, is a question to the designer.
 - **Two layers:** the designer's word is law on the theory, with no proof needed. On the settled design it changes nothing until the designer asks for it to be recorded.
@@ -152,3 +162,28 @@ Between two open theories:
 ## Revisiting
 
 When questions are settled or pages change, an open theory is checked again. The outcome is one of **unchanged**, **strengthened** (a decision confirmed part of it), **refreshed** (quotes or statuses updated), **weakened** (an answer contradicted, the core intact) or **overtaken**.
+
+## The issue body
+
+The body of a theory issue has one owner, `src/lib/theories/theory-format.ts`. It renders a theory or a question map from a structured plan into the shape of the theorise skill's step 7, reads a body back into the plan, and validates the plan. Its tests prove that reading a rendered theory gives the same theory. Code that writes or reads theory bodies goes through it.
+
+A plan is YAML with `kind: theory` or `kind: map`. Both kinds carry `title` (without ✧), `verdict`, `relations` (`rivals`, `buildsOn`, `supersedes`: issue numbers, all empty for Independent), `defence`, and in an invent run `judging`; in a hunch run `hunch` holds the designer's words. A theory adds `account`, `play`, `terms`, `rules`, `answers` and `weaknesses`; a map adds `maps` (`issue`, `question`), `held`, `rules`, `readings` and `judgement`. Both may carry `lead`, `opens`, `objections` and `rulings`. Rules, claims and readings are numbered by their place in the list. Each source line is `{ word, source, text }`; the module writes its mark. `bun run theory:read <N>` prints any theory issue as a plan, which is the easiest start for a new one.
+
+What the body looks like, so the plan can be checked by eye:
+
+- The first line: `A **theory**, Claude's suggestion and not a decision. Defence: <verdict>, after <n> rounds.`, or `A **question map** for #<N>, Claude's suggestion and not a decision: the settled pages do not decide <question>. Defence: reduced to a question, after <n> rounds.` A hunch says `from the designer's hunch, written up and defended by Claude, and not a decision` instead. Any `lead` follows on the same line.
+- The legend line, then `**Relations:** Independent.` or `**Relations:** Rival of ✧#3; builds on ✧#4.`
+- A theory: `## The theory` (with `### The designer's words` and `### Claude's write-up` in a hunch run), `## How it plays`, `## New terms`, `## New rules` (each "None." when empty), `## Answers`, `## Opens`, `## Open objections`, `## Weaknesses`, `## The author's closing judgement`.
+- A map: `## The designer's words` in a hunch run, `## What held`, `## New terms` when it has any, `## Rules`, `## Candidate answers`, `## Open objections`, `## The author's closing judgement`, `## Opens`.
+- Then `## Rulings`, the folded Defence and Judging sections, and the last line.
+- Pieces: `- **H1.** <claim>` with `*How it plays:*`, `- **R1.** <rule>` with `*How it plays:*` and `*Why:*`, `- **_<term>_.** <definition>` with `*Why no existing term fits:*`, `- [ ] **#182** <title>` with `*Answer:*`, `- [ ] **A1. <name>.** <what it says>` with `*Proposed by:*`, `*How it plays:*`, its source lines, `*Gains:*` and `*Costs in play:*`. Source lines sit beneath as `- ✔ *from* <page> (<status>): <quote>`.
+- An open objection: `- ⚔ **Against A1: <title>.** *(<examiner, round>)* <proof>`, with `*Author, conceded:*` or `*Author, rebutted:*` beneath. An Open: `- ❓ <text>`. A ruling: `- "<the designer's words>" *(<where>)*`, with at most two `*Claude's reading:*` lines.
+- A viva's marks: a ticked answer or reading is `[x]`; a struck piece is wrapped in `~~`.
+
+The checks: every source line names a page with its status or a closed issue, and a *needs* line names a rule of the theory, or one of a theory under "builds on"; nothing overturns a Dogma page; a theory answers at least one question, and has three weaknesses when no objection stands; a map has what held, at least two readings each with its source lines, proposer and costs in play, and no rule that no reading needs; the verdict fits the kind and the objections; an objection is against a piece of the theory; Claude's reading of a ruling is at most two lines; the closing judgement is at most 120 words; the Defence counts add up; scores are 1 to 5; there are no em dashes; and every wiki link names a page. Every source line's citation is checked against what it cites (`src/lib/theories/quotes.ts`): the page must exist (by title or alias) with the status given, and every fragment in double quotes must be in the page, its infobox and sheet tables included, or in the issue's body and comments, word for word. Markup, line breaks and case are ignored, and "…" stands for left-out words. `theory:publish` cannot run without these sources, and `theory:read` reports every misquote as a departure, so a theory whose page has since changed shows it.
+
+`bun run theory:publish <plan.yaml>` prints the title and body with any problems and writes nothing. `--live` opens the issue labelled `kind:theory` and comments on each theory its Relations line names; `--issue N --live` replaces an existing theory issue's title and body, as a viva does when it ticks and strikes. A plan with problems, a misquote among them, is never published. Theory bodies are written only this way, never with `gh issue create` or `gh issue edit`: a Claude Code hook (`scripts/hooks/theory-body.ts`, set in `.claude/settings.json`) refuses any `gh` command that would write a theory issue's body. The body goes through the GitHub module as a JSON request body, never on the command line. A live run does not pull, since the pull ignores theory issues.
+
+### Issue #189
+
+The first question map, #189, was written before this module, from step 7's prose, and republished through it on 29 Nov 2026. `src/lib/theories/fixtures/issue-189.md` holds that body; the tests read it with no departures and render it back unchanged.

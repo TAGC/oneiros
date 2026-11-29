@@ -95,7 +95,7 @@ Every theory has the same shape, 900 words at most:
 - **The theory:** the account in a few plain sentences.
 - **How it plays:** one or two concrete moments from the player's side.
 - **New terms:** each word the theory coins, one per bullet as "**_<term>_.** <definition>": the term in italics, then a one-sentence definition that links every Glossary term it uses. Beneath it, "*Why no existing term fits:* …". "None" if none.
-- **New rules:** each rule the theory adds, numbered R1, R2 and so on, with its source lines and a *why* line: why the design is simpler with it than without. "None" if none. Give each part the designer could accept or strike on its own a number of its own; never bundle separable clauses under one rule. Everywhere else, including a question map, cite a rule by its number.
+- **New rules:** each rule the theory adds, numbered R1, R2 and so on, with a *how it plays* line (the rule's own worked moment, as `docs/theories.md` defines it), its source lines and a *why* line: why the design is simpler with it than without. "None" if none. Give each part the designer could accept or strike on its own a number of its own; never bundle separable clauses under one rule. Everywhere else, including a question map, cite a rule by its number.
 - **Answers:** each question or conflict it would settle, by issue number, with the answer in a line or two and its source lines. Only questions the theory truly settles; no answers stapled on. An answer to part of a question says which part.
 - **Opens:** new questions the theory would raise.
 - **Weaknesses:** at least three, honest, each with a mitigation.
@@ -154,7 +154,7 @@ The theory is defended like a thesis: examiners attack it, the author answers, a
 
 **Examiners.** Three sub-agents, one lens each, on different models where possible, and on cheaper models than the chair's. Each reads the brief and the submitted theory, and may read the repo. They report attacks only and fix nothing.
 
-- **Canon:** the theory against the settled design. A source line that is false, a settled rule it breaks without an *overturns* line, a Glossary term misused, an answer that does not answer its question.
+- **Canon:** the theory against the settled design. A source line that is false, a settled rule it breaks without an *overturns* line, a Glossary term misused, an answer that does not answer its question, a *how it plays* line that its piece does not give or whose sums do not add up.
 - **Exploiter:** a player trying to break or abuse the rules. A loop with no end, a free gain, a mechanic made pointless, a moment that is unreadable or no fun.
 - **Occam:** what can be cut. A new rule or term the answers do not need, a simpler reading of the settled rules that gives the same answers, an answer bought at too high a cost. When the theory is a rival of an open theory, Occam also reads that theory and attacks whichever answer costs more for the same question, with proof.
 
@@ -219,9 +219,7 @@ After the last round, run the checks of step 5 once more on the final text.
 
 ## 7. Publish
 
-Open one issue for the theory:
-
-`gh issue create --title "✧ <Title>" --label kind:theory --body-file <file>`
+Write the theory as a plan (`docs/theories.md`, "The issue body") and open its issue with `bun run theory:publish <plan.yaml>`: a dry run first, then `--live`. Never post or edit a theory body with `gh`: only `theory:publish` checks it. It refuses a plan whose source line cites a page that does not exist or has another status, or quotes words its page or issue does not hold word for word; fix the plan, never the check.
 
 The body is the defended theory in the step 3 shape, with these changes so the designer can review it on the issue itself:
 
@@ -241,8 +239,8 @@ A **question map** uses the same issue and label, with a different body:
 
 - the first line says it is a question map, names the question it maps, and says the settled pages do not decide it;
 - the same legend line and the same marks as a theory;
-- **What held:** the claims that held against every examiner, one per bullet, numbered "**H1.** …", "**H2.** …", each with its source lines. Give each claim the designer could accept or challenge on its own a number of its own, as with rules. Rules and readings that rest on one cite it by its number;
-- **Rules:** each new rule a reading needs, stated once as "**R1.** …" with its source lines, as under New rules in step 3. "None" if none. A rule no reading needs is cut, or becomes a question under Opens. Readings and objections cite a rule by its number only;
+- **What held:** the claims that held against every examiner, one per bullet, numbered "**H1.** …", "**H2.** …", each with a *How it plays* line beneath it, then its source lines. Give each claim the designer could accept or challenge on its own a number of its own, as with rules. Rules and readings that rest on one cite it by its number;
+- **Rules:** each new rule a reading needs, stated once as "**R1.** …" with its *How it plays* line and source lines, as under New rules in step 3. "None" if none. A rule no reading needs is cut, or becomes a question under Opens. Readings and objections cite a rule by its number only;
 - **Candidate answers:** one task-list checkbox per reading, numbered A1, A2 and so on ("- [ ] **A1. <its name>.**"), each with what it says in a line or two, how it plays, and its full bill on the same terms as the others: overturns, stretches, new rules (by number) or terms it needs, and what it costs or gains in play. Say who proposed each reading: a theorycrafter, or an examiner and in which round;
 - the author's closing judgement;
 - Opens, then the folded Defence and Judging sections as usual;
@@ -256,7 +254,7 @@ The marks are for theory issues only. A question issue (`kind:open` or `kind:con
 
 ## 8. Report
 
-Give the designer the issue link, the title, the theory in two sentences, the questions it covers, how many new rules and terms it adds, and the defence verdict with the count of rounds and open objections. For a question map, give the question, the candidate answers in a line each, and what held; offer to take it into the next `resolve-open-questions` session for that question's constellation. Then the side findings, each with its proposed question issue, and the gaps, each as a question to the designer. **What the designer can do with it.** The full set of moves is in `.claude/skills/viva`: ask, challenge, correct the evidence, amend, lean, refute, accept, park. A viva is the place to accept or refute a theory. Between vivas, the issue takes quick signals:
+Give the designer the issue link, the title, the theory in two sentences, the questions it covers, how many new rules and terms it adds, and the defence verdict with the count of rounds and open objections. For a question map, give the question, the candidate answers in a line each, and what held; offer to take it into the next `resolve-open-questions` session for that question's constellation. Then the side findings, each with its proposed question issue, and the gaps, each as a question to the designer. **What the designer can do with it.** The full set of moves is in `.claude/skills/viva`: ask, challenge, correct the evidence, reword, amend, lean, refute, accept, park. A viva is the place to accept or refute a theory. Between vivas, the issue takes quick signals:
 
 - 👍 **promising:** the reaction itself is the mark; add no label. It waits for a viva. On a question map, a ticked reading is the designer's lean, not a decision.
 - 👎 **rejected:** close as not planned, with the reason in a comment. Tell the designer which open theories build on it: they fall with it.

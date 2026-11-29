@@ -1,0 +1,2215 @@
+<!doctype html>
+<!--
+  Lectern: the viva desk. The designer examines a theory or question map one piece at a time,
+  and headless Claude Code answers each move.
+  Served by serve.ts: bun run lectern. State lives in memory; the issue is the record.
+-->
+<html lang="en-GB">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Lectern</title>
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="astrolabe.css" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Crimson+Pro:ital,wght@0,400;0,600;1,400&family=Source+Sans+3:wght@400;600&family=JetBrains+Mono:wght@400;600&display=swap"
+    />
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: light-dark(#e9e8f0, #0a0b16);
+        --page: light-dark(#fdfdfe, #15162c);
+        --ink: light-dark(#1d1c30, #e6e5f2);
+        --mute: light-dark(#625f78, #a09eba);
+        --line: light-dark(#dfdde8, #272844);
+        --soft: light-dark(#f4f3f9, #1a1b33);
+        --link: light-dark(#463db0, #aea7ff);
+        --red: light-dark(#b8352a, #ff8578);
+        --open: light-dark(#a8640f, #f0b062);
+        --ok: light-dark(#2f7a4a, #7fd39b);
+        --head: #1f2048;
+        --head-2: #2b2b5e;
+        --night: radial-gradient(ellipse at 50% 35%, #2c2d60, #151631 75%);
+        --stars:
+          radial-gradient(circle, #ffffff66 0.7px, transparent 1.3px) 11px 7px / 97px 31px,
+          radial-gradient(circle, #ffffff38 0.7px, transparent 1.3px) 53px 19px / 151px 41px,
+          radial-gradient(circle, #d8d2ff30 0.9px, transparent 1.5px) 31px 4px / 67px 53px;
+        --radius: 6px;
+        --serif: 'Crimson Pro', Georgia, serif;
+        --sans: 'Source Sans 3', system-ui, sans-serif;
+        --mono: 'JetBrains Mono', ui-monospace, monospace;
+        /* The eight emotions, as in the wiki: the Astrolabe's area glows mix them. */
+        --joy: #e8962e;
+        --grief: #3a78c9;
+        --courage: #d94040;
+        --fear: #5cc4d6;
+        --hope: #c9d44a;
+        --despair: #7a4fb0;
+        --love: #d2508c;
+        --hate: #3a8f5c;
+      }
+      * { box-sizing: border-box; min-width: 0; }
+      body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.55 var(--sans); }
+      button { font: inherit; color: inherit; cursor: pointer; }
+      button:disabled { cursor: not-allowed; opacity: 0.4; }
+      textarea, input { font: inherit; color: inherit; }
+      h1, h2, h3 { font-family: var(--serif); font-weight: 600; margin: 0; }
+      .mute { color: var(--mute); }
+      .mono { font-family: var(--mono); font-size: 0.86em; }
+
+      /* Shared header band, like the wiki's night header. */
+      .band {
+        background: var(--stars), var(--night);
+        color: #ecebff;
+        padding: 10px 20px;
+        display: flex;
+        gap: 16px;
+        align-items: baseline;
+        flex-wrap: wrap;
+      }
+      .band h1 { font-size: 1.35rem; letter-spacing: 0.02em; }
+      .band .tag { font-size: 0.85rem; opacity: 0.8; }
+      .band .sp { flex: 1; }
+      .listening { font-size: 0.85rem; }
+      .listening .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #7fd39b; margin-right: 6px; }
+      .listening.busy .dot { background: #f0b062; animation: pulse 0.8s infinite alternate; }
+      @keyframes pulse { to { opacity: 0.3; } }
+      /* Shelf: every theory by state, and Claude's suggested viva order. */
+      .shelf { max-width: 980px; margin: 0 auto; padding: 18px 20px 120px; }
+      .shelf h2 { font-size: 1.2rem; margin: 18px 0 8px; }
+      /* Empty and error states: one quiet card, centred, saying how a theory gets here. */
+      .sh-empty { max-width: 520px; margin: 56px auto 0; text-align: center; padding: 36px 28px 28px; background: var(--page); border: 1px solid var(--line); border-radius: 12px; }
+      .sh-empty .glyph { font-size: 44px; color: var(--link); opacity: 0.75; line-height: 1; }
+      .sh-empty h2 { font-size: 1.6rem; margin: 14px 0 6px; }
+      .sh-empty p { margin: 0 auto 6px; color: var(--mute); max-width: 40ch; }
+      /* The way a theory comes in, as a quiet stepper: dots on a line, labels beneath. Not clickable. */
+      .sh-empty .path { list-style: none; display: grid; grid-template-columns: repeat(3, 1fr); margin: 26px 0 24px; padding: 0; position: relative; }
+      .sh-empty .path::before { content: ''; position: absolute; top: 5px; left: 16.7%; right: 16.7%; border-top: 1px dashed var(--line); }
+      .sh-empty .path li { display: grid; justify-items: center; gap: 6px; font-size: 0.82rem; color: var(--mute); position: relative; }
+      .sh-empty .path li::before { content: ''; width: 11px; height: 11px; border-radius: 50%; background: var(--page); border: 2px solid var(--line); }
+      .sh-empty .path li:last-child::before { border-color: var(--link); }
+      .sh-empty button { background: transparent; color: var(--link); border: 1px solid color-mix(in srgb, var(--link) 55%, transparent); border-radius: 8px; padding: 6px 16px; font-size: 0.9rem; font-weight: 600; display: inline-flex; gap: 8px; align-items: center; }
+      .sh-empty button:hover { background: color-mix(in srgb, var(--link) 12%, transparent); }
+      .sh-empty pre { text-align: left; white-space: pre-wrap; font: 0.8rem/1.4 var(--mono); color: var(--red); background: var(--soft); border-radius: var(--radius); padding: 8px 10px; margin: 12px 0 16px; }
+      .shelf .note { font-size: 0.85rem; color: var(--mute); margin: 0 0 10px; }
+      .sh-th { border: 1px solid var(--line); border-radius: 10px; padding: 14px 18px; margin-bottom: 10px; background: var(--page); display: grid; grid-template-columns: 1fr auto; gap: 4px 20px; align-items: start; transition: border-color 0.15s; }
+      .sh-th:hover { border-color: color-mix(in srgb, var(--link) 45%, var(--line)); }
+      .sh-th .t { font-family: var(--serif); font-size: 1.2rem; font-weight: 600; line-height: 1.25; display: flex; gap: 10px; align-items: baseline; }
+      .sh-th .num { font-family: var(--mono); font-size: 0.78rem; font-weight: 400; color: var(--mute); white-space: nowrap; }
+      .sh-th .meta { grid-column: 1; font-size: 0.88rem; color: var(--mute); }
+      .sh-th .rels { grid-column: 1; display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+      .sh-th .rel { font-size: 0.78rem; border: 1px solid var(--line); border-radius: 99px; padding: 0 9px; color: var(--mute); }
+      .sh-th .side { grid-column: 2; grid-row: 1 / span 4; display: grid; gap: 10px; align-content: space-between; justify-items: end; height: 100%; }
+      .sh-th.fixture { border-style: dashed; }
+      .sh-th.closed { opacity: 0.65; }
+      .sh-th .moved { color: var(--open); }
+      .sh-th .mock { font-size: 0.78rem; font-style: italic; color: var(--mute); }
+      .sh-state { font-size: 0.78rem; border: 1px solid var(--line); border-radius: 99px; padding: 1px 10px; white-space: nowrap; color: var(--mute); }
+      .sh-state.promising { color: var(--link); border-color: color-mix(in srgb, var(--link) 50%, transparent); background: color-mix(in srgb, var(--link) 12%, transparent); }
+      .sh-state.accepted { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 50%, transparent); }
+      .sh-state.rejected { color: var(--red); border-color: color-mix(in srgb, var(--red) 40%, transparent); }
+      .sh-open { background: var(--link); color: var(--page); border: none; border-radius: 99px; padding: 6px 16px; font-size: 0.9rem; font-weight: 600; white-space: nowrap; transition: filter 0.15s, transform 0.15s; }
+      .sh-open:hover { filter: brightness(1.1); transform: translateX(2px); }
+      .sh-open:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
+      .sh-order { border: 1px solid color-mix(in srgb, var(--link) 40%, var(--line)); background: color-mix(in srgb, var(--link) 6%, var(--page)); border-radius: 10px; padding: 12px 18px; margin: 8px 0 4px; }
+      .sh-order ol { margin: 8px 0 0; padding-left: 1.4em; }
+      .sh-order li { margin-bottom: 6px; }
+      /* The sky of asterisms: always dark, like the Astrolabe's night sky. Wider than the Shelf. */
+      .sh-sky { width: min(1240px, calc(100vw - 40px)); margin-left: calc((100% - min(1240px, 100vw - 40px)) / 2); }
+      /* The sky is the Astrolabe's own (astrolabe.css); .al-view-sky gives its colours, not its dragging. */
+      .sh-sky > svg { display: block; width: 100%; height: auto; border-radius: 10px; cursor: auto; touch-action: auto; }
+      /* Two columns: the list on the left, the sky on the right, staying in view. */
+      .shelf.cols { max-width: none; }
+      .sh-cols { display: grid; grid-template-columns: 420px minmax(0, 1fr); gap: 28px; align-items: start; }
+      .sh-cols > div > h2:first-child { margin-top: 0; }
+      .sh-cols .sh-order { margin-top: 0; }
+      .sh-cols .sh-skycol { position: sticky; top: 12px; }
+      .sh-cols .sh-sky { width: 100%; margin-left: 0; }
+      .sh-cols .sh-sky > svg { max-height: calc(100vh - 120px); }
+      .sh-sky { position: relative; }
+      /* No text selection anywhere on the asterisms map, nor anywhere on the page while it pans. */
+      .sh-skycol, body.sh-panning { -webkit-user-select: none; user-select: none; }
+      .sh-zoom { position: absolute; top: 10px; right: 10px; display: flex; gap: 4px; }
+      .sh-zoom button { background: #151631cc; color: #ecebff; border: 1px solid #a09eba66; border-radius: 99px; padding: 2px 11px; font-size: 0.8rem; cursor: pointer; }
+      .sh-zoom button:hover { border-color: #ecebff; }
+      .sh-zoom span { background: #151631ee; color: #ffb3a8; border: 1px solid #ff857866; border-radius: 99px; padding: 2px 11px; font-size: 0.8rem; }
+      @media (min-width: 901px) { .sh-cols .sh-sky > svg { touch-action: none; cursor: grab; } }
+      .sh-sky.dragging > svg { cursor: grabbing; }
+      /* The Astrolabe's stars open a question there; here they open nothing, so they keep the sky's cursor. */
+      .sh-sky .al-star { cursor: inherit; }
+      /* Only the asterisms take the pointer: the sky's art and the links between theories open nothing,
+         and catching the pointer between an asterism's parts made its light flicker. */
+      .sh-sky > svg > :not(.sh-ast) { pointer-events: none; }
+      .sh-th.hot { border-color: var(--link); box-shadow: 0 0 0 1px var(--link); }
+      .sh-sky.hovering .sh-ast:not(.hot) { opacity: 0.25; }
+      .sh-sky.hovering .sh-ast.hot .spoke { opacity: 0.8; }
+      .sh-sky.hovering .sh-ast.hot .hub { filter: drop-shadow(0 0 4px var(--ast)); }
+      @media (max-width: 900px) { .sh-cols { grid-template-columns: 1fr; } .sh-cols .sh-skycol { position: static; } }
+      /* Side by side, the Shelf fills the window and the page stays put: the list scrolls on its own. */
+      @media (min-width: 901px) {
+        #app:has(> .shelf.cols) { height: 100dvh; display: flex; flex-direction: column; }
+        #app:has(> .shelf.cols) > .band { flex: none; }
+        .shelf.cols { flex: 1; min-height: 0; width: 100%; padding-bottom: 18px; display: flex; flex-direction: column; box-sizing: border-box; }
+        .shelf.cols .sh-cols { flex: 1; min-height: 0; grid-template-rows: minmax(0, 1fr); }
+        .sh-cols .sh-list { height: 100%; overflow-y: auto; overscroll-behavior: contain; padding-right: 8px; }
+        /* The sky fills its column's height; the sky beyond the view's box shows round it. */
+        .sh-cols .sh-skycol { position: static; height: 100%; display: flex; flex-direction: column; }
+        .sh-cols .sh-sky { flex: 1; min-height: 0; }
+        .sh-cols .sh-sky > svg { height: 100%; max-height: none; }
+      }
+      .sh-sky text.sh-name, .sh-sky text.sh-sub, .sh-sky .sh-link text, .sh-sky text.sh-row { font-family: var(--sans); }
+      .sh-ast { --ast: #c3c6e8; }
+      .sh-ast.promising { --ast: #b4adff; }
+      .sh-ast.accepted { --ast: #7fd39b; }
+      .sh-ast.rejected { --ast: #ff8578; }
+      .sh-ast.closed { opacity: 0.5; }
+      .sh-ast[data-viva] { cursor: pointer; }
+      .sh-ast .spoke { stroke: var(--ast, #c3c6e8); stroke-width: calc(0.8px * var(--s, 1)); stroke-linecap: round; opacity: 0.3; }
+      .sh-ast .hub { transform: scale(var(--hs, var(--s, 1))); }
+      .sh-key .sh-ast .hub { transform: none; }
+      /* A theory's hub is filled; a question map's is hollow, as it answers nothing. */
+      .sh-ast .hub circle { fill: var(--ast, #c3c6e8); stroke: var(--ast, #c3c6e8); stroke-width: 1.4; }
+      .sh-ast .hub .glyph { font-size: 16px; fill: #151631; }
+      .sh-key .sh-ast .hub .glyph { font-size: 12px; }
+      .sh-ast.map .hub circle { fill: #151631; }
+      .sh-ast.map .hub .glyph { fill: var(--ast); }
+      .sh-ast.promising .hub { filter: drop-shadow(0 0 3px #b4adffaa); }
+      .sh-ast.mock .hub circle { stroke-dasharray: 3 2; }
+      .sh-ast.mock:not(.map) .hub circle { fill-opacity: 0.55; }
+      .sh-ast.mock .ring { stroke-dasharray: 5 3; }
+      .sh-ast .ring, .sh-key .ring { fill: none; stroke: var(--ast, #c3c6e8); stroke-width: 1.5; }
+      .sh-ast .core, .sh-key .core { fill: #fff8ea; }
+      /* Only the hub, the spokes and the names take the pointer: a glow or ring is wider than it looks. */
+      .sh-ast .glow { fill: url(#sh-glow); pointer-events: none; }
+      .sh-ast .ring { pointer-events: none; }
+      .sh-ast .bridge { stroke: transparent; stroke-width: calc(26px * var(--s, 1)); stroke-linecap: round; pointer-events: stroke; }
+      .sh-ast .core.gone, .sh-key .core.gone { fill: #8a87a6; }
+      .sh-ast .core.missing, .sh-key .core.missing { fill: #15163188; stroke: #a09eba; stroke-width: 1.2; stroke-dasharray: 2 1.6; }
+      .sh-ast .glyph { fill: var(--ast); font-size: 13px; }
+      .sh-ast text.sh-name, .sh-ast text.sh-sub, .sh-link text, .sh-row { paint-order: stroke; stroke: #151631; stroke-width: calc(3px * var(--s, 1)); stroke-linejoin: round; }
+      .sh-name { font-size: calc(11px * var(--s, 1)); font-weight: 500; fill: #cfcde4; }
+      .sh-ast.promising .sh-name { fill: #cbc5f5; }
+      .sh-sub { font-size: calc(9px * var(--s, 1)); fill: var(--ast); opacity: 0.8; }
+      .sh-ast[data-viva]:hover .sh-name, .sh-ast[data-viva]:hover .hub { filter: brightness(1.3); }
+      /* Theory to theory: warm gold and bold, apart from the lilac theories and their faint spokes. */
+      .sh-link line, .sh-key .arrow { stroke: #f0c987; stroke-width: calc(2.2px * var(--s, 1)); stroke-linecap: round; filter: drop-shadow(0 0 2px #f0c98766); }
+      .sh-link.supersedes line, .sh-key .arrow.thick { stroke-width: calc(3.6px * var(--s, 1)); }
+      .sh-link.rival line, .sh-key .rival { stroke: #f0c987; stroke-opacity: 0.85; stroke-width: calc(1.6px * var(--s, 1)); stroke-dasharray: calc(6px * var(--s, 1)) calc(4px * var(--s, 1)); stroke-linecap: butt; }
+      .sh-link text { font-size: calc(10px * var(--s, 1)); font-weight: 600; fill: #f0c987; }
+      #sh-arrow path { fill: #f0c987; }
+      .sh-rule { stroke: #a09eba; stroke-opacity: 0.3; stroke-dasharray: 3 4; }
+      .sh-row { font-size: calc(10px * var(--s, 1)); fill: #a09eba; }
+      .sh-key { position: absolute; left: 10px; bottom: 10px; font-size: 0.78rem; color: #c9c6e6; }
+      .sh-key summary { list-style: none; cursor: pointer; background: #151631cc; border: 1px solid #a09eba66; border-radius: 99px; padding: 2px 11px; width: max-content; }
+      .sh-key summary::-webkit-details-marker { display: none; }
+      .sh-key summary:hover { border-color: #ecebff; }
+      .sh-key[open] summary { margin-top: 6px; }
+      .sh-key > div { display: grid; grid-template-columns: repeat(2, max-content); gap: 5px 18px; background: #151631ee; border: 1px solid #a09eba44; border-radius: 8px; padding: 10px 12px; }
+      .sh-key[open] { display: flex; flex-direction: column-reverse; }
+      .sh-key span { display: inline-flex; gap: 7px; align-items: center; white-space: nowrap; }
+      .sh-key svg { color-scheme: dark; }
+      .sh-rel { font-size: 0.85rem; color: var(--mute); margin-top: 14px; }
+      .band button.shelf-btn { background: transparent; color: inherit; border: 1px solid rgba(236,235,255,.4); border-radius: 99px; padding: 1px 10px; font-size: 0.85rem; cursor: pointer; }
+
+
+      /* Source lines. */
+      .ln { display: grid; grid-template-columns: 1.6em 6.2em 1fr; gap: 4px; padding: 2px 0; align-items: baseline; }
+      .ln .mk { text-align: center; }
+      .ln .wd { font-style: italic; color: var(--mute); }
+      a.iss { color: var(--link); text-decoration: none; }
+      a.iss:hover { text-decoration: underline; }
+      .qcard { position: fixed; z-index: 50; max-width: 420px; background: color-mix(in srgb, var(--link) 12%, var(--page)); border: 1px solid color-mix(in srgb, var(--link) 60%, transparent); border-radius: 10px; padding: 10px 14px; box-shadow: 0 12px 32px #000b, 0 2px 6px #0008; font-size: 0.92rem; line-height: 1.45; pointer-events: none; }
+      .qcard .qt { font-family: var(--serif); font-size: 1.05rem; font-weight: 600; }
+      .qcard p { margin: 6px 0 0; color: var(--mute); }
+      /* A long Context fades out rather than covering the desk. */
+      .qcard:has(p) { max-height: 18em; overflow: hidden; mask-image: linear-gradient(to bottom, #000 80%, transparent); }
+      .ln .q { font-family: var(--serif); font-size: 1.05em; }
+      .ln .ref { font-family: var(--mono); font-size: 0.8em; color: var(--link); margin-right: 6px; }
+      .pick { margin-top: 10px; padding: 8px 12px; border-radius: var(--radius); background: var(--soft); border-left: 3px solid var(--link); }
+      .stale-banner { background: color-mix(in srgb, var(--open) 18%, transparent); border: 1px dashed var(--open); padding: 6px 10px; border-radius: var(--radius); margin: 8px 0; font-size: 0.92rem; }
+      .ruling { font-family: var(--serif); font-size: 1.08em; }
+      .reading { color: var(--mute); font-size: 0.92rem; }
+
+      /* Glyph colours per state. */
+      .st-todo { color: var(--mute); }
+      .st-now { color: var(--link); }
+      .st-accepted { color: var(--ok); }
+      .st-amended { color: var(--link); }
+      .st-refuted { color: var(--red); }
+      .st-parked, .st-leaned { color: var(--mute); }
+      .st-stale { color: var(--open); }
+      .st-moot { color: var(--mute); text-decoration: line-through; }
+
+      /* Move keys. */
+      .keys { display: flex; flex-wrap: wrap; gap: 6px; }
+      .key { border: 1px solid var(--line); background: var(--page); border-radius: var(--radius); padding: 4px 10px; font-size: 0.92rem; }
+      .key kbd, .d-past kbd { font-family: var(--mono); font-size: 0.78em; color: var(--mute); margin-right: 4px; }
+      .key.sel { border-color: var(--link); background: color-mix(in srgb, var(--link) 14%, var(--page)); }
+      .key.danger.sel { border-color: var(--red); background: color-mix(in srgb, var(--red) 14%, var(--page)); }
+
+      .msg { padding: 8px 12px; border-radius: 10px; max-width: 92%; font-size: 0.93rem; }
+      .msg.claude { background: var(--page); border: 1px solid var(--line); align-self: flex-start; }
+      .msg.you { background: color-mix(in srgb, var(--link) 16%, var(--page)); align-self: flex-end; }
+      .msg.present { background: transparent; border: 1px dashed var(--line); align-self: stretch; color: var(--mute); }
+      .msg .who { font-family: var(--mono); font-size: 0.7rem; color: var(--mute); letter-spacing: 0.08em; display: block; }
+
+      /* Close view, shared. */
+      .close { max-width: 900px; margin: 18px auto; background: var(--page); border: 1px solid var(--line); border-radius: 10px; padding: 22px 26px; }
+      .close .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin: 12px 0; }
+      .close pre { background: var(--soft); padding: 10px; border-radius: var(--radius); font-size: 0.82rem; white-space: pre-wrap; }
+
+      @media (max-width: 900px) {
+        .close .cols { grid-template-columns: 1fr; }
+      }
+    </style>
+    <style>
+      /* The source strip: a thin bar along the foot of the desk saying where the theory came from,
+         whether Claude is live, and a way to start again. The page leaves room for it. */
+      .replay { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; background: var(--page); color: var(--mute); border-top: 1px solid var(--line); padding: 6px 20px; font-size: 0.82rem; }
+      .replay:empty { display: none; }
+      body:has(#replay:not(:empty)) { padding-bottom: 40px; }
+      /* One line always: the words give way first, cut short with the full text as a tooltip. */
+      .replay .row { display: flex; gap: 10px; align-items: center; }
+      .replay .row b { color: var(--ink); font-weight: 600; white-space: nowrap; flex: none; }
+      .replay .row .say { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .replay .row button { flex: none; white-space: nowrap; }
+      .replay button { background: transparent; color: var(--ink); border: 1px solid var(--line); border-radius: 99px; padding: 1px 10px; font: inherit; }
+      .replay button:hover:not(:disabled) { border-color: var(--link); }
+      .replay button:disabled { color: var(--mute); opacity: 0.6; }
+      .replay button kbd { font-family: var(--mono); font-size: 0.78em; color: var(--mute); margin-left: 2px; }
+      .replay .warn { color: var(--red); margin-bottom: 4px; }
+      .ln.step .mk { font-family: var(--mono); font-size: 0.8em; color: var(--mute); }
+      .time { font-family: var(--mono); font-size: 0.7rem; color: var(--mute); margin-left: 6px; }
+    </style>
+    <style>
+      /* The desk (d- classes): a cross-examination. Statements, evidence, rivals side by side, a track to landing. */
+      .d-wrap { max-width: 1280px; margin: 0 auto; padding: 14px 18px 110px; display: grid; gap: 12px; }
+      /* One strip: each stage is a pip and a label, with its tokens in a row beside it. Captions are tooltips. */
+      .d-track { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 0; font-size: 0.85rem; background: var(--page); border: 1px solid var(--line); border-radius: 10px; padding: 6px 10px; }
+      .d-stage { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; padding: 2px 6px; min-width: 0; cursor: help; }
+      .d-stage .pip { width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--line); background: var(--page); flex: none; }
+      .d-stage.past .pip { background: var(--mute); border-color: var(--mute); }
+      .d-stage.here .pip { background: var(--link); border-color: var(--link); box-shadow: 0 0 0 3px color-mix(in srgb, var(--link) 25%, transparent); }
+      .d-stage.later { color: var(--mute); }
+      .d-stage.later.has { color: inherit; }
+      .d-stage b { white-space: nowrap; }
+      .d-leg { flex: 0 0 18px; height: 2px; background: var(--line); }
+      .d-toks { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-left: 2px; cursor: default; }
+      .d-toks .d-chip { font-size: 0.72rem; padding: 2px 8px; border-radius: 8px; white-space: nowrap; }
+      .d-toks .d-chip .nd { color: var(--mute); }
+      .d-toks .d-chip .nd:empty { display: none; }
+      /* Groups in a map's Viva stage: a short label after a thin divider. */
+      .d-toks .d-grp { display: flex; align-items: center; margin-left: 4px; padding-left: 8px; border-left: 1px solid var(--line); font: 0.66rem var(--mono); letter-spacing: 0.06em; color: var(--mute); }
+      .d-toks .d-grp::after { content: ':'; }
+      .d-toks .d-chip.missing { border: 1px dashed var(--mute); color: var(--mute); background: transparent; }
+      .d-chip .km { display: inline-block; width: 1.1em; text-align: center; vertical-align: -0.15em; }
+      .d-chip .km svg { display: block; margin: auto; }
+      .d-chip.st-accepted { background: color-mix(in srgb, var(--ok) 14%, var(--page)); border-color: var(--ok); }
+      .d-chip.st-parked, .d-chip.st-leaned { opacity: 0.85; }
+      .d-chip.gone { text-decoration: line-through; opacity: 0.6; }
+      .d-chip { font-family: var(--mono); font-size: 0.8rem; border: 1px solid var(--line); background: var(--page); padding: 3px 9px; border-radius: 99px; }
+      .d-chip.now { border-color: var(--link); box-shadow: 0 0 0 2px color-mix(in srgb, var(--link) 30%, transparent); }
+      .d-chip.stale { border-style: dashed; border-color: var(--open); }
+      /* Any chip opens its piece to read; the one open is ringed. */
+      .d-toks .d-chip[data-view] { cursor: pointer; }
+      .d-toks .d-chip[data-view]:hover { background: var(--soft); }
+      .d-chip.viewing { outline: 2px solid var(--link); outline-offset: 1px; }
+      .d-past { background: color-mix(in srgb, var(--link) 12%, transparent); border: 1px solid var(--link); padding: 5px 6px 5px 14px; border-radius: var(--radius); display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; font-size: 0.92rem; }
+      .d-past button { margin-left: auto; border: 1px solid var(--link); background: var(--page); border-radius: 99px; padding: 3px 12px; }
+      .d-rw { font: 0.68rem var(--mono); color: var(--link); border: 1px solid var(--link); border-radius: 6px; padding: 0 5px; margin-left: 6px; vertical-align: 0.15em; cursor: help; }
+      .d-chip .nd { color: var(--mute); font-size: 0.72rem; margin-left: 4px; }
+      .d-conf .conf { width: 1.4em; height: 1.4em; vertical-align: middle; margin: -0.3em 4px -0.3em 0; }
+      .d-chip .conf { width: 1.5em; height: 1.5em; vertical-align: middle; margin: -0.3em -0.2em -0.3em 4px; }
+      .d-main { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 12px; align-items: start; }
+      .d-card { background: var(--page); border: 1px solid var(--line); border-radius: 10px; padding: 16px 20px; }
+      .d-card + .d-card { margin-top: 12px; }
+      .d-kicker { font-family: var(--mono); font-size: 0.74rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--mute); }
+      .d-card h2 { font-size: 1.55rem; margin: 2px 0 6px; }
+      .d-card h3 { font-size: 1.05rem; margin: 0 0 6px; }
+      .d-hint { font-size: 0.82rem; color: var(--mute); margin: 0 0 6px; }
+      .d-mini { border: 1px solid var(--line); background: var(--soft); border-radius: var(--radius); padding: 1px 7px; font-size: 0.78rem; white-space: nowrap; }
+      .d-attack { border-left: 3px solid var(--red); padding: 6px 10px; background: color-mix(in srgb, var(--red) 7%, var(--page)); border-radius: 0 var(--radius) var(--radius) 0; margin-top: 8px; font-size: 0.94rem; }
+      .key .g { font-size: 0.74rem; color: var(--mute); margin-left: 5px; font-style: italic; }
+      /* Scrolling the exchange never scrolls the page, even at its ends. */
+      .d-ex { display: grid; gap: 8px; max-height: 46vh; overflow-y: auto; overscroll-behavior: contain; }
+      .d-you { border-left: 3px solid var(--link); padding: 4px 10px; }
+      .d-you .aim { font-size: 0.8rem; color: var(--mute); }
+      .d-claude { border-left: 3px solid var(--line); padding: 4px 10px; font-size: 0.93rem; position: relative; }
+      /* Reply to Claude: a link on each of Claude's answers, shown on hover or focus. */
+      .d-replyto { position: absolute; top: 2px; right: 4px; border: 0; background: transparent; color: var(--link); font-size: 0.78rem; padding: 0 4px; opacity: 0; }
+      .d-claude:hover .d-replyto, .d-replyto:focus-visible { opacity: 1; }
+      .d-replyto kbd { font-family: var(--mono); font-size: 0.72rem; color: var(--link); margin-right: 3px; }
+      .d-claude.answering { border-left-color: var(--link); }
+      /* An answer Claude corrected: struck and dimmed; the correction carries a small label. */
+      .d-claude.was { opacity: 0.55; }
+      .d-claude.was > div { text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--mute) 80%, transparent); }
+      .d-fixed { display: inline-block; font-family: var(--mono); font-size: 0.68rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ok); border: 1px solid color-mix(in srgb, var(--ok) 55%, transparent); border-radius: 6px; padding: 0 5px; margin: 2px 0; }
+      .d-you.reply { border-left-style: dashed; }
+      /* The reply slip, at the foot of the exchange. */
+      .d-slip.d-rslip { flex: none; margin: 8px 0 0; }
+      .d-rslip textarea#words { font-size: 1rem; }
+      .d-ex-r { float: right; font: 0.74rem var(--sans); color: var(--mute); font-weight: 400; }
+      .d-ex-r kbd { font-family: var(--mono); font-size: 0.72rem; color: var(--mute); margin-right: 3px; }
+      /* A short quote in Claude's reply: serif, in curly marks. */
+      q.q { quotes: '“' '”'; font-family: var(--serif); font-size: 1.08em; color: var(--ink); }
+      /* A cited passage: on its own lines, indented behind a bar, greyed. */
+      .bq { margin: 4px 0 6px 2px; padding: 1px 0 1px 10px; border-left: 3px solid var(--line); color: var(--mute); font-family: var(--serif); font-size: 1.05em; }
+      .bq .src { display: block; margin-top: 2px; font-family: var(--sans); font-size: 0.82em; }
+      .bq .src::before { content: '– '; }
+      .d-who { font-family: var(--mono); font-size: 0.7rem; letter-spacing: 0.08em; color: var(--mute); display: block; }
+      /* An offer card: Claude's wording for one statement, dashed until it is taken or retired. */
+      .d-offer { border: 1px dashed color-mix(in srgb, var(--link) 55%, transparent); border-radius: var(--radius); padding: 6px 10px 7px; display: grid; gap: 3px; margin-left: 10px; }
+      .d-offer.done { opacity: 0.55; }
+      .d-offer .oh { display: flex; justify-content: space-between; gap: 8px; font-family: var(--mono); font-size: 0.7rem; letter-spacing: 0.06em; color: var(--link); text-transform: uppercase; }
+      .d-offer .oh .mute { text-transform: none; letter-spacing: 0; }
+      .d-offer .ow { font-family: var(--serif); font-size: 1.04rem; line-height: 1.4; }
+      .d-offer .of { display: flex; justify-content: space-between; gap: 8px; font-size: 0.78rem; color: var(--mute); font-style: italic; }
+      .d-bench { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+      .d-rival { border: 1px solid var(--line); border-radius: var(--radius); padding: 8px 10px; font-size: 0.86rem; background: var(--page); display: grid; gap: 4px; align-content: start; }
+      .d-rival.now { border-color: var(--link); }
+      .d-rival.stale { border-style: dashed; border-color: var(--open); }
+      .d-rival b { font-family: var(--mono); }
+      .d-rival .bill { font-family: var(--mono); font-size: 0.76rem; color: var(--mute); }
+      .d-calls { font-size: 0.9rem; }
+      .d-calls .row { display: grid; grid-template-columns: 6.5em 1fr 1fr; gap: 8px; padding: 3px 0; border-bottom: 1px solid var(--line); }
+      .d-offer[data-offer] { cursor: pointer; }
+      .d-offer[data-offer]:hover { background: color-mix(in srgb, var(--link) 7%, transparent); }
+      .d-offer.next { border-style: solid; border-color: color-mix(in srgb, var(--link) 70%, transparent); }
+      .d-offer .take { font-style: normal; color: var(--link); }
+      .d-offer kbd { font-family: var(--mono); font-size: 0.72rem; color: var(--link); margin-right: 4px; }
+
+      /* The piece column: the sheet scrolls; the slips, the aim strip and the bench sit at its foot. */
+      .d-col { background: var(--page); border: 1px solid var(--line); border-radius: 10px; display: flex; flex-direction: column; overflow: hidden; }
+      .d-col kbd { font-family: var(--mono); font-size: 0.72rem; color: var(--mute); margin-right: 5px; }
+      .d-sheet { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-top: 4px; position: relative; display: flex; flex-direction: column; }
+      .d-sheet > * { flex: none; }
+      .d-sheet > .d-help { flex: 1 0 auto; }
+      /* A stop of the ruler, and the plain rows between the stops. The band is drawn with inset rules
+         and a bar over the padding, so aiming never changes a row's height. */
+      .d-line, .d-plain, .d-sliprow { position: relative; padding: 6px 18px 6px 24px; }
+      .d-line { cursor: pointer; }
+      .d-line.ro { cursor: auto; }
+      .d-line:not(.aimed, .ro):hover { background: color-mix(in srgb, var(--ink) 3.5%, transparent); }
+      .d-line.aimed, .d-piece.whole { background: color-mix(in srgb, var(--link) 8%, transparent); box-shadow: inset 0 1px 0 color-mix(in srgb, var(--link) 50%, transparent), inset 0 -1px 0 color-mix(in srgb, var(--link) 50%, transparent); }
+      .d-line.aimed::before, .d-piece.whole::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--link); z-index: 1; }
+      .d-line.aimed + .d-sliprow { background: color-mix(in srgb, var(--link) 4%, transparent); }
+      .d-line.k-title { padding-top: 12px; padding-bottom: 10px; }
+      .d-line.k-title h2 { font-size: 1.5rem; line-height: 1.2; margin: 3px 0 0; }
+      .d-whole { color: var(--link); text-transform: none; letter-spacing: 0; }
+      .d-st { display: grid; grid-template-columns: 2.4em 1fr; gap: 4px; font-family: var(--serif); font-size: 1.13rem; line-height: 1.45; }
+      .d-n { font-family: var(--mono); font-size: 0.72rem; color: var(--mute); padding-top: 5px; }
+      .d-line.k-ev, .d-step { padding-top: 3px; padding-bottom: 3px; }
+      .d-line.struck .ln .q, .d-line.struck .ln .ref { text-decoration: line-through; text-decoration-color: var(--red); text-decoration-thickness: 2px; }
+      .d-line.struck .ln .q { color: var(--mute); }
+      .d-line.armed { box-shadow: inset 0 1px 0 var(--red), inset 0 -1px 0 var(--red); }
+      .d-line.armed::before { background: var(--red); }
+      /* The whole piece aimed: the title and every statement in one band, not each its own. */
+      .d-piece { position: relative; }
+      .d-piece.whole .d-line.aimed { background: transparent; box-shadow: none; }
+      .d-piece.whole .d-line.aimed::before { display: none; }
+      .d-piece.whole .d-n { color: var(--link); }
+      .d-gap { padding-top: 12px; }
+      .d-sec { font-family: var(--mono); font-size: 0.72rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--mute); padding-top: 10px; border-top: 1px solid var(--line); }
+      .d-sec span { text-transform: none; letter-spacing: 0; font-family: var(--sans); font-size: 0.8rem; margin-left: 6px; }
+      .d-help { font-size: 0.76rem; color: var(--mute); padding-top: 14px; padding-bottom: 14px; }
+      .d-col .d-help kbd { margin-right: 2px; }
+      /* Words written in place: a slip, or a reword's diff. */
+      .d-slip { margin: 0 0 6px 2.4em; border-left: 2px solid var(--link); padding: 2px 0 4px 12px; }
+      .d-slip.challenge, .d-slip.refute { border-left-color: color-mix(in srgb, var(--red) 70%, var(--link)); }
+      .d-slip.correct { border-left-color: var(--red); }
+      .d-above .d-slip { margin-left: 0; }
+      .d-sh { font-size: 0.82rem; display: flex; flex-wrap: wrap; gap: 2px 8px; align-items: baseline; }
+      .d-sh b { font-family: var(--mono); font-size: 0.74rem; letter-spacing: 0.06em; font-weight: 600; text-transform: uppercase; }
+      .d-sh b .g { text-transform: none; font-weight: 400; letter-spacing: 0; margin-left: 5px; color: var(--mute); font-style: italic; }
+      .d-reach { flex-basis: 100%; color: var(--mute); }
+      .d-reach.refute { color: var(--red); }
+      .d-reach.amend { color: var(--open); }
+      textarea#words { display: block; width: 100%; resize: none; overflow: hidden; border: 0; border-bottom: 1px solid var(--line); background: transparent; font-family: var(--serif); font-size: 1.08rem; line-height: 1.4; padding: 4px 0 3px; margin-top: 2px; outline: none; }
+      textarea#words:focus { border-bottom-color: var(--link); }
+      textarea#words::placeholder { color: var(--mute); opacity: 0.7; font-style: italic; }
+      .d-foot { font-size: 0.74rem; color: var(--mute); margin-top: 4px; display: flex; gap: 12px; }
+      .d-col .d-foot kbd { margin-right: 3px; }
+      .d-warn { margin-top: 6px; font-size: 0.86rem; color: var(--open); outline: none; border-radius: 4px; }
+      .d-warn:focus { background: color-mix(in srgb, var(--open) 10%, transparent); box-shadow: 0 0 0 4px color-mix(in srgb, var(--open) 10%, transparent); }
+      .d-link { border: 0; background: transparent; padding: 0; color: var(--link); text-decoration: underline; text-underline-offset: 2px; }
+      .d-col .d-link kbd { color: var(--link); }
+      .d-minus, .d-plus { display: grid; grid-template-columns: 2.4em 1.1em 1fr; gap: 4px; align-items: start; font-family: var(--serif); font-size: 1.13rem; line-height: 1.45; }
+      .d-minus .sg, .d-plus .sg { font-family: var(--mono); font-size: 0.9rem; padding-top: 3px; }
+      .d-minus { background: color-mix(in srgb, var(--red) 7%, transparent); border-radius: 4px 4px 0 0; padding: 2px 0; }
+      .d-minus .sg { color: var(--red); }
+      .d-minus .old { color: var(--mute); text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--red) 70%, transparent); }
+      .d-plus { background: color-mix(in srgb, var(--ok) 8%, transparent); border-radius: 0 0 4px 4px; padding: 2px 8px 2px 0; }
+      .d-plus .sg { color: var(--ok); }
+      .d-plus textarea#words { font-size: 1.13rem; line-height: 1.45; padding: 0; margin: 0; border-bottom-color: transparent; }
+      .d-dfoot { margin-left: 3.5em; }
+      .d-from { display: block; font-size: 0.8rem; color: var(--link); margin-top: 4px; }
+      /* After a challenge: the ruling it waits for, over the sheet. */
+      .d-ribbon { position: sticky; top: -4px; z-index: 3; display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; padding: 7px 24px; background: color-mix(in srgb, var(--open) 16%, var(--page)); border-bottom: 1px solid color-mix(in srgb, var(--open) 55%, transparent); font-size: 0.88rem; color: var(--mute); }
+      .d-ribbon b { font-family: var(--serif); font-size: 1.15rem; color: var(--open); }
+      /* The foot of the column: a ruling's slip or what accepting brings, the aim strip, the bench.
+         Their labels line up. */
+      .d-above { flex: none; border-top: 1px solid var(--line); padding: 10px 18px 6px 24px; max-height: 40%; overflow-y: auto; }
+      .d-above .ln { font-size: 0.9rem; }
+      .d-x { margin-left: auto; border: 0; background: transparent; color: var(--mute); font-size: 0.8rem; padding: 0; }
+      .d-x:hover { color: var(--ink); }
+      .d-fine { font-size: 0.78rem; color: var(--mute); margin-top: 6px; }
+      .d-bar { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 9px 14px 10px 24px; border-top: 1px solid var(--line); background: var(--soft); }
+      .d-bar.aim { background: color-mix(in srgb, var(--link) 6%, var(--soft)); padding-bottom: 6px; align-items: baseline; }
+      .d-bar.aim + .d-bar { border-top-style: dashed; padding-top: 6px; }
+      .d-bar.forced { border-top-color: color-mix(in srgb, var(--open) 60%, transparent); background: color-mix(in srgb, var(--open) 9%, var(--soft)); }
+      .d-bar .lab { font-family: var(--mono); font-size: 0.72rem; letter-spacing: 0.04em; color: var(--mute); min-width: 13em; }
+      /* The strip's label keeps one width wherever the ruler is, so its keys never move. */
+      .d-bar.aim .lab { width: 13em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .d-bar .lab b { color: var(--ink); white-space: nowrap; }
+      .d-bar.aim .keys { flex: 1; }
+      .d-bar .key.away { visibility: hidden; }
+      .d-bar .sp { flex: 1; }
+      .d-bar .key { padding: 3px 8px; font-size: 0.9rem; }
+      .d-bar .key:hover { border-color: var(--link); }
+      .d-bar .key.danger:hover { border-color: var(--red); }
+      .d-bar .key.off { opacity: 0.38; cursor: default; }
+      .d-bar .key.offer { color: var(--link); border-color: color-mix(in srgb, var(--link) 60%, transparent); }
+      .d-arm { flex-basis: 100%; font-size: 0.82rem; color: var(--red); }
+      .d-pickline { font-size: 0.8rem; color: var(--mute); margin-left: auto; }
+      .d-conf { border: 1px solid var(--line); background: transparent; border-radius: 99px; padding: 3px 13px; font-size: 0.9rem; }
+      .d-conf:hover { border-color: var(--mute); }
+      .d-conf.lit { border-color: var(--ok); background: color-mix(in srgb, var(--ok) 18%, var(--page)); }
+      .d-col .d-conf.lit kbd { color: var(--ok); }
+      .d-seal { background: var(--ok); color: var(--page); border: 0; border-radius: var(--radius); padding: 4px 14px; font-weight: 600; }
+      .d-col .d-seal kbd { color: inherit; opacity: 0.7; }
+      .d-seal:disabled { background: transparent; color: var(--mute); border: 1px dashed var(--line); opacity: 1; }
+      @media (max-width: 900px) { .d-main, .d-bench { grid-template-columns: 1fr; } }
+      /* Side by side, the desk fills the window and the page stays put. The source strip takes its own
+         height at the foot; the piece column scrolls on its own; the exchange takes the height the moves leave. */
+      @media (min-width: 901px) {
+        body:has(#app .d-wrap.desk) { height: 100dvh; display: flex; flex-direction: column; padding-bottom: 0; }
+        body:has(#app .d-wrap.desk) > #app { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+        body:has(#app .d-wrap.desk) > #app > .band { flex: none; }
+        body:has(#app .d-wrap.desk) > .replay { position: static; flex: none; }
+        .d-wrap.desk { flex: 1; min-height: 0; width: 100%; box-sizing: border-box; padding-bottom: 12px; grid-template-rows: auto minmax(0, 1fr); }
+        /* Reading a past piece: its slim strip takes its own height, the cards the rest. */
+        .d-wrap.desk:has(> .d-past) { grid-template-rows: auto auto minmax(0, 1fr); }
+        .d-wrap.desk .d-main { min-height: 0; align-items: stretch; grid-template-rows: minmax(0, 1fr); }
+        .d-wrap.desk .d-main > div { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+        /* The piece column takes the wider share and scrolls only its sheet. */
+        .d-wrap.desk .d-main:has(> .d-col) { grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); }
+        .d-wrap.desk .d-main > .d-col { overflow: hidden; display: flex; }
+        .d-wrap.desk .d-main > div:last-child { display: flex; flex-direction: column; }
+        .d-wrap.desk .d-main > div:last-child > * { flex: none; }
+        .d-wrap.desk .d-main > div:last-child > .d-card:first-child { flex: 1 0 200px; min-height: 200px; display: flex; flex-direction: column; }
+        .d-wrap.desk .d-ex { flex: 1; min-height: 0; max-height: none; align-content: start; }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="app"></div>
+    <div class="replay" id="replay"></div>
+
+    <script>
+      // The viva engine, with no demo data: the theory comes from a theory issue,
+      // fetched from the server (/api/issue/<ref>: a GitHub issue number, or a fixture by name),
+      // already read into pieces. Claude's replies come from headless Claude Code through the server
+      // (/api/viva/<ref>/move); with no server (the tests), they are canned placeholders.
+      // Local only.
+      // THEORY is filled from the issue when it loads (see load()).
+      let THEORY = null;
+      const KIND_LABEL = { held: 'What held', term: 'New term', rule: 'New rule', answer: 'Answer', reading: 'Candidate answer' };
+      const MARK = { from: '✔', stretches: '⚠', needs: '🔗', overturns: '✘', open: '❓', attack: '⚔' };
+
+
+      // ---------- The theory issue, as the server reads it. ----------
+      // serve.ts reads each issue body through the theory format module (pieces.ts) and sends
+      // the header facts ({ map, maps, verdict }), the pieces ({ id, kind, title, says, lines,
+      // needs, by, play, bill, note, objections }), the open objections on no piece, and, for the Shelf, the relations ({ to, kind }).
+      // Claude's picks and re-expressions of stale pieces are not on the issue: a real viva would
+      // have Claude write them.
+
+
+      const GLYPH = { todo: '○', now: '▶', accepted: '●', amended: '◆', refuted: '✕', parked: '⏸', leaned: '◇', stale: '◌', moot: '‒' };
+      const MOVES = [
+        { id: 'ask', key: 'a', label: 'ask', words: true },
+        { id: 'challenge', key: 'c', label: 'challenge', words: true },
+        { id: 'correct', key: 'e', label: 'correct the evidence', words: true },
+        { id: 'reword', key: 'w', label: 'reword', words: true },
+        { id: 'amend', key: 'm', label: 'amend', words: true },
+        { id: 'lean', key: 'l', label: 'lean', words: true },
+        { id: 'refute', key: 'x', label: 'refute', words: true, danger: true },
+        { id: 'accept', key: 'y', label: 'accept', words: false },
+        { id: 'park', key: 'p', label: 'park', words: false },
+        { id: 'stand', key: 's', label: 'let it stand', words: false },
+      ];
+
+      // ---------- State, in memory. ----------
+      let S;
+      // The record a viva leaves on the issue: its comment ("**Viva, <date>.**", then "## Pieces" with
+      // one line per piece). A piece's last move there decides: accepted, refuted or amended are
+      // recorded; parked, leaned and asked pieces come back. A later viva overrides an earlier one.
+      function parseRecord(comments = []) {
+        const rec = { date: null, pieces: {}, stale: [] };
+        for (const c of comments) {
+          const date = c.match(/^\*\*Viva, ([^.]+)\.\*\*/)?.[1];
+          if (!date) continue;
+          rec.date = date;
+          let section = null;
+          for (const line of c.split('\n')) {
+            const h = line.match(/^## (.+)$/);
+            if (h) { section = h[1].trim(); continue; }
+            if (section === 'Pieces') {
+              const m0 = line.match(/^- \*\*(.+?)\*\*\s*(.+)$/);
+              if (!m0) continue;
+              // "A1. Its name.", "H1.", "#182" or "term.": the id is what comes before the first dot.
+              const m = [null, m0[1].match(/^([HRA]\d+)\./)?.[1] ?? m0[1].replace(/\.$/, ''), m0[2]];
+              const last = m[2].replace(/\.$/, '').split(', then ').pop().toLowerCase();
+              const acc = last.match(/^accepted at (\w+)/);
+              const status = acc ? 'accepted' : last.startsWith('refuted') ? 'refuted' : last.startsWith('amended') ? 'amended' : null;
+              if (status) rec.pieces[m[1]] = { status, confidence: acc ? acc[1][0].toUpperCase() + acc[1].slice(1) : null, date };
+              else delete rec.pieces[m[1]];
+            }
+            if (section === 'Stale') {
+              const m = line.match(/^Went stale in this viva: ([^.]+)\./);
+              if (m) rec.stale = m[1].split(/,\s*/).map((x) => x.trim());
+            }
+          }
+        }
+        return rec;
+      }
+      // Build the session from a loaded issue: { ref, number, title, url, state, stateReason, comments, fixture, head, pieces }.
+      function load(issue) {
+        const head = issue.head;
+        THEORY = { ...head, ref: issue.ref, number: issue.number, url: issue.url, fixture: issue.fixture, title: issue.title.replace(/^✧\s*/, ''),
+          pieces: head.map ? mapOrder(issue.pieces) : issue.pieces,
+          objections: issue.objections ?? [], problems: issue.problems ?? [],
+          record: parseRecord(issue.comments), landed: issue.state === 'closed' && issue.stateReason === 'completed' };
+        reset();
+      }
+      // A question map is examined like a thesis: the shared ground first (what held), then each
+      // candidate answer as a chapter, its rules just before it, since refuting a rule makes the
+      // answer moot. A rule several answers need comes once, before the first. A rule no answer
+      // needs is a leftover, put last in a group of its own. Each piece gets its group: the id of
+      // its answer, "loose", or none for what held.
+      function mapOrder(pieces) {
+        const by = (id) => pieces.find((q) => q.id === id);
+        const out = pieces.filter((q) => q.kind === 'held').map((q) => ({ ...q, group: null }));
+        const placed = new Set(out.map((q) => q.id));
+        const rulesOf = (q, seen = new Set()) => q.needs.flatMap((id) => {
+          const r = by(id);
+          if (!r || r.kind !== 'rule' || seen.has(id)) return [];
+          seen.add(id);
+          return [...rulesOf(r, seen), r];
+        });
+        for (const a of pieces.filter((q) => q.kind === 'reading')) {
+          for (const r of rulesOf(a)) if (!placed.has(r.id)) { out.push({ ...r, group: a.id }); placed.add(r.id); }
+          // A rule the answer needs but nobody wrote ("🔗 needs a new rule: …"): drawn as a dashed R?.
+          const missing = a.lines.find((l) => l.word === 'needs' && !/^([HR]\d+|✧#\d+)/.test(l.ref));
+          out.push({ ...a, group: a.id, missing: missing ? [missing.ref, missing.text].filter(Boolean).join(': ') : null });
+          placed.add(a.id);
+        }
+        for (const q of pieces) if (!placed.has(q.id)) out.push({ ...q, group: 'loose' });
+        return out;
+      }
+      function reset() {
+        S = {
+          pieces: THEORY.pieces.map((q) => ({ ...q, lines: [...q.lines], note: q.note ?? ([q.by, q.bill && `Bill: ${q.bill}`].filter(Boolean).join(' ') || null),
+            status: 'todo', ruling: null, confidence: null, reading: null })),
+          cur: 0, log: [], thread: [], challenged: null, waiting: false, done: false, afterRound: false, aim: null,
+          // The desk's controls: the open slip ({ move, offer? }) and its words, the hollow-words warning,
+          // the accept chips ({ conf }), and the ruler held to evidence lines after a challenge.
+          slip: null, draft: '', warn: null, accepting: null, arm: false,
+          // view: a piece opened from the track to read, or null for the current one.
+          view: null,
+          // reply: the reply slip ({ to }: the Claude entry it answers), open instead of a move's slip.
+          reply: null,
+          // events: every applied event, in order, as the sitting log keeps it (moves and replies to
+          // Claude): what undo replays. redo: the events undone, the last on top; a new one clears it.
+          events: [], redo: [],
+        };
+        // What earlier vivas recorded stays recorded; what went stale then waits stale.
+        const rec = THEORY.record;
+        S.pieces.forEach((p) => {
+          const r = rec.pieces[p.id];
+          if (r) { p.status = r.status; p.confidence = r.confidence; p.recorded = r; }
+          else if (rec.stale.includes(p.id)) { p.status = 'stale'; p.wasStale = true; }
+        });
+        const count = (k) => S.pieces.filter((p) => p.kind === k).length;
+        const parts = [[count('held'), 'claim that held', 'claims that held'], [count('rule'), 'rule', 'rules'], [count('reading'), 'candidate answer', 'candidate answers']]
+          .filter(([n]) => n).map(([n, one, many]) => `${n} ${n === 1 ? one : many}`);
+        S.thread.push({ who: 'claude', kind: 'reply', piece: null, t: now(), lines: [
+          `Viva open on “${THEORY.title}”${THEORY.maps ? `, a question map for ${THEORY.maps}` : ''}. ${THEORY.verdict}.`,
+          S.pieces.length ? `${S.pieces.length} pieces, in order: ${parts.join(', ')}.` : 'No pieces found on the issue.',
+          ...THEORY.objections.map(looseObjection),
+          ...(rec.date ? [`From the viva of ${rec.date}: recorded ${Object.keys(rec.pieces).join(', ') || 'nothing'}${rec.stale.length ? `; stale since then ${rec.stale.join(', ')}` : ''}. The rest comes back.`] : []),
+        ] });
+        const first = S.pieces.findIndex((p) => p.status === 'todo' || p.status === 'stale');
+        if (first >= 0) present(first, now()); else S.done = true;
+      }
+      // An open objection drawn on no piece: against the whole theory, or a piece the body lacks.
+      const looseObjection = (o) => `⚔ Open objection against ${o.against ? `${o.against}, which is not a piece` : 'the whole theory'} (${o.who}): ${o.text} Author: ${o.answer}.`;
+      const P = (id) => S.pieces.find((p) => p.id === id);
+      const cur = () => S.pieces[S.cur];
+      const isDone = (p) => ['accepted', 'amended', 'refuted', 'parked', 'leaned', 'moot'].includes(p.status);
+      const idx = (id) => S.pieces.findIndex((p) => p.id === id);
+      function dependents(id) {
+        const out = [];
+        const walk = (x) => S.pieces.forEach((p) => { if (p.needs.includes(x) && !out.includes(p.id)) { out.push(p.id); walk(p.id); } });
+        walk(id);
+        return out.sort((a, b) => idx(a) - idx(b));
+      }
+      function needed(p) {
+        const out = [];
+        const walk = (x) => P(x).needs.forEach((n) => { if (!out.includes(n)) { out.push(n); walk(n); } });
+        walk(p.id);
+        return out;
+      }
+      function present(i, t) {
+        S.cur = i; S.challenged = null; S.aim = null;
+        S.slip = null; S.reply = null; S.draft = ''; S.warn = null; S.accepting = null; S.arm = false;
+        S.thread.push({ who: 'claude', kind: 'present', piece: S.pieces[i].id, t });
+      }
+      function advance(t) {
+        for (let i = S.cur + 1; i < S.pieces.length; i++) {
+          const p = S.pieces[i];
+          if (p.status === 'todo' || p.status === 'stale') return present(i, t);
+        }
+        S.done = true;
+      }
+      function allowed(p) {
+        if (S.done) return [];
+        // A stale piece may be asked, challenged, leaned, refuted or parked; not amended or accepted.
+        const stale = p.status === 'stale';
+        if (S.challenged === p.id) return ['amend', 'refute', 'correct', 'stand'].filter((m) => !(stale && m === 'amend'));
+        return MOVES.filter((m) => m.id !== 'stand' && !(stale && m.id === 'amend')).map((m) => m.id);
+      }
+      // The fix moves act on one thing: reword on a statement (or the only one), correct on an
+      // evidence line. After a challenge, correct is a ruling on the whole piece and needs no aim.
+      const stmtOf = (aim) => (aim && aim.line == null ? Number(/^Statement (\d+)$/.exec(aim.label)?.[1]) || null : null);
+      const stmtAim = () => stmtOf(S.aim);
+      function fixReady(p, id) {
+        if (id === 'reword') return statements(p).length === 1 || stmtAim() !== null;
+        if (id === 'correct') return S.challenged === p.id || S.aim?.line != null;
+        return true;
+      }
+      const FIX_HINT = { reword: 'Aim at a statement first.', correct: 'Aim at an evidence line first.' };
+      const canAccept = (p) => p.status !== 'stale' && allowed(p).includes('accept');
+      const says = (p) => p.says;
+      const now = () => new Date().toTimeString().slice(0, 5);
+
+      // What a move does to other pieces, as the engine applies it: sent to Claude with the move.
+      function reach(p, move, aim) {
+        if (move === 'refute') return { moot: dependents(p.id).filter((id) => !isDone(P(id))) };
+        if (move === 'amend') return { stale: dependents(p.id).filter((id) => P(id).status === 'todo') };
+        if (move === 'accept') return { 'also accepted': needed(p).filter((id) => !['accepted', 'amended'].includes(P(id).status)) };
+        if (move === 'correct' && aim?.line != null && p.lines[aim.line]) return { 'knocks out': [aim.label] };
+        return {};
+      }
+      // Claude's offer of new wording for one statement: a line of its own, "Offer S<n>: "<words>"".
+      const OFFER = /^(?:➡️?\s*)?Offer S(\d+):\s*["“](.+)["”]$/;
+      // Claude's lines on a piece: each offer becomes an entry of its own, shown as an offer card;
+      // one per statement. The rest is one reply entry, with `extra` on it.
+      function claudeSays(p, t, lines, extra = null) {
+        const sts = statements(p);
+        const offers = [];
+        const rest = lines.filter((l) => {
+          const m = OFFER.exec(l.trim());
+          const n = Number(m?.[1]);
+          if (!m || !sts[n - 1] || offers.some((o) => o.n === n)) return true;
+          offers.push({ who: 'claude', kind: 'offer', piece: p.id, t, n, from: sts[n - 1], words: m[2].trim() });
+          return false;
+        });
+        if (rest.length || !offers.length || extra) S.thread.push({ who: 'claude', kind: 'reply', piece: p.id, lines: rest, t, ...extra });
+        S.thread.push(...offers);
+      }
+      // Apply a move and Claude's reply: `lines` from Claude, or canned placeholders without it.
+      function apply(move, words, conf, lines = null, at = null) {
+        const p = cur();
+        const t = at ?? now();
+        // aim: what the move was pointed at. Kept apart from the designer's words.
+        const aim = S.aim;
+        S.aim = null;
+        S.log.push({ t, piece: p.id, move, words: words || null, confidence: conf || null, ...(aim ? { aim: aim.label } : {}) });
+        S.thread.push({ who: 'you', kind: 'move', piece: p.id, move, words, conf, t, aim });
+        const event = { piece: p.id, move, words: words ?? '', conf: conf ?? null, aim: aim ? { label: aim.label, text: aim.text, ...(aim.line != null ? { line: aim.line } : {}) } : null, t, lines: [] };
+        S.events.push(event);
+        // The sitting log keeps the raw lines, so a resume rebuilds the same offers.
+        const say = (canned) => { event.lines = lines ?? canned; claudeSays(p, t, event.lines); };
+        const markStale = (ids) => ids.forEach((id) => { const q = P(id); if (q.status === 'todo') { q.status = 'stale'; q.wasStale = true; } });
+        // Canned, a move aimed at a statement is offered new wording for it, as Claude may offer.
+        const aimed = statements(p)[stmtOf(aim) - 1];
+        const offer = aimed ? [`Offer S${stmtOf(aim)}: “${aimed} (canned)”`] : [];
+
+        if (move === 'ask') {
+          say(['1. ✔ from a page: “quote” (canned)', '2. ❓ not said: <a step no page gives>', 'Offer: open the ❓ as a question? The theory is unchanged.', ...offer]);
+        } else if (move === 'challenge') {
+          S.challenged = p.id;
+          say(['✔ a page agrees: “quote” (canned)', '✘ a page clashes: “quote”', 'Rebuttal: <one reply, with a quote or a worked scenario>', 'Replied once. Your ruling: amend, refute, correct the evidence, or let it stand.', ...offer]);
+        } else if (move === 'stand') {
+          S.challenged = null; say(['Stands as written. Your move on the piece.']);
+        } else if (move === 'correct') {
+          S.challenged = null;
+          // Aimed at a source line: that line is knocked out, shown struck, not deleted.
+          const gone = aim?.line != null ? [p.lines[aim.line]].filter(Boolean) : [];
+          if (gone.length) { p.lines = p.lines.filter((l) => !gone.includes(l)); p.knocked = [...(p.knocked ?? []), ...gone]; }
+          say([gone.length ? `Knocks out: ${MARK[gone[0].word]} ${gone[0].word} ${gone[0].ref}.` : 'Nothing knocked out: aim at a source line to knock it out.', 'Left of the piece: the other source lines.', 'A changed rule is a decision to land. Record it? Say so in chat.']);
+        } else if (move === 'reword') {
+          // The designer's words take the statement's place. The claim is meant to stay the same:
+          // Claude checks it does. Nothing goes stale, and the piece stays for its ruling.
+          const sts = statements(p);
+          const n = sts.length === 1 ? 1 : Number(/^Statement (\d+)$/.exec(aim?.label ?? '')?.[1]);
+          const to = words.trim();
+          if (n >= 1 && n <= sts.length && to) {
+            p.reworded = [...(p.reworded ?? []), { from: sts[n - 1], to }];
+            sts[n - 1] = to;
+            p.says = sts.join(' ');
+          }
+          say(['✔ The claim reads the same (canned).', `Reworded: “${to}”`, 'Your move on the piece.']);
+        } else if (move === 'amend') {
+          p.status = 'amended'; p.ruling = words; p.reading = '<Claude’s reading, at most two lines>';
+          const st = dependents(p.id).filter((id) => P(id).status === 'todo');
+          markStale(st);
+          say([`Amended by the designer: “${words}”`, st.length ? `Reach: framing. Stale: ${st.join(', ')}.` : 'Reach: wording only.']);
+          advance(t);
+        } else if (move === 'lean') {
+          p.status = 'leaned'; p.ruling = words || null;
+          say(['Noted as a lean. It decides nothing.']);
+          advance(t);
+        } else if (move === 'refute') {
+          p.status = 'refuted'; p.ruling = words;
+          const moot = dependents(p.id).filter((id) => !isDone(P(id)));
+          moot.forEach((id) => (P(id).status = 'moot'));
+          say([`Struck. Your reason: “${words}”`, moot.length ? `Moot now, skipped: ${moot.join(', ')}.` : 'Nothing else falls.', 'One question: is the reason itself a rule to record?']);
+          advance(t);
+        } else if (move === 'accept') {
+          p.status = 'accepted'; p.confidence = conf;
+          const brought = needed(p).filter((id) => !['accepted', 'amended'].includes(P(id).status));
+          brought.forEach((id) => { P(id).status = 'accepted'; P(id).confidence = conf; P(id).broughtBy = p.id; });
+          say([`Accepted${conf ? ` at ${conf}` : ''}.` + (brought.length ? ` Also accepted with it: ${brought.join(', ')}.` : '')]);
+          advance(t);
+        } else if (move === 'park') {
+          p.status = 'parked';
+          say(['Parked. Left open.']);
+          advance(t);
+        }
+      }
+      // Live: Claude replies through the server. Canned: no server (the tests).
+      const live = () => typeof fetch === 'function';
+      const pieceInfo = (p) => ({ id: p.id, kind: p.kind, title: p.title ?? null, says: p.says, statements: statements(p), play: p.play, status: p.status, lines: p.lines.map(({ word, ref, text }) => ({ word, ref, text })) });
+      const postMove = (body) => fetch(`api/viva/${encodeURIComponent(THEORY.ref)}/move`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+        .then((r) => r.json()).catch((e) => ({ error: e.message }));
+      // A move from the keys. "Claude is reading" while the reply comes; the move applies with it.
+      function act(move, words = '', conf = null) {
+        if (S.waiting) return;
+        const p = cur();
+        if (!allowed(p).includes(move)) return;
+        if (move === 'accept' && !canAccept(p)) return;
+        const m = MOVES.find((x) => x.id === move);
+        if (m.words && move !== 'lean' && !words.trim()) { flash('Type your words first.'); return; }
+        if (!fixReady(p, move)) { flash(FIX_HINT[move]); return; }
+        if (RULINGS.includes(move)) S.aim = null;
+        S.waiting = true;
+        const pending = { who: 'you', kind: 'pending', piece: p.id, move, words, conf, t: now(), aim: S.aim };
+        S.thread.push(pending);
+        render();
+        if (!live()) {
+          setTimeout(() => { S.thread.pop(); S.redo = []; apply(move, words, conf); S.waiting = false; render(); }, 650);
+          return;
+        }
+        const session = S;
+        const body = {
+          piece: pieceInfo(p),
+          move, words, conf, t: pending.t, aim: S.aim ? { label: S.aim.label, text: S.aim.text, ...(S.aim.line != null ? { line: S.aim.line } : {}) } : null,
+          challenged: S.challenged === p.id, reach: reach(p, move, S.aim),
+          states: Object.fromEntries(S.pieces.map((q) => [q.id, q.status])),
+        };
+        postMove(body)
+          .then((d) => {
+            // A restart while Claude was reading: the reply belongs to the old viva.
+            if (S !== session) return;
+            S.waiting = false;
+            if (Array.isArray(d.lines) && d.lines.length) {
+              S.thread.splice(S.thread.indexOf(pending), 1);
+              S.redo = [];
+              // The move's time, as the sitting log keeps it, so a replay matches.
+              apply(move, words, conf, d.lines, pending.t);
+            } else {
+              // No reply: the move is not applied, so it can be sent again.
+              pending.kind = 'unsent';
+              S.thread.push({ who: 'claude', kind: 'error', piece: p.id, t: now(), lines: [`No reply from Claude: ${String(d.error ?? 'an empty reply').replace(/\.$/, '')}.`, 'The move was not applied. Send it again.'] });
+              // Words back in their slip, ready to send again.
+              if (m.words) openSlip(move, words);
+            }
+            render();
+          });
+      }
+
+      // ---------- Replies to Claude. ----------
+      // The designer answers one of Claude's answers directly, to correct what Claude said. Not a
+      // move: it never changes a piece, the challenge waiting for a ruling, the aim or the offers,
+      // and never reaches the record (S.log, the viva comment, the close). Only S.events and the
+      // sitting log keep it, so a reload replays it.
+      const CORRECTED = /^\**Corrected\.\**$/;
+      // Claude's answers on the current piece the designer may reply to: not the page's own notes.
+      const answerable = (e) => e.who === 'claude' && e.kind === 'reply' && !e.note && !S.done && S.view === null && e.piece === cur()?.id;
+      const latestAnswer = (p) => sincePresent(p.id).filter(answerable).at(-1) ?? null;
+      // The answer a logged reply answers, by its time: the newest on the piece at that time.
+      const answerAt = (p, t) => S.thread.filter((e) => e.who === 'claude' && e.kind === 'reply' && !e.note && e.piece === p.id && e.t === t).at(-1) ?? null;
+      function openReply(to, draft = '') {
+        if (S.done || S.waiting || S.view !== null) return;
+        if (!to) return flash('Nothing from Claude on this piece to reply to yet.');
+        S.slip = null; S.warn = null; S.accepting = null; S.arm = false;
+        S.reply = { to }; S.draft = draft;
+        render();
+      }
+      // Apply a reply and Claude's answer. An answer that begins "Corrected." strikes the one it answers.
+      function applyReply(e, target = null) {
+        const p = cur();
+        const t = e.t ?? now();
+        const to = target ?? answerAt(p, e.to);
+        const lines = e.lines ?? ['✔ Noted (canned).'];
+        S.events.push({ piece: p.id, move: 'reply', words: e.words ?? '', conf: null, aim: null, t, lines, to: to?.t ?? e.to });
+        S.thread.push({ who: 'you', kind: 'reply', piece: p.id, move: 'reply', words: e.words ?? '', t, to: to?.t ?? e.to });
+        const fixed = CORRECTED.test(lines[0]?.trim() ?? '');
+        if (fixed && to) to.correctedAt = t;
+        claudeSays(p, t, fixed ? lines.slice(1) : lines, fixed ? { corrected: true } : null);
+      }
+      // Send the reply slip's words, under the same lock as a move.
+      function sendReply() {
+        const p = cur();
+        const to = S.reply?.to;
+        if (!to || S.waiting || S.done) return;
+        const words = S.draft;
+        if (!words.trim()) return flash('Type your words first.');
+        dropSlip();
+        S.waiting = true;
+        const e = { piece: p.id, move: 'reply', words, conf: null, aim: null, t: now(), to: to.t };
+        const pending = { who: 'you', kind: 'pending', piece: p.id, move: 'reply', words, t: e.t, to: to.t };
+        S.thread.push(pending);
+        render();
+        if (!live()) {
+          setTimeout(() => { S.thread.pop(); S.redo = []; applyReply(e, to); S.waiting = false; render(); }, 650);
+          return;
+        }
+        const session = S;
+        postMove({ ...e, piece: pieceInfo(p), to: { t: to.t, lines: to.lines }, challenged: S.challenged === p.id,
+          states: Object.fromEntries(S.pieces.map((q) => [q.id, q.status])) })
+          .then((d) => {
+            if (S !== session) return;
+            S.waiting = false;
+            if (Array.isArray(d.lines) && d.lines.length) {
+              S.thread.splice(S.thread.indexOf(pending), 1);
+              S.redo = [];
+              applyReply({ ...e, lines: d.lines }, to);
+            } else {
+              pending.kind = 'unsent';
+              S.thread.push({ who: 'claude', kind: 'error', piece: p.id, t: now(), lines: [`No reply from Claude: ${String(d.error ?? 'an empty reply').replace(/\.$/, '')}.`, 'Your reply was not sent. Send it again.'] });
+              openReply(to, words);
+            }
+            render();
+          });
+      }
+      // Apply one event of the sitting log: a move, or a reply to Claude. Resume, undo and redo use it.
+      function replayEntry(e) {
+        if (e.move === 'reply') return applyReply(e);
+        S.aim = e.aim ?? null;
+        apply(e.move, e.words ?? '', e.conf ?? null, e.lines, e.t ?? null);
+      }
+
+      // ---------- Shared rendering helpers. ----------
+      const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+      // Claude's lines are Markdown: escape them, then render quotes as the evidence shows them, links
+      // to the hosted wiki (the server makes them from wiki links and page paths), `code`, **bold**
+      // and *italic*. Other links stay text.
+      const WIKI = 'https://tagc.github.io/oneiros/';
+      // An issue named as #71 or ✧#189, in a piece or Claude's lines, links to it on GitHub.
+      const ISSUES = 'https://github.com/TAGC/oneiros/issues/';
+      const refs = (h) => h.replace(/(^|[^\w/&#])(✧?#(\d+))\b/g, (all, pre, text, n) => `${pre}<a class="iss" href="${ISSUES}${n}" target="_blank" rel="noopener">${text}</a>`);
+      const escRefs = (s) => refs(esc(s));
+      // Hovering or focusing an issue link shows the question it names: its English title, and its
+      // Context when it has one (a body without Context mostly restates the title). A theory issue
+      // or anything else that is not a question shows no card.
+      const QUESTIONS = new Map();
+      const questionCard = (q) => `<div class="qt">${esc(q.title)}</div>${q.context.map((l) => `<p>${md(l)}</p>`).join('')}`;
+      async function showQuestion(a) {
+        const n = a.href.match(/\/issues\/(\d+)$/)?.[1];
+        if (!n || typeof fetch !== 'function') return;
+        if (!QUESTIONS.has(n)) QUESTIONS.set(n, fetch(`api/question/${n}`).then((r) => (r.ok ? r.json() : null)).catch(() => null));
+        const q = await QUESTIONS.get(n);
+        if (!q || !a.matches(':hover, :focus')) return;
+        hideQuestion();
+        const card = document.createElement('div');
+        card.className = 'qcard';
+        card.innerHTML = questionCard(q);
+        document.body.append(card);
+        qcard = card;
+        const r = a.getBoundingClientRect();
+        const w = card.offsetWidth, h = card.offsetHeight;
+        card.style.left = `${Math.max(8, Math.min(r.left, innerWidth - w - 8))}px`;
+        card.style.top = `${r.bottom + 6 + h > innerHeight ? Math.max(8, r.top - h - 6) : r.bottom + 6}px`;
+      }
+      let qcard = null;
+      const hideQuestion = () => { qcard?.remove(); qcard = null; };
+      for (const [on, off] of [['mouseover', 'mouseout'], ['focusin', 'focusout']]) {
+        document.addEventListener(on, (e) => { const a = e.target.closest?.('a.iss'); if (a) showQuestion(a); });
+        document.addEventListener(off, (e) => { if (e.target.closest?.('a.iss')) hideQuestion(); });
+      }
+      const md = (s) => refs(esc(s))
+        // A quote of a sentence or more is a cited passage: a block on its own lines, as in a chat
+        // app's quote. A word or a phrase stays inline, in curly marks.
+        .replace(/(?:&quot;|“)(.+?)(?:&quot;|”)([.,;?!]?)/g, (all, text, stop) =>
+          text.length < 40 ? `<q class="q">${text}</q>${stop}`
+            : `<blockquote class="bq">${text}${/[?!]/.test(stop) ? ` <span class="mute">${stop}</span>` : ''}</blockquote>`)
+        .replace(/\[([^\]]+)\]\((https:\/\/[^\s)]+)\)/g, (all, text, url) => url.startsWith(WIKI) ? `<a href="${url}" target="_blank" rel="noopener">${text}</a>` : all)
+        .replace(/`([^`]+)`/g, '<code>$1</code>')
+        .replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>')
+        .replace(/(^|[^*\w])\*([^*\s][^*]*?)\*(?![*\w])/g, '$1<i>$2</i>')
+        // A passage's source, "Page (Status):" just before it, moves under it, after a dash (CSS).
+        .replace(/(<a [^>]*>[^<]+<\/a>|[A-Z][\w'’ -]*?) \(([A-Z][a-z]+)\):\s*<blockquote class="bq">([\s\S]*?)<\/blockquote>/g,
+          (all, page, status, text) => `<blockquote class="bq">${text}<span class="src">${page} (${status})</span></blockquote>`);
+      const WORD = { from: 'from', stretches: 'stretches', needs: 'needs', overturns: 'overturns', open: 'not said', attack: 'attack' };
+      const lineHtml = (l) => `<div class="ln"><span class="mk">${MARK[l.word]}</span><span class="wd">${WORD[l.word]}</span><span>${l.ref ? `<span class="ref">${escRefs(l.ref)}</span>` : ''}<span class="q">${escRefs(l.text)}</span></span></div>`;
+      function sortedLines(p) {
+        const order = { from: 0, stretches: 1, needs: 2, overturns: 3, attack: 4, open: 5 };
+        return [...p.lines].sort((a, b) => order[a.word] - order[b.word]);
+      }
+      // Source lines the designer's "correct the evidence" knocked out: shown struck, not deleted.
+      const knockedHtml = (p) => (p.knocked ?? []).map((l) => `<div style="text-decoration:line-through;opacity:.55" title="Knocked out by your correction of the evidence">${lineHtml(l)}</div>`).join('');
+      function sincePresent(id) {
+        const out = [];
+        for (let i = S.thread.length - 1; i >= 0; i--) {
+          const m = S.thread[i];
+          if (m.kind === 'present' && m.piece === id) break;
+          if (m.piece === id || m.piece === null) out.unshift(m);
+        }
+        return out;
+      }
+      const moveLabel = (m) => MOVES.find((x) => x.id === m.move).label;
+      function entryHtml(m) {
+        if (m.who === 'you') return `<div class="you">▸ <b>you, ${moveLabel(m)}${m.conf ? ` at ${m.conf}` : ''}</b><span class="time">${m.t}</span>${m.words ? ` “${esc(m.words)}”` : ''}${m.kind === 'pending' ? ' <span class="mute">…</span>' : ''}</div>`;
+        return m.lines.map((l) => `<div>${md(l)}</div>`).join('');
+      }
+      function band() {
+        const n = S.done ? S.pieces.length : S.cur + 1;
+        return `<div class="band"><h1>Lectern</h1><button class="shelf-btn" data-shelf="1" title="Every theory, and which to viva next">← Shelf</button><span class="tag">Viva · ${THEORY.number ? `✧#${THEORY.number} ` : ''}${esc(THEORY.title)}${THEORY.maps ? ` · maps ${THEORY.maps}` : ''} · ${esc(THEORY.verdict)}${THEORY.fixture ? ' · fixture' : ''}</span><span class="sp"></span><span class="tag">${S.done ? 'close' : `piece ${n} of ${S.pieces.length}`}</span><span class="listening ${S.waiting ? 'busy' : ''}"><span class="dot"></span>${S.restarting ? 'Claude is starting again…' : S.waiting ? 'Claude is reading…' : 'Claude is listening'}</span></div>`;
+      }
+      // The viva comment, as it would be posted on the theory's issue (viva skill, step 5):
+      // each piece with its moves, named as the issue names it; the rulings quoted bare, Claude's
+      // readings kept apart; then what the body update would tick, strike and mark.
+      function vivaComment() {
+        const name = (p) => (p.kind === 'reading' ? `**${p.id}. ${p.title}.**` : p.kind === 'answer' ? `**${p.id}**` : `**${p.id}.**`);
+        const PHRASE = { ask: 'asked', challenge: 'challenged', stand: 'let stand after Claude’s rebuttal', correct: 'corrected the evidence', reword: 'reworded', amend: 'amended', lean: 'leaned', refute: 'refuted', park: 'parked' };
+        const moves = (p) => {
+          const out = [];
+          for (const e of S.log.filter((x) => x.piece === p.id)) {
+            let w = e.move === 'accept'
+              ? `accepted at ${e.confidence}`
+              : PHRASE[e.move];
+            if (e.move === 'correct' && p.knocked?.length) w = `corrected the evidence (${p.knocked.map((l) => l.ref).join(', ')} knocked out)`;
+            const last = out[out.length - 1];
+            if (last && last.w === w) last.n++; else out.push({ w, n: 1 });
+          }
+          // Accepted along with a piece that needs it: say so, or the record would miss it.
+          if (p.broughtBy && p.status === 'accepted') out.push({ w: `accepted at ${p.confidence} with ${p.broughtBy}`, n: 1 });
+          if (!out.length) return p.recorded ? `As recorded on ${p.recorded.date}.` : p.status === 'moot' ? 'Moot.' : 'Not reached.';
+          const t = out.map(({ w, n }) => (n > 1 ? `${w} ${n === 2 ? 'twice' : `${n} times`}` : w)).join(', then ');
+          return t[0].toUpperCase() + t.slice(1) + '.';
+        };
+        // Every time the designer's words ruled on the theory or corrected its evidence, in order.
+        const rulings = S.log.filter((e) => e.words && ['challenge', 'correct', 'reword', 'amend', 'lean', 'refute'].includes(e.move)).flatMap((e) => {
+          const p = P(e.piece);
+          const reading = p.reading && e.words === p.ruling ? ['', `Claude’s reading: ${p.reading}`] : [];
+          const what = e.move === 'reword' && e.aim ? ` ${e.aim.toLowerCase()}` : '';
+          return ['', `${name(p)} ${PHRASE[e.move]}${what}:`, '', `> ${e.words}`, ...reading];
+        });
+        const stale = S.pieces.filter((p) => p.wasStale && !['refuted', 'moot'].includes(p.status)).map((p) => p.id);
+        const tick = S.pieces.filter((p) => ['reading', 'answer'].includes(p.kind) && p.status === 'accepted').map((p) => p.id);
+        const strike = S.pieces.filter((p) => p.status === 'refuted').map((p) => p.id);
+        const amended = S.pieces.filter((p) => p.status === 'amended').map((p) => p.id);
+        const reworded = S.pieces.filter((p) => p.reworded?.length && !['refuted', 'moot'].includes(p.status)).map((p) => p.id);
+        return [
+          `**Viva, ${new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}.** The designer examined this ${THEORY.map ? 'map' : 'theory'} one piece at a time. Nothing here is landed.`,
+          '', '## Pieces', '',
+          ...S.pieces.map((p) => `- ${name(p)} ${moves(p)}`),
+          '', '## Rulings', ...(rulings.length ? rulings : ['', 'None.']),
+          ...(stale.length ? ['', '## Stale', '', `Went stale in this viva: ${stale.join(', ')}. Offered: one defence round on the changed parts, then a short second viva.`] : []),
+          '', '## Body update', '',
+          `- Tick: ${tick.length ? tick.join(', ') : 'nothing'}.`,
+          `- Strike through, not deleted: ${strike.length ? strike.join(', ') : 'nothing'}.`,
+          `- Mark "Amended by the designer": ${amended.length ? amended.join(', ') : 'nothing'}.`,
+          `- Put in the designer's wording, marked "Reworded by the designer": ${reworded.length ? reworded.join(', ') : 'nothing'}.`,
+        ].join('\n');
+      }
+      function closeView() {
+        const t = {};
+        S.pieces.forEach((p) => (t[p.status] = (t[p.status] || 0) + 1));
+        const words = S.pieces.filter((p) => p.ruling).map((p) => `<div style="margin-bottom:6px"><b class="mono">${p.id}</b> <span class="mute">${p.status}</span><br><span class="ruling">“${esc(p.ruling)}”</span></div>`).join('') || '<div class="mute">None.</div>';
+        const yes = S.pieces.filter((p) => p.status === 'accepted' && !p.ruling).map((p) => `<div><b class="mono">${p.id}</b> Accepted${p.confidence ? `, ${p.confidence}` : ''}</div>`).join('');
+        const readings = S.pieces.filter((p) => p.reading).map((p) => `<div><b class="mono">${p.id}</b> ${esc(p.reading)}</div>`).join('') || '<div class="mute">None.</div>';
+        const stale = S.pieces.filter((p) => p.wasStale).map((p) => p.id);
+        const draft = vivaComment();
+        return `<div class="close"><h2>Close</h2>
+          <p>${['accepted', 'refuted', 'parked', 'leaned', 'moot'].map((k) => `${k} ${t[k] || 0}`).join(' · ')}</p>
+          ${stale.length ? `<p>◌ Went stale in this viva: ${stale.join(', ')}. Offer: revise the map in your framing, one defence round, then a short second viva.</p>` : ''}
+          ${THEORY.objections.length ? `<h3>Open objections on no piece</h3>${THEORY.objections.map((o) => `<div class="d-attack">${esc(looseObjection(o))}</div>`).join('')}` : ''}
+          <div class="cols"><div><h3>The designer’s words</h3>${words}${yes}</div><div><h3>Claude’s readings <span class="mute">(Claude’s, not yours)</span></h3>${readings}</div></div>
+          <h3>Draft comment</h3><pre>${esc(draft)}</pre>
+          <p><b>Nothing is posted.</b> ${THEORY.number ? `Say “post” in chat to post it on <a href="${esc(THEORY.url)}">#${THEORY.number}</a>.` : 'This theory is a fixture, not an issue: there is nowhere to post it.'}</p></div>`;
+      }
+
+      // ---------- The desk: a cross-examination. ----------
+      // Borrowed from games about hidden rules and evidence (rationale.md beside this file):
+      // statements one at a time (Ace Attorney), aim a move at one statement or one line of
+      // evidence, rival readings side by side (Great Ace Attorney), a track that shows the
+      // theory is not yet recorded or landed (Search for Planet X), and Claude's pick set
+      // beside the designer's move afterwards, as information only (Zendo).
+      // Game labels sit beside the real move names, never instead of them.
+      // Only "press" is borrowed: "present" is the viva's word for Claude putting a piece forward.
+      const D_GAME = { ask: 'press' };
+      const D_NAME = (id) => MOVES.find((m) => m.id === id).label;
+      const SENTENCE = /(?<=[.:!?”])\s+(?=[A-Z“])/;
+      const statements = (p) => says(p).split(SENTENCE).filter(Boolean);
+      // A worked case, one sentence a step, numbered where evidence has its mark and word.
+      const stepsHtml = (play, cls = '') => play.split(SENTENCE).filter(Boolean)
+        .map((t, i) => `<div class="${cls}"><div class="ln step"><span class="mk">${i + 1}</span><span class="wd"></span><span class="q">${escRefs(t)}</span></div></div>`).join('');
+      const bill = (p) => ['from', 'stretches', 'needs', 'overturns', 'open'].map((w) => [w, p.lines.filter((l) => l.word === w).length]).filter(([, n]) => n).map(([w, n]) => `${MARK[w]} ${n} ${WORD[w]}`).join(' · ');
+      // The move Claude's pick suggests, read from its first word. Shown only beside the move made.
+      function pickMove(p) {
+        if (!p.pick) return null;
+        const w = p.pick.text.toLowerCase();
+        if (w.startsWith('open')) return 'accept';
+        return ['accept', 'lean', 'park', 'refute', 'amend'].find((m) => w.startsWith(m)) ?? null;
+      }
+      // The designer's last move on a piece that ended its turn, from the log.
+      function closingMove(id) {
+        const m = [...S.log].reverse().find((e) => e.piece === id && ['accept', 'amend', 'lean', 'refute', 'park'].includes(e.move));
+        return m ? m.move : null;
+      }
+      // The track (Search for Planet X): every piece is a token at the stage it has really reached.
+      // Stale pieces go back to a defence round (Heaven's Vault: certain only in a second context),
+      // then come back to the viva column for a second viva, like a card sent back from review.
+      // Accepted pieces sit at "Accepted in this viva"; Recorded and Landed stay empty until you say so.
+      function dStage(q) {
+        const i = S.pieces.indexOf(q);
+        if (!S.done && i === S.cur) return 'viva';
+        // Recorded on the issue by an earlier viva, and landed once the issue closed as completed.
+        if (q.recorded && q.status === q.recorded.status) return THEORY.landed && q.status !== 'refuted' ? 'landed' : 'recorded';
+        if (q.status === 'accepted') return 'accepted';
+        if (q.wasStale && !['refuted', 'moot'].includes(q.status)) return S.afterRound ? 'viva' : 'round';
+        return 'viva';
+      }
+      // Kind marks as Lucide icons (ISC licence, as on the wiki's Quality styles page), paths inlined:
+      // held shield, term tag, rule scale, answer message-square-text, reading book-open, objection swords.
+      // A check only once a piece is accepted; accepted held claims and readings get shield-check and book-open-check.
+      const LUCIDE = {
+        held: '<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/>',
+        heldAccepted: '<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/>',
+        rule: '<path d="M12 3v18"/><path d="m19 8 3 8a5 5 0 0 1-6 0zV7"/><path d="M3 7h1a17 17 0 0 0 8-2 17 17 0 0 0 8 2h1"/><path d="m5 8 3 8a5 5 0 0 1-6 0zV7"/><path d="M7 21h10"/>',
+        reading: '<path d="M12 5v16"/><path d="M20.001 19A2 2 0 0022 17V5a2 2 0 00-1.999-2L16 3.002A5 5 0 0012 5a5 5 0 00-4-2H4a2 2 0 00-2 2v12a2 2 0 001.999 2H8a5 5 0 014 2 5 5 0 014-2z"/>',
+        readingAccepted: '<path d="M12 5v16"/><path d="m16 12 2 2 4-4"/><path d="M22 6V5a2 2 0 00-1.999-2L16 3.002A5 5 0 0012 5a5 5 0 00-4-2H4a2 2 0 00-2 2v12a2 2 0 001.999 2H8a5 5 0 014 2 5 5 0 014-2h4.001A2 2 0 0022 17v-1.344"/>',
+        help: '<circle cx="12" cy="12" r="10"/><path d="M9 9.5a3 2.5 0 016 0c0 2-2 2-3 3.5"/><path d="M12 17h.01"/>',
+        refresh: '<path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/>',
+        term: '<path d="M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z"/><circle cx="7.5" cy="7.5" r=".5" fill="currentColor"/>',
+        answer: '<path d="M22 17a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 21.286V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2z"/><path d="M7 11h10"/><path d="M7 15h6"/><path d="M7 7h8"/>',
+        accepted: '<path d="M20 6 9 17l-5-5"/>',
+        objection: '<path d="m13 19 6-6"/><path d="M14.5 17.5 3.586 6.586A2 2 0 013 5.172V3h2.172a2 2 0 011.414.586L17.5 14.5"/><path d="m14.828 6.172 2.586-2.586A2 2 0 0118.828 3H21v2.172a2 2 0 01-.586 1.414l-2.586 2.586"/><path d="m16 16 4 4"/><path d="m19 21 2-2"/><path d="m5 14 4 4"/><path d="m5 21-2-2"/><path d="M7.5 16.5 4 20"/>',
+      };
+      const icon = (k) => `<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${LUCIDE[k]}</svg>`;
+      // An accepted piece's confidence as the wiki's painted icon for that status, named in its tooltip.
+      const confIcon = (c) => `<img class="conf" src="icons/${esc(c.toLowerCase())}-128.webp" alt="${esc(c)}" title="${esc(c)}">`;
+      function dToken(q) {
+        const i = S.pieces.indexOf(q);
+        const st = !S.done && i === S.cur ? 'now' : q.status;
+        // Short tags: the glyph and the stage already say most of it (○ is "to come"; the
+        // Accepted stage already says "not recorded, not landed").
+        const back = S.afterRound && q.wasStale && !['refuted', 'moot'].includes(q.status) && dStage(q) === 'viva';
+        const tag = back ? 'round done' : { now: '', todo: '', leaned: 'lean', parked: 'parked', refuted: 'struck', moot: 'moot', stale: 'stale', amended: 'amended', accepted: '' }[st] ?? st;
+        const tip = `${KIND_LABEL[q.kind]}; ${q.status}${q.status === 'accepted' && q.confidence ? ` at ${q.confidence}` : ''}${q.needs.length ? `; rests on ${q.needs.join(', ')}` : ''}`;
+        // The icon is the piece's kind, in the issue's own marks; the status is the tag, the border and the stage.
+        const mark = icon(q.status === 'accepted' ? ({ reading: 'readingAccepted', held: 'heldAccepted' }[q.kind] ?? 'accepted') : q.kind);
+        const open = S.view === i || (S.view === null && st === 'now');
+        return `<span class="d-chip st-${st} ${st === 'now' ? 'now' : ''} ${open ? 'viewing' : ''} ${!back && (q.status === 'stale' || (q.wasStale && st !== 'now')) ? 'stale' : ''} ${['refuted', 'moot'].includes(st) ? 'gone' : ''}" data-view="${i}" role="button" tabindex="0" title="${esc(`${tip}. Click to read it.`)}"><span class="km">${mark}</span> ${esc(q.id)} <span class="nd">${esc(tag)}</span>${st === 'accepted' && q.confidence ? confIcon(q.confidence) : ''}</span>`;
+      }
+      function dTrack() {
+        const at = (s) => S.pieces.filter((q) => dStage(q) === s).map(dToken).join('');
+        // The Viva stage of a question map, in groups: what held, then each answer after its rules.
+        const atViva = () => {
+          if (!THEORY.map) return at('viva');
+          let last;
+          return S.pieces.filter((q) => dStage(q) === 'viva').map((q) => {
+            let h = '';
+            if (q.group !== last && q.group) h += `<div class="d-grp">${q.group === 'loose' ? 'needed by no answer' : esc(q.group)}</div>`;
+            last = q.group;
+            if (q.missing) h += `<span class="d-chip missing" title="${esc(`Needs a rule nobody has written: ${q.missing}`)}"><span class="km">${icon('rule')}</span> R?</span>`;
+            return h + dToken(q);
+          }).join('');
+        };
+        // Every piece arrives written and defended, so that stage is left out: the band shows the verdict.
+        // Each caption is the stage's tooltip.
+        const stages = [
+          S.afterRound ? ['here', 'Viva', 'Second viva, on the changed parts.', atViva()] : [S.done ? 'past' : 'here', 'Viva', S.done ? 'Closed.' : 'You are here.', atViva()],
+          [S.afterRound ? 'past' : 'later', 'Defence round', S.afterRound ? 'Run on the changed parts.' : 'Offered at the close, on the changed parts.', at('round')],
+          ['later', 'Accepted', 'Accepted in this viva. Not recorded, not landed.', at('accepted')],
+          ['later', 'Recorded', THEORY.record.date ? `Recorded on the issue by the viva of ${THEORY.record.date}.` : THEORY.number ? `Recorded on #${THEORY.number} only when you say “post”.` : 'A fixture: nothing to post to.', at('recorded')],
+          ['later', 'Landed', THEORY.landed ? 'Issue closed as completed.' : 'Lands only on your go-ahead.', at('landed')],
+        ];
+        const roundBtn = S.done && S.pieces.some((q) => q.wasStale) ? `<div style="text-align:right;margin-top:6px"><button data-round>${S.afterRound ? '← Back to the close' : 'Show the board after the defence round →'}</button></div>` : '';
+        return `<div class="d-track">${stages.map(([c, t, tip, toks]) => `<div class="d-stage ${c}${toks ? ' has' : ''}" title="${esc(tip)}"><span class="pip"></span><b>${t}</b>${toks ? `<div class="d-toks">${toks}</div>` : ''}</div>`).join('<span class="d-leg"></span>')}</div>${roundBtn}`;
+      }
+      // A statement in the designer's wording says so; its old wording is the tooltip.
+      function rewordedTag(p, t) {
+        const was = (p.reworded ?? []).findLast((r) => r.to.includes(t));
+        return was ? ` <span class="d-rw" title="${esc(`Was: ${was.from}`)}">reworded</span>` : '';
+      }
+      const attackHtml = (o) => `<div class="d-attack">⚔ <b>attack</b> <span class="mute">(${esc(o.who)})</span> ${escRefs(o.text)}<br><span class="mute">Author: ${esc(o.answer)}.</span></div>`;
+      // Rulings are on the whole piece: they carry no aim.
+      const RULINGS = ['amend', 'lean', 'refute', 'accept', 'park', 'stand'];
+      function dEntry(e) {
+        if (e.who === 'you' && e.move === 'reply') {
+          return `<div class="d-you reply"><span class="d-who">YOU · REPLY · ${e.t}</span><div class="aim">to Claude’s answer at ${esc(e.to)}</div><span class="ruling">“${esc(e.words)}”</span>${e.kind === 'pending' ? ' <span class="mute">…</span>' : ''}${e.kind === 'unsent' ? ' <span class="mute">(not sent)</span>' : ''}</div>`;
+        }
+        if (e.who === 'you') {
+          const name = `${moveLabel(e)}${D_GAME[e.move] ? ` · ${D_GAME[e.move]}` : ''}${e.conf ? ` at ${e.conf}` : ''}`;
+          return `<div class="d-you"><span class="d-who">YOU · ${esc(name.toUpperCase())} · ${e.t}</span>${e.aim ? `<div class="aim">aimed at ${esc(e.aim.label)}: ${esc(e.aim.text)}</div>` : ''}${e.words ? `<span class="ruling">“${esc(e.words)}”</span>` : ''}${e.kind === 'pending' ? ' <span class="mute">…</span>' : ''}${e.kind === 'unsent' ? ' <span class="mute">(not applied)</span>' : ''}</div>`;
+        }
+        if (e.kind === 'offer') return dOffer(e);
+        if (e.kind === 'error') return `<div class="d-claude" style="border-color:var(--red)"><span class="d-who">NO REPLY · ${e.t}</span>${e.lines.map((l) => `<div>${md(l)}</div>`).join('')}</div>`;
+        const i = S.thread.indexOf(e);
+        const link = answerable(e) && !S.waiting ? `<button class="d-replyto" data-reply="${i}" title="Reply to this answer. Not a move: it rules on nothing.">${latestAnswer(cur()) === e ? kbd('r') : ''}reply</button>` : '';
+        const cls = [e.correctedAt && 'was', S.reply?.to === e && 'answering'].filter(Boolean).join(' ');
+        return `<div class="d-claude ${cls}"><span class="d-who">CLAUDE · ${e.t}${e.correctedAt ? ' · CORRECTED BELOW' : ''}</span>${link}${e.corrected ? '<span class="d-fixed">corrected</span>' : ''}${e.lines.map((l) => `<div>${md(l)}</div>`).join('')}</div>`;
+      }
+      // The reply slip, at the foot of the exchange: what it answers, and the designer's words.
+      const dReply = () => !S.reply ? '' : `<div class="d-slip reply d-rslip"><div class="d-sh"><b>reply to Claude</b> <span class="mute">on Claude’s answer at ${esc(S.reply.to.t)}. Not a move: it rules on nothing.</span></div>
+          <textarea id="words" rows="1" placeholder="Your reply to Claude."></textarea>${dFoot('send')}</div>`;
+      // Claude's offered wording for one statement: Claude's words, not the designer's. Rewording the
+      // statement retires it: the wording it would replace is gone.
+      function dOffer(e) {
+        const p = P(e.piece);
+        const open = statements(p).includes(e.from);
+        const taken = (p.reworded ?? []).some((r) => r.from === e.from && r.to === e.words);
+        const foot = open ? 'Claude’s words, not yours yet.' : taken ? 'Taken: sent as your reword.' : `Retired: you reworded S${e.n}.`;
+        // On the current piece it can be taken, though not while a challenge waits for a ruling.
+        const live = open && S.view === null && !S.done && cur() === p;
+        const ruling = live && S.challenged === p.id;
+        const next = live && !ruling && offerFor(p) === e;
+        const act = !live ? '' : ruling ? '<span>after your ruling</span>' : `<span class="take">${next ? kbd('t') : ''}take</span>`;
+        return `<div class="d-offer ${open ? '' : 'done'} ${next ? 'next' : ''}" ${live && !ruling ? `data-offer="${S.thread.indexOf(e)}" title="Open it as your reword, still editable"` : ''}><div class="oh"><span>offer · reword S${e.n}</span><span class="mute">${e.t}</span></div>
+          <div class="ow">“${esc(e.words)}”</div><div class="of"><span>${foot}</span>${act}</div></div>`;
+      }
+      function dExchange(p, ro = false) {
+        if (ro) {
+          const all = S.thread.filter((e) => e.piece === p.id && e.kind !== 'present');
+          return `<div class="d-card"><h3>Exchange on ${esc(p.id)}</h3><div class="d-ex" id="msgs">${all.map(dEntry).join('') || '<span class="mute">No moves on it in this sitting.</span>'}</div></div>`;
+        }
+        const shown = sincePresent(p.id).filter((e) => e.piece === p.id);
+        let body = shown.map(dEntry).join('');
+        if (!shown.length) {
+          const last = [...S.thread].reverse().find((m) => m.who === 'claude' && m.kind === 'reply');
+          body = last ? `<div class="mute" style="font-size:.88rem">${last.piece ? `After ${esc(last.piece)}: ` : ''}${last.lines.map(md).join(' ')}</div><div class="mute">Waiting for your move.</div>` : '<span class="mute">Waiting for your move.</span>';
+        }
+        const ruling = p.ruling ? `<div style="margin-top:8px"><span class="mute">Your words on this piece:</span> <span class="ruling">“${esc(p.ruling)}”</span></div>` : '';
+        const reading = p.reading ? `<div class="reading">Claude’s reading: ${esc(p.reading)}</div>` : '';
+        const hint = latestAnswer(p) && !S.reply && !S.waiting ? `<span class="d-ex-r" aria-hidden="true">${kbd('r')}reply to Claude</span>` : '';
+        return `<div class="d-card"><h3>Exchange on ${esc(p.id)}${hint}</h3><div class="d-ex" id="msgs">${body}</div>${dReply()}${ruling}${reading}</div>`;
+      }
+      function dBench(p) {
+        const rivals = S.pieces.filter((q) => q.kind === 'reading');
+        const canPit = p.kind === 'reading' && allowed(p).includes('ask') && !S.waiting;
+        return `<div class="d-card"><h3>Candidate answers${THEORY.maps ? ` to ${THEORY.maps}` : ''}, side by side</h3>
+          <p class="d-hint">Rivals: the pages do not decide between them. A lean decides nothing.</p>
+          <div class="d-bench">${rivals.map((q) => {
+            const st = !S.done && q === p ? 'now' : q.status;
+            const pit = canPit && q !== p ? `<button class="d-mini" data-pit="${esc(q.id)}" title="Ask how ${esc(p.id)} and ${esc(q.id)} differ">ask · pit against ${esc(p.id)}</button>` : '';
+            return `<div class="d-rival ${st === 'now' ? 'now' : ''} ${q.status === 'stale' ? 'stale' : ''}"><div><span class="st-${st}">${GLYPH[st]}</span> <b>${esc(q.id)}</b> <span class="mute">${st}</span></div>
+              <div>${esc(q.title)}</div><div class="bill">${bill(q)}</div>
+              ${q.status === 'leaned' ? `<div><span class="mute">Your lean:</span> ${q.ruling ? `<span class="ruling">“${esc(q.ruling)}”</span>` : '<span class="mute">no words</span>'}</div>` : ''}${pit}</div>`;
+          }).join('')}</div></div>`;
+      }
+      function dCalls() {
+        const rows = S.pieces.map((q) => {
+          const made = closingMove(q.id);
+          if (!made) return '';
+          const pm = pickMove(q);
+          const name = D_NAME;
+          return `<div class="row"><b class="mono">${esc(q.id)}</b><span>${pm ? name(pm) : '<span class="mute">none</span>'}</span><span>${name(made)}${pm && pm !== made ? ' <span class="mute">(differs)</span>' : ''}</span></div>`;
+        }).join('');
+        return `<div class="d-card d-calls"><h3>Claude’s picks beside your moves</h3>
+          <p class="d-hint">Information only, not a score. A pick is a suggestion; where your move differs, yours is the one on the record.</p>
+          <div class="row mute"><span>piece</span><span>Claude’s pick</span><span>your move</span></div>${rows}</div>`;
+      }
+      // ---------- The desk's move controls. ----------
+      // A ruler marks what the next move is aimed at: the whole piece (its title), one statement or
+      // one evidence line. The aim strip holds the moves on a line, the bench the rulings on the whole
+      // piece. Words are written in place: a slip under the aimed line, a diff for a reword, a struck
+      // line for a correction. Nothing is chosen for the designer.
+      const LINE_MOVES = ['ask', 'challenge', 'reword', 'correct'];
+      const BENCH = ['amend', 'lean', 'refute', 'accept', 'park'];
+      const CONFS = ['Notion', 'Tenet', 'Certainty', 'Dogma'];
+      const PLACEHOLDER = {
+        ask: 'Your question, or a case to walk through.',
+        challenge: 'Why it is wrong. No proof needed.',
+        correct: 'Why this line is wrong, or what you never agreed.',
+        reword: 'Your wording. The claim stays the same.',
+        amend: 'Make it say this instead: your words, kept bare.',
+        lean: 'Optional: what you like about it.',
+        refute: 'Why it does not work: your reason, kept bare.',
+      };
+      const evLabel = (l) => `${MARK[l.word]} ${WORD[l.word]}${l.ref ? ` ${l.ref}` : ''}`;
+      // The ruler's stops, top to bottom: the title (the whole piece), each statement, each evidence line.
+      function stops(p) {
+        return [
+          { key: 'T', kind: 'title', aim: null },
+          ...statements(p).map((text, i) => ({ key: `S${i + 1}`, kind: 'stmt', n: i + 1, text, aim: { label: `Statement ${i + 1}`, text } })),
+          ...sortedLines(p).map((l) => {
+            const line = p.lines.indexOf(l);
+            return { key: `E${line}`, kind: 'ev', l, aim: { label: evLabel(l), text: l.text || l.ref, line } };
+          }),
+        ];
+      }
+      const stopKey = () => (S.aim?.line != null ? `E${S.aim.line}` : stmtAim() ? `S${stmtAim()}` : 'T');
+      const stopOf = (p) => stops(p).find((r) => r.key === stopKey()) ?? stops(p)[0];
+      // Rulings are written on the bench, as is a correction with no line to strike.
+      const onBench = (move) => ['amend', 'lean', 'refute'].includes(move) || (move === 'correct' && S.aim?.line == null);
+      // Why a move cannot be made now, with the ruler where it is; null when it can.
+      function why(p, id) {
+        const r = stopOf(p);
+        if (p.status === 'stale' && id === 'amend') return 'A stale piece cannot be amended.';
+        if (p.status === 'stale' && id === 'accept') return 'Accept is closed on a stale piece: it needs one more defence round first.';
+        if (S.challenged === p.id) return allowed(p).includes(id) ? null : `Rule on ${p.id} first: amend, refute, correct the evidence, or let it stand.`;
+        if (id === 'stand') return 'Let it stand answers a challenge. Nothing is challenged.';
+        if (!allowed(p).includes(id)) return `${D_NAME(id)} does not fit here.`;
+        // A piece of one statement is that statement: reword fits the whole piece too.
+        if (id === 'reword' && !(r.kind === 'stmt' || (r.kind === 'title' && statements(p).length === 1))) return FIX_HINT.reword;
+        if (id === 'correct' && r.kind !== 'ev') return FIX_HINT.correct;
+        return null;
+      }
+      // One slip on the desk at a time: a move's slip drops the reply slip, and the other way round.
+      function openSlip(move, draft = '', offer = null) { S.slip = offer ? { move, offer } : { move }; S.reply = null; S.draft = draft; S.warn = null; }
+      function dropSlip() { S.slip = null; S.reply = null; S.draft = ''; S.warn = null; }
+      // Drop the ruler on a stop. An ask or challenge slip follows it, a correction follows it from
+      // line to line, and a ruling's slip stays: it is on the whole piece. A reword is dropped. Held
+      // to evidence lines, the stop dropped on is struck.
+      function setRuler(key) {
+        const p = cur();
+        const r = stops(p).find((x) => x.key === key) ?? stops(p)[0];
+        const ruling = S.slip && onBench(S.slip.move);
+        S.aim = r.aim;
+        S.accepting = null;
+        if (S.arm && r.kind === 'ev') { S.arm = false; openSlip('correct'); }
+        else {
+          S.arm = false;
+          const follows = ruling || ['ask', 'challenge'].includes(S.slip?.move) || (S.slip?.move === 'correct' && r.kind === 'ev');
+          if (S.slip && !follows) dropSlip();
+        }
+        render();
+      }
+      // Slide the ruler a stop up or down. It stops at the ends.
+      function step(dir) {
+        const rows = stops(cur()).filter((r) => !S.arm || r.kind === 'ev');
+        const i = rows.findIndex((r) => r.key === stopKey());
+        const next = i < 0 ? rows[dir > 0 ? 0 : rows.length - 1] : rows[Math.min(Math.max(i + dir, 0), rows.length - 1)];
+        if (!S.arm) return setRuler(next.key);
+        S.aim = next.aim;
+        render();
+      }
+      // Esc backs out one level: the accept chips, a slip (the aim stays), the ruler held to evidence
+      // lines, then the ruler to the whole piece. At the whole piece, nothing.
+      function backOut() {
+        if (S.accepting) S.accepting = null;
+        else if (S.slip || S.reply) dropSlip();
+        else if (S.arm) S.arm = false;
+        else if (S.aim) S.aim = null;
+        else return;
+        render();
+      }
+      // A move from its key or its button. One that cannot be made says why.
+      function chooseMove(id) {
+        const p = cur();
+        if (S.done || S.waiting) return;
+        const no = why(p, id);
+        if (no) return flash(no);
+        S.accepting = null;
+        if (id !== 'correct') S.arm = false;
+        const r = stopOf(p);
+        if (id === 'ask' || id === 'challenge') openSlip(id, ['ask', 'challenge'].includes(S.slip?.move) ? S.draft : '');
+        else if (id === 'reword') {
+          if (S.slip?.move === 'reword') return render();
+          const n = r.kind === 'stmt' ? r.n : 1;
+          S.aim = stops(p)[n].aim;
+          openSlip('reword', statements(p)[n - 1]);
+        } else if (id === 'correct') {
+          if (r.kind === 'ev') { S.arm = false; openSlip('correct'); }
+          else {
+            // After a challenge, the correction aims at the line it knocks out; a piece with no source
+            // lines is corrected as a whole.
+            dropSlip();
+            const ev = stops(p).find((x) => x.kind === 'ev');
+            if (ev) { S.arm = true; S.aim = ev.aim; } else { S.aim = null; openSlip('correct'); }
+          }
+        } else if (['amend', 'lean', 'refute'].includes(id)) {
+          const keep = S.slip && onBench(S.slip.move) ? S.draft : '';
+          S.aim = null;
+          openSlip(id, keep);
+        } else if (id === 'accept') { S.aim = null; dropSlip(); S.accepting = { conf: null }; }
+        else { dropSlip(); return act(id); }
+        render();
+      }
+      // The offers on the piece that are still open: their statement still reads as it did.
+      const offerAt = (p, e) => statements(p).indexOf(e.from) + 1;
+      const openOffers = (p) => sincePresent(p.id).filter((e) => e.kind === 'offer' && e.piece === p.id && offerAt(p, e));
+      // The offer t takes: the aimed statement's newest, else the newest on the piece.
+      function offerFor(p) {
+        const all = openOffers(p);
+        return all.filter((e) => offerAt(p, e) === stmtAim()).at(-1) ?? all.at(-1) ?? null;
+      }
+      // Taking an offer opens the reword with Claude's words in it, still editable: they become the
+      // designer's only when sent.
+      function take(e) {
+        const p = cur();
+        if (S.done || S.waiting) return;
+        if (!e) return flash('No offer from Claude on this piece.');
+        if (S.challenged === p.id) return flash(`Rule on ${p.id} first. After let it stand (s), t takes the offer.`);
+        const n = offerAt(p, e);
+        if (!n) return flash('That offer is retired: its statement is reworded.');
+        S.aim = stops(p)[n].aim;
+        S.accepting = null; S.arm = false;
+        openSlip('reword', e.words, e);
+        render();
+      }
+      // Words with no claim in them: under four words that only point back at a reply ("yes", "do it",
+      // "reword it"). Recorded bare, they would say nothing.
+      const POINTING = new Set('yes yep yeah ok okay sure fine agreed agree right do it its that thats this these those so then reword amend refute as above said you your yours one same please go ahead like use take the offer wording words claude claudes version'.split(' '));
+      function hollow(w) {
+        const t = w.toLowerCase().replace(/[’']/g, '').replace(/[^a-z\s]/g, ' ').trim().split(/\s+/).filter(Boolean);
+        return t.length > 0 && t.length < 4 && t.every((x) => POINTING.has(x));
+      }
+      // Send the slip's words. Hollow words on a move that records them stop first; sent again, they go.
+      function send(anyway = false) {
+        if (S.reply) return sendReply();
+        const p = cur();
+        const m = S.slip?.move;
+        if (!m || S.waiting) return;
+        const words = S.draft;
+        if (m !== 'lean' && !words.trim()) return flash('Type your words first.');
+        if (m === 'reword' && words.trim() === (statements(p)[stmtAim() - 1] ?? '').trim()) return flash('The + line still says the same as the old one.');
+        if (['amend', 'refute', 'reword'].includes(m) && hollow(words) && !(anyway && S.warn === words)) { S.warn = words; return render(); }
+        dropSlip();
+        act(m, words);
+      }
+      function seal() {
+        const c = S.accepting?.conf;
+        if (!c || S.waiting) return;
+        S.accepting = null;
+        act('accept', '', c);
+      }
+
+      const kbd = (k) => `<kbd>${k}</kbd>`;
+      const moveName = (id) => `${esc(D_NAME(id))}${D_GAME[id] ? `<span class="g">${D_GAME[id]}</span>` : ''}`;
+      // A move's key on the strip or the bench. One that cannot be made stays in place, dimmed, its
+      // reason the tooltip, so nothing shifts as the ruler moves.
+      function dMoveKey(p, id) {
+        const m = MOVES.find((x) => x.id === id);
+        const no = why(p, id);
+        const sel = S.slip?.move === id || (id === 'correct' && S.arm);
+        return `<button class="key ${m.danger ? 'danger' : ''} ${no ? 'off' : ''} ${sel ? 'sel' : ''}" data-move="${id}" ${no ? `aria-disabled="true" title="${esc(no)}"` : ''} ${S.waiting ? 'disabled' : ''}>${kbd(m.key)}${moveName(id)}${id === 'accept' && p.status === 'stale' ? ' ⊘ stale' : ''}</button>`;
+      }
+      const dFoot = (verb) => `<div class="d-foot">${kbd('⏎')}${verb} ${kbd('⇧⏎')}new line ${kbd('esc')}drop</div>`;
+      function dWarn(p) {
+        if (!S.warn) return '';
+        const o = S.challenged !== p.id && offerFor(p);
+        return `<div class="d-warn" tabindex="-1">This would record “${esc(S.warn)}” bare.${o ? ` <button class="d-link" data-take>${kbd('t')}takes Claude’s offer</button>.` : ''} <span class="mute">${kbd('⏎')}again sends anyway, ${kbd('esc')}back to your words.</span></div>`;
+      }
+      // A slip: the move, what it is on, and the designer's words, kept bare.
+      function dSlip(p, m, on, reach = '') {
+        return `<div class="d-slip ${m}"><div class="d-sh"><b>${moveName(m)}</b> <span class="mute">${esc(on)}</span>${reach ? `<span class="d-reach ${m}">${reach}</span>` : ''}</div>
+          <textarea id="words" rows="1" placeholder="${esc(PLACEHOLDER[m])}"></textarea>${dWarn(p)}${dFoot(m === 'lean' ? 'send, words or none' : 'send')}</div>`;
+      }
+      // A reword in place, as a diff: the old statement struck, the new wording under it, prefilled.
+      function dDiff(p, r) {
+        const offered = S.slip.offer ? '<span class="d-from">Claude’s words: yours only once you send.</span>' : '';
+        return `<div class="d-line k-stmt aimed d-diff" data-stop="${r.key}">
+          <div class="d-minus"><span class="d-n">S${r.n}</span><span class="sg">−</span><span class="old">${esc(r.text)}</span></div>
+          <div class="d-plus"><span class="d-n"></span><span class="sg">+</span><textarea id="words" rows="1" placeholder="${esc(PLACEHOLDER.reword)}"></textarea></div>
+          <div class="d-dfoot">${offered}${dWarn(p)}${dFoot('send the reword')}</div></div>`;
+      }
+      // The sheet: the piece's title, its statements and its evidence lines, each a stop of the ruler.
+      // The whole piece aimed bands the title and every statement as one target. A piece opened from
+      // the track (ro: { i, after }) is the same sheet with no ruler: to read only.
+      function dSheet(p, ro = null) {
+        const all = stops(p);
+        const at = ro ? null : stopKey();
+        const whole = at === 'T';
+        const slip = !ro && S.slip && !onBench(S.slip.move) ? S.slip.move : null;
+        const on = (r) => (S.aim?.label === 'Pit' ? `on ${S.aim.text}` : r.kind === 'title' ? `on all of ${p.id}` : r.kind === 'stmt' ? `on statement ${r.n}` : `on ${r.aim.label}`);
+        const slipRow = (r) => `<div class="d-sliprow">${dSlip(p, slip, on(r))}</div>`;
+        const line = (r) => {
+          const aimed = r.key === at;
+          if (aimed && slip === 'reword') return dDiff(p, r);
+          const body = r.kind === 'title'
+            ? `<div class="d-kicker">${KIND_LABEL[p.kind]} · ${esc(p.id)} · piece ${(ro ? ro.i : S.cur) + 1} of ${S.pieces.length}${ro ? ' · read only' : ''}${aimed ? ' <span class="d-whole">· the whole piece</span>' : ''}</div>${p.title ? `<h2>${esc(p.title)}</h2>` : ''}`
+            : r.kind === 'stmt' ? `<div class="d-st"><span class="d-n">S${r.n}</span><span>${escRefs(r.text)}${rewordedTag(p, r.text)}</span></div>` : lineHtml(r.l);
+          const cls = [`d-line k-${r.kind}`, ro && 'ro', aimed && 'aimed', aimed && slip === 'correct' && 'struck', aimed && S.arm && 'armed'].filter(Boolean).join(' ');
+          return `<div class="${cls}"${ro ? '' : ` data-stop="${r.key}"`}>${body}</div>${aimed && slip && r.kind !== 'title' ? slipRow(r) : ''}`;
+        };
+        const ribbon = !ro && S.challenged === p.id ? `<div class="d-ribbon"><b>Rule on ${esc(p.id)}</b><span>Claude has replied once and will not argue again.</span></div>` : '';
+        const stale = p.status === 'stale' ? `<div class="d-plain"><div class="stale-banner">◌ Stale. A move changed what this rests on; no examiner has seen it since. Accept is closed until one more defence round on the changed parts, then a second viva.</div></div>` : '';
+        const ev = all.filter((r) => r.kind === 'ev').map(line).join('');
+        const knocked = (p.knocked ?? []).length ? `<div class="d-hint">Knocked out by your correction:</div>${knockedHtml(p)}` : '';
+        const extra = knocked + (p.objections ?? []).map(attackHtml).join('')
+          + (p.note ? `<div class="mute" style="font-size:.9rem;margin-top:6px">${escRefs(p.note)}</div>` : '');
+        // The example sits apart from the evidence: it shows what the piece means, not why it holds.
+        const play = p.play ? `<div class="d-plain d-gap"><div class="d-sec">In play <span>a worked case of the piece</span></div></div>${stepsHtml(p.play, 'd-plain d-step')}` : '';
+        const help = `${kbd('↑')}${kbd('↓')} or ${kbd('j')}${kbd('k')} slide the ruler · click drops it${whole ? '' : ` · ${kbd('0')} or ${kbd('esc')} lifts it to the whole piece`}`;
+        return `<div class="d-sheet" id="sheet">${ribbon}
+          <div class="d-piece ${whole ? 'whole' : ''}">${line(all[0])}${stale}${all.filter((r) => r.kind === 'stmt').map(line).join('')}${whole && slip ? slipRow(all[0]) : ''}${ro?.after ? `<div class="d-plain">${ro.after}</div>` : ''}</div>
+          <div class="d-plain d-gap"><div class="d-sec">Evidence <span>what the piece rests on and costs</span></div></div>
+          ${ev || '<div class="d-plain mute">No source lines.</div>'}${extra ? `<div class="d-plain">${extra}</div>` : ''}${play}
+          ${ro ? '' : `<div class="d-plain d-help">${help}</div>`}</div>`;
+      }
+      // Just above the strip: what accepting also accepts, or a ruling's slip with what it would reach.
+      function dAbove(p) {
+        if (S.accepting) {
+          const req = needed(p);
+          const over = [p, ...req.map(P)].flatMap((q) => q.lines.filter((l) => l.word === 'overturns').map((l) => ({ q, l })));
+          const brings = req.map((id) => `<div class="ln"><span class="mk">🔗</span><span class="wd">needs</span><span><span class="ref">${esc(id)}</span> ${esc(P(id).title)} <span class="mute">(${P(id).status === 'todo' ? 'not yet moved' : P(id).status})</span></span></div>`).join('')
+            + over.map(({ q, l }) => `<div class="ln"><span class="mk">✘</span><span class="wd">overturns</span><span><span class="ref">${esc(l.ref)}</span><span class="q">${esc(l.text)}</span> <span class="mute">via ${esc(q.id)}</span></span></div>`).join('');
+          return `<div class="d-above"><div class="d-sh"><b>accept ${esc(p.id)}</b> <span class="mute">${brings ? 'Accepting it also accepts:' : 'It brings nothing else with it.'}</span><button class="d-x" data-esc>${kbd('esc')}cancel</button></div>${brings}
+            <div class="d-fine">Accepting is not landing: nothing goes into the wiki until you ask for it.</div></div>`;
+        }
+        if (!S.slip || !onBench(S.slip.move)) return '';
+        const m = S.slip.move;
+        const moot = () => dependents(p.id).filter((id) => !isDone(P(id)));
+        const stale = () => dependents(p.id).filter((id) => P(id).status === 'todo');
+        const reach = {
+          refute: () => `Refute strikes ${esc(p.id)}. ${moot().length ? `Would go moot: ${moot().map(esc).join(', ')}.` : 'Nothing else falls.'}`,
+          amend: () => (stale().length ? `If your amendment changes the framing, these would go stale: ${stale().map(esc).join(', ')}.` : 'Nothing else rests on this piece.'),
+          lean: () => 'Words optional. A lean decides nothing.',
+          correct: () => 'The piece has no source lines: this corrects the evidence of the whole piece.',
+        }[m]();
+        return `<div class="d-above">${dSlip(p, m, `on all of ${p.id}`, reach)}</div>`;
+      }
+      // The aim strip: what the ruler is on, then every move on a line, those that do not fit dimmed.
+      // "take Claude's offer" joins it when the aimed statement has one.
+      function dStrip(p) {
+        if (S.accepting || S.challenged === p.id) return '';
+        const r = stopOf(p);
+        const [all, on] = S.aim?.label === 'Pit' ? ['', S.aim.text] : r.kind === 'title' ? ['all of ', p.id] : r.kind === 'stmt' ? ['', `S${r.n}`] : ['', `${MARK[r.l.word]} ${r.l.ref || WORD[r.l.word]}`];
+        // While the piece has an offer, its key keeps its place, shown only on the offer's statement:
+        // the strip's height does not change as the ruler moves.
+        const o = offerFor(p);
+        const here = r.kind === 'stmt' && o && offerAt(p, o) === r.n && !S.slip?.offer;
+        const take = o ? `<button class="key offer ${here ? '' : 'away'}" data-take title="Take Claude’s offer into a reword, still editable" ${here && !S.waiting ? '' : 'disabled'}>${kbd('t')}take offer</button>` : '';
+        return `<div class="d-bar aim"><span class="lab" title="${esc(`on ${all}${on}`)}">on ${all}<b>${esc(on)}</b></span><div class="keys">${LINE_MOVES.map((id) => dMoveKey(p, id)).join('')}${take}</div></div>`;
+      }
+      // The bench: rulings on the whole piece. After a challenge it holds only the rulings left; to
+      // accept, it shows the four confidences, none lit, and seals only once one is.
+      function dRulings(p) {
+        const pick = p.pick ? `<span class="d-pickline" title="A suggestion. Nothing is selected for you.">Claude’s pick: ${esc(S.accepting && p.pick.conf ? p.pick.conf : p.pick.text)}</span>` : '';
+        if (S.accepting) {
+          const c = S.accepting.conf;
+          return `<div class="d-bar accept"><span class="lab">how sure?</span><div class="keys">${CONFS.map((x, i) => `<button class="d-conf ${c === x ? 'lit' : ''}" data-conf="${x}">${kbd(i + 1)}${confIcon(x)}${x}</button>`).join('')}</div>
+            ${pick}<span class="sp"></span><button class="d-seal" data-seal ${c ? '' : 'disabled'}>${kbd('⏎')}accept${c ? ` at ${c}` : ''}</button></div>`;
+        }
+        if (S.challenged === p.id) {
+          const arm = S.arm ? `<span class="d-arm">Aim at the line it knocks out: ${kbd('j')}${kbd('k')} or click, then ${kbd('e')}or ${kbd('⏎')}to strike it.</span>` : '';
+          return `<div class="d-bar forced"><span class="lab">rule on <b>${esc(p.id)}</b></span><div class="keys">${['amend', 'refute', 'correct', 'stand'].map((id) => dMoveKey(p, id)).join('')}</div>${arm}</div>`;
+        }
+        return `<div class="d-bar"><span class="lab">rulings on all of <b>${esc(p.id)}</b></span><div class="keys">${BENCH.map((id) => dMoveKey(p, id)).join('')}</div>${pick}</div>`;
+      }
+      // A piece opened from the track, to read only: its statements, evidence, your words and its exchange.
+      function pastView(p) {
+        const i = S.pieces.indexOf(p);
+        const status = { todo: 'to come', stale: 'stale', moot: 'moot' }[p.status] ?? p.status;
+        const words = p.ruling ? `<div><span class="mute">${p.status === 'amended' ? 'Your amendment' : 'Your words on this piece'}:</span> <span class="ruling">“${esc(p.ruling)}”</span></div>` : '';
+        const asked = p.status === 'amended' ? '<div class="d-hint">As presented. Your amendment stands in its place.</div>' : '';
+        return band() + `<div class="d-wrap desk">${dTrack()}
+          <div class="d-past"><span>Reading <b>${esc(p.id)}</b> (${esc(status)}). Moves go to ${S.done ? 'no piece: the viva is closed' : `the current piece, ${esc(cur().id)}`}.</span><button data-back><kbd>esc</kbd>back to ${S.done ? 'the close' : esc(cur().id)}</button></div>
+          <div class="d-main"><div class="d-col">${dSheet(p, { i, after: asked + words })}</div><div>${dExchange(p, true)}</div></div></div>`;
+      }
+      function deskView() {
+        if (S.view !== null && S.pieces[S.view]) return pastView(S.pieces[S.view]);
+        if (S.done) return band() + `<div class="d-wrap">${dTrack()}</div>` + closeView() + (S.pieces.some((q) => q.pick) ? `<div class="d-wrap" style="max-width:900px;padding-top:0">${dCalls()}</div>` : '');
+        const p = cur();
+        return band() + `<div class="d-wrap desk">${dTrack()}
+          <div class="d-main"><div class="d-col">${dSheet(p)}${dAbove(p)}${dStrip(p)}${dRulings(p)}</div>
+          <div>${dExchange(p)}${p.kind === 'reading' ? dBench(p) : ''}</div></div></div>`;
+      }
+      // Clicks on the desk: a stop drops the ruler there, a key makes its move, an offer card takes the offer.
+      function deskClick(e) {
+        if (e.target.closest('a[href]')) return;
+        if (!THEORY || !param('issue') || !S || S.done || S.view !== null || S.waiting) return;
+        const t = e.target.closest('[data-move],[data-take],[data-offer],[data-conf],[data-seal],[data-esc],[data-pit],[data-reply],[data-stop]');
+        if (!t) return;
+        if (t.dataset.move) chooseMove(t.dataset.move);
+        else if (t.dataset.reply) openReply(S.thread[Number(t.dataset.reply)]);
+        else if (t.hasAttribute('data-take')) take(offerFor(cur()));
+        else if (t.dataset.offer) take(S.thread[Number(t.dataset.offer)]);
+        else if (t.dataset.conf) { if (S.accepting) { S.accepting.conf = t.dataset.conf; render(); } }
+        else if (t.hasAttribute('data-seal')) seal();
+        else if (t.hasAttribute('data-esc')) backOut();
+        else if (t.dataset.pit) {
+          // Pit one candidate answer against another: an ask on the whole piece.
+          const no = why(cur(), 'ask');
+          if (no) return flash(no);
+          S.aim = { label: 'Pit', text: `${cur().id} against ${t.dataset.pit}` };
+          S.accepting = null; S.arm = false;
+          openSlip('ask', ['ask', 'challenge'].includes(S.slip?.move) ? S.draft : '');
+          render();
+        } else if (t.dataset.stop) {
+          // A click in the words writes; it does not move the ruler. Held to evidence lines, only they take it.
+          if (e.target.closest('textarea, .d-slip, .d-dfoot')) return;
+          if (S.arm ? !t.dataset.stop.startsWith('E') : t.dataset.stop === stopKey()) return;
+          setRuler(t.dataset.stop);
+        }
+      }
+      document.addEventListener('click', deskClick);
+
+      // ---------- Wiring. ----------
+      let flashMsg = null;
+      function flash(t) { flashMsg = t; render(); setTimeout(() => { flashMsg = null; render(); }, 1400); }
+      const param = (k) => new URLSearchParams(location.search).get(k);
+      const source = () => (param('source') === 'fixtures' ? 'fixtures' : 'github');
+      // The source strip: where the theory came from, where its body departs from the format, and a way
+      // to start the viva again.
+      const shiftButton = (action, key, glyph, e) =>
+        `<button data-${action} ${e && !S.waiting ? '' : 'disabled '}title="${e ? `${action === 'undo' ? 'Undo' : 'Redo'} ${esc(eventName(e))}` : `Nothing to ${action}`} (${key})">${glyph} ${action} <kbd>${key}</kbd></button>`;
+      function sourceBar() {
+        const from = THEORY.fixture ? `fixture ${THEORY.ref}` : `issue #${THEORY.number}, from GitHub`;
+        return `${THEORY.problems.length ? `<div class="warn">The body departs from the format: ${esc(THEORY.problems.join('; '))}. Pieces may be missing or misread.</div>` : ''}
+          <div class="row"><b>${esc(from)}</b>${((say) => `<span class="say" title="${esc(say)}">${esc(say)}</span>`)(`${live() ? 'Live: Claude replies from headless Claude Code, read-only.' : 'Rehearsal: Claude’s replies are canned placeholders.'} Nothing is posted or recorded. Your word is law on the theory; on the settled design it changes nothing until you ask to record it.`)}<span style="flex:1"></span>${shiftButton('undo', 'u', '↶', S.events.at(-1))}${shiftButton('redo', 'U', '↷', S.redo.at(-1))}<button data-restart title="Start the viva again">⟲ restart</button></div>`;
+      }
+
+      // ---------- Shelf: every theory issue by state. ----------
+      // From /api/theories: every kind:theory issue on GitHub, or fixtures/shelf.json with ?source=fixtures.
+      // State: closed as completed is accepted, any other close rejected; open with the designer's 👍 is
+      // promising, open without it unreviewed. Each entry comes with its header, pieces and relations
+      // (links), read by the server like an issue.
+      let SHELF = null;
+      function shelfEntry(i) {
+        const { head: h, pieces } = i;
+        const n = (k) => pieces.filter((q) => q.kind === k).length;
+        const overturns = pieces.reduce((a, q) => a + q.lines.filter((l) => l.word === 'overturns').length, 0);
+        const state = i.state === 'closed' ? (i.stateReason === 'completed' ? 'accepted' : 'rejected') : i.thumbs ? 'promising' : 'unreviewed';
+        return { ...i, ...h, key: i.ref ?? `n${i.number}`, state, open: i.state !== 'closed', links: i.links, label: i.number ? `✧#${i.number}` : '✧',
+          meta: [`${h.map ? `question map${h.maps ? ` for ${h.maps}` : ''}` : 'theory'} · ${h.verdict.toLowerCase()}`,
+            [n('held') && `${n('held')} held`, n('term') && `${n('term')} new ${n('term') === 1 ? 'term' : 'terms'}`, n('rule') && `${n('rule')} ${n('rule') === 1 ? 'rule' : 'rules'}`, n('answer') && `${n('answer')} ${n('answer') === 1 ? 'answer' : 'answers'}`, n('reading') && `${n('reading')} candidate ${n('reading') === 1 ? 'answer' : 'answers'}`, overturns && `✘ ${overturns} overturns`].filter(Boolean).join(' · ') || 'no pieces parsed'] };
+      }
+      // The sky of asterisms: the Astrolabe's night sky, drawn by the server with the Astrolabe's own
+      // code and styles (/api/sky, astrolabe.css), and each theory's claimed questions lit and joined
+      // into one figure, its asterism. Claimed questions missing from the sky, and theories that claim
+      // none, sit in a row under it, in order.
+      let SKY = null;
+      // The part of the sky in view. It starts round the asterisms (SKY_HOME); the designer pans and
+      // zooms it as on the Astrolabe, with the Astrolabe's own arithmetic (viewbox.js), and it
+      // survives a redraw of the Shelf.
+      let SKY_BOX = null, SKY_HOME = null, SKY_W = 1000, SKY_H = 1000, VB = null;
+      // Only with a server: the tests run this script without one, and fetch unset.
+      // A server older than the page has no viewbox.js: say so on the sky instead of failing silently.
+      let VB_ERROR = null;
+      if (typeof fetch === 'function') import('./viewbox.js')
+        .then((m) => { VB = m; })
+        .catch(() => { VB_ERROR = 'Pan and zoom need a newer server: restart bun run lectern.'; })
+        .finally(() => { if (!param('issue')) render(); });
+      // The part of the sky to show: every lit star, name and off-map node with a margin, at least
+      // three fifths of the sky wide, widened or deepened towards a 16:10 frame, and kept in the sky.
+      function crop(boxes, W, H) {
+        if (!boxes.length) return { x: 0, y: 0, w: W, h: H };
+        const m = 60;
+        const x1 = Math.min(...boxes.map((b) => b.x1)) - m, x2 = Math.max(...boxes.map((b) => b.x2)) + m;
+        const y1 = Math.min(...boxes.map((b) => b.y1)) - m, y2 = Math.max(...boxes.map((b) => b.y2)) + m;
+        let w = Math.max(x2 - x1, W * 0.6), h = y2 - y1;
+        h = Math.max(h, w / 1.6); w = Math.max(w, h * 1.6);
+        w = Math.min(w, W); h = Math.min(h, H);
+        const clamp = (v, lo, hi) => Math.min(Math.max(v, lo), hi);
+        const x = clamp((x1 + x2) / 2 - w / 2, 0, W - w), y = clamp((y1 + y2) / 2 - h / 2, 0, H - h);
+        return { x: f1(x), y: f1(y), w: f1(w), h: f1(h) };
+      }
+      const f1 = (v) => Math.round(v * 10) / 10;
+      // A point round a hub: its place a, plus o times the sky's scale s, plus q times the hubs'
+      // scale hs. data-fit keeps all three, so fitSky can move it when the sky zooms.
+      const fitText = (a, ox, oy, qx, qy, s, hs) =>
+        `x="${f1(a.x + ox * s + qx * hs)}" y="${f1(a.y + oy * s + qy * hs)}" data-fit="${[a.x, a.y, ox, oy, qx, qy].map(f1).join(' ')}"`;
+      const fitLine = (a, qa, b, qb, s, hs) =>
+        `x1="${f1(a.x + qa.x * hs)}" y1="${f1(a.y + qa.y * hs)}" x2="${f1(b.x + qb.x * hs)}" y2="${f1(b.y + qb.y * hs)}" data-fit="${[a.x, a.y, 0, 0, qa.x, qa.y, b.x, b.y, 0, 0, qb.x, qb.y].map(f1).join(' ')}"`;
+      // Hubs grow at half the zoom's pace: at the home view their size on screen is as drawn, and
+      // zooming in by 4 makes them twice as big on screen.
+      const hubScale = (s) => Math.sqrt(s * (SKY_HOME ? SKY_HOME.w / SKY_W : 1));
+      function fitSky(svg, s) {
+        const hs = hubScale(s);
+        svg.style.setProperty('--hs', String(hs));
+        for (const el of svg.querySelectorAll('[data-fit]')) {
+          const n = el.dataset.fit.split(' ').map(Number);
+          const at = (i) => [n[i] + n[i + 2] * s + n[i + 4] * hs, n[i + 1] + n[i + 3] * s + n[i + 5] * hs].map((v) => String(f1(v)));
+          if (n.length === 6) { const [x, y] = at(0); el.setAttribute('x', x); el.setAttribute('y', y); }
+          else { const [x1, y1] = at(0), [x2, y2] = at(6); el.setAttribute('x1', x1); el.setAttribute('y1', y1); el.setAttribute('x2', x2); el.setAttribute('y2', y2); }
+        }
+      }
+      const shortTitle = (t) => { const s = t.title.replace(/^✧\s*/, ''); return s.length > 34 ? s.slice(0, 33) + '…' : s; };
+      const LINK_LABEL = { rival: 'rival', builds: 'builds on', supersedes: 'supersedes' };
+      const STATE_LABEL = { promising: '👍 promising', unreviewed: 'unreviewed', accepted: 'accepted', rejected: 'rejected' };
+      function shelfSky(list) {
+        const sky = SKY && Array.isArray(SKY.stars) ? SKY : { width: 1000, height: 0, by: 'areas', stars: [], constellations: [], art: '', glyphs: {} };
+        const W = sky.width, at = new Map(sky.stars.map((s) => [s.number, s]));
+        const glyphs = sky.glyphs ?? {};
+        const claims = (t) => t.claims ?? [];
+        const missing = [...new Set(list.flatMap(claims).filter((n) => !at.has(n)))].sort((a, b) => a - b);
+        const starless = list.filter((t) => !claims(t).length);
+        const off = missing.length + starless.length;
+        const rowY = sky.height + 44, H = off ? rowY + 50 : Math.max(sky.height, 120);
+        const step = off ? Math.min(150, (W - 140) / off) : 0;
+        const offAt = (i) => ({ x: f1(120 + step * (i + 0.5)), y: rowY });
+        const pos = new Map(sky.stars.map((s) => [s.number, s]));
+        missing.forEach((n, i) => pos.set(n, { number: n, ...offAt(i), missing: true }));
+        const owners = new Map();
+        for (const t of list) for (const n of claims(t)) owners.set(n, [...(owners.get(n) ?? []), t]);
+        // Each theory is a hub, ✧, with a spoke to each question it claims. A theory of one question
+        // sits on its star, in place of the star's ring: the first such theory only. Otherwise the hub
+        // sits at the middle of its stars; one too near a star is moved off it, each theory sharing
+        // that star in its own direction. A theory that claims none sits off the map.
+        const soloAt = new Map();
+        const figs = list.map((t) => {
+          const pts = claims(t).map((n) => pos.get(n));
+          const node = pts.length ? null : offAt(missing.length + starless.indexOf(t));
+          let c = node ?? { x: pts.reduce((a, p) => a + p.x, 0) / pts.length, y: pts.reduce((a, p) => a + p.y, 0) / pts.length };
+          // Two stars: lift the hub off the line between them, so the spokes read as a ✧ claiming
+          // two questions, not as a line from one to the other.
+          if (pts.length === 2) {
+            const dx = pts[1].x - pts[0].x, dy = pts[1].y - pts[0].y, d = Math.hypot(dx, dy) || 1, lift = Math.min(60, d * 0.3);
+            const flip = dx / d > 0 ? -1 : 1; // the normal that points up the page
+            c = { x: c.x - (dy / d) * lift * flip, y: c.y + (dx / d) * lift * flip };
+          }
+          const solo = pts.length === 1 && !soloAt.has(pts[0].number);
+          if (solo) soloAt.set(pts[0].number, t);
+          const near = !solo && pts.find((p) => Math.hypot(p.x - c.x, p.y - c.y) < 22);
+          if (near) {
+            const turn = (-90 + 55 * (owners.get(near.number) ?? [t]).indexOf(t)) * (Math.PI / 180);
+            c = { x: near.x + 36 * Math.cos(turn), y: near.y + 36 * Math.sin(turn) };
+          }
+          c = { x: f1(c.x), y: f1(c.y) };
+          return { t, pts, node, c, solo, cls: ['sh-ast', t.state, t.mock ? 'mock' : '', t.open ? '' : 'closed', t.map ? 'map' : ''].filter(Boolean).join(' ') };
+        });
+        const figOf = (n) => figs.find((g) => g.t.number === n);
+
+        // The part of the sky to show: round the lit stars, or the whole sky.
+        const litAt = figs.flatMap((g) => [g.c, ...g.pts]);
+        SKY_HOME = crop(litAt.map((p) => ({ x1: p.x - 14, y1: p.y - 14, x2: p.x + 14, y2: p.y + 14 })), W, H);
+        SKY_W = W; SKY_H = H;
+        const v = SKY_BOX ?? SKY_HOME, view = v;
+        // Hubs and names keep their size on screen (--s), so every gap round a hub is s times its
+        // size on screen. Such a point is drawn with data-fit (its place at s = 0 and its offset per
+        // unit of s), and fitSky moves it as the sky zooms.
+        const s = v.w / W, hs = hubScale(s);
+
+        // Builds-on and supersedes: an arrow from hub to hub; rivals: a dashed line. A rivalry is
+        // written on both issues: draw it once.
+        const seen = new Set();
+        const links = figs.flatMap((g) => g.t.links.map((l) => {
+          const h = figOf(l.to);
+          const key = l.kind === 'rival' ? [g.t.key, h?.t.key].sort().join() : `${g.t.key}>${h?.t.key}`;
+          if (!h || h === g || seen.has(key)) return '';
+          seen.add(key);
+          const dx = h.c.x - g.c.x, dy = h.c.y - g.c.y, d = Math.hypot(dx, dy) || 1, ux = (dx / d) * 17, uy = (dy / d) * 17;
+          const arrow = l.kind === 'rival' ? '' : ' marker-end="url(#sh-arrow)"';
+          return `<g class="sh-link ${l.kind}"><line ${fitLine(g.c, { x: ux, y: uy }, h.c, { x: -ux, y: -uy }, s, hs)}${arrow}/><text ${fitText({ x: (g.c.x + h.c.x) / 2, y: (g.c.y + h.c.y) / 2 }, 0, -5, 0, 0, s, hs)} text-anchor="middle">${LINK_LABEL[l.kind]}</text></g>`;
+        })).join('');
+
+        // Each asterism's spokes, lit stars and hub: a glow and a ring for each theory claiming the star, round
+        // the Astrolabe's glyph. A closed star the sky may hide, and one missing from it, get a core.
+        const lit = (g, p) => {
+          const n = p.number, mine = owners.get(n), s = at.get(n);
+          const answer = g.t.pieces?.find((q) => q.id === `#${n}`)?.title;
+          const what = s ? `${s.title}${s.state === 'closed' ? ` (closed: ${s.status.replace('-', ' ')})` : ''}` : `${answer ? `${answer} ` : ''}(not in the question cache)`;
+          const tip = `#${n} ${what}${mine.length > 1 ? `. Claimed by ${mine.map((u) => u.label).join(' and ')}` : ''}`;
+          if (g.solo) return tip;
+          // A hub sitting on the star takes the inner place; the other theories' rings go round it.
+          const others = mine.filter((u) => u !== soloAt.get(n));
+          const r = (soloAt.has(n) ? 15 : 5.5) + 3.5 * others.indexOf(g.t);
+          const core = p.missing ? '<circle class="core missing" r="3.2"/>' : s.state === 'closed' ? '<circle class="core gone" r="2.8"/>' : '';
+          return `<g class="sh-lit" transform="translate(${p.x} ${p.y})"><title>${esc(tip)}</title><circle class="glow" r="14"/><circle class="ring" r="${r}"/>${core}</g>`;
+        };
+        const hub = (g, tip) => `<g transform="translate(${g.c.x} ${g.c.y})">${tip ? `<title>${esc(tip)}</title>` : ''}<g class="hub"><circle r="12"/><text class="glyph" y="6" text-anchor="middle">✧</text></g></g>`;
+        const bodies = figs.map((g) => {
+          const spokes = g.pts.map((p) => {
+            const dx = p.x - g.c.x, dy = p.y - g.c.y, d = Math.hypot(dx, dy) || 1;
+            return `<line class="spoke" ${fitLine(g.c, { x: (dx / d) * 13, y: (dy / d) * 13 }, { x: p.x - (dx / d) * 7, y: p.y - (dy / d) * 7 }, { x: 0, y: 0 }, s, hs)}/>`;
+          }).join('');
+          if (g.solo) return `<circle class="glow" cx="${g.c.x}" cy="${g.c.y}" r="20"/>` + hub(g, lit(g, g.pts[0]));
+          return spokes + g.pts.map((p) => lit(g, p)).join('') + hub(g, g.node ? `${g.t.label} claims no question` : '');
+        });
+
+
+        // Names: beside each asterism, where they overlap least with the other names, the lit stars
+        // and the sky's own names (constellations, their facts, the cluster with none). The sky's names
+        // are read from the art at its scale, with a rough width per letter.
+        const taken = [];
+        const k = Number(/scale\(([\d.]+)\)/.exec(sky.art ?? '')?.[1] ?? 1);
+        const textBox = (x, y, text, size) => {
+          const half = text.length * size * 0.28 + 4 * s;
+          return { x1: x * k - half, y1: y * k - size - 4 * s, x2: x * k + half, y2: y * k + size * 0.35 + 4 * s };
+        };
+        const art = sky.art ?? '';
+        const clusterArt = /<g class="al-cluster-names"[^>]*>([\s\S]*?)<\/g>/.exec(art)?.[1] ?? '';
+        const skyNames = [
+          ...[...art.matchAll(/<text class="(al-cname|al-cmeta)" x="([\d.-]+)" y="([\d.-]+)"[^>]*>([^<]*)/g)].map(([, c, x, y, t]) => textBox(+x, +y, t, (c === 'al-cname' ? 16 : 12) * k)),
+          ...[...clusterArt.matchAll(/<text x="([\d.-]+)" y="([\d.-]+)"[^>]*>([^<]*)/g)].map(([, x, y, t]) => textBox(+x, +y, t, 17 * k)),
+        ];
+        const hit = (a, b) => Math.max(0, Math.min(a.x2, b.x2) - Math.max(a.x1, b.x1)) * Math.max(0, Math.min(a.y2, b.y2) - Math.max(a.y1, b.y1));
+        const names = figs.map((g) => {
+          const head = `${g.t.label} ${shortTitle(g.t)}`, sub = `${STATE_LABEL[g.t.state] ?? g.t.state}${g.t.mock ? ' · mock' : ''}`;
+          // The places a name may take at scale s with hubs at scale hs: each a box, and where its
+          // two lines start. Text and gaps scale with s, the hub's half-width with hs.
+          const spotsAt = (s, hs) => {
+            const NAME = 11 * s, SUB = 9 * s, GAP = 14 * s;
+            const w = Math.max(head.length * NAME * 0.56, sub.length * SUB * 0.56) + 6 * s, h = NAME + SUB + 6 * s;
+            const x1 = g.c.x - 13 * hs, y1 = g.c.y - 13 * hs, x2 = g.c.x + 13 * hs, y2 = g.c.y + 13 * hs;
+            const spots = [];
+            for (const step of [0, 1, -1, 2, -2, 3, -3, 4]) {
+              const dy = step * h * 0.6;
+              spots.push({ x: g.c.x - w / 2, y: y1 - GAP - h - Math.max(0, -dy), a: 'middle' }, { x: g.c.x - w / 2, y: y2 + GAP + Math.max(0, dy), a: 'middle' },
+                { x: x2 + GAP, y: g.c.y - h / 2 + dy, a: 'start' }, { x: x1 - GAP - w, y: g.c.y - h / 2 + dy, a: 'end' });
+            }
+            return spots.map((p) => ({ ...p, b: { x1: p.x, y1: p.y, x2: p.x + w, y2: p.y + h },
+              tx: p.a === 'middle' ? p.x + w / 2 : p.a === 'start' ? p.x : p.x + w, y1: p.y + NAME, y2: p.y + NAME + SUB + 3 * s }));
+          };
+          let best = null;
+          spotsAt(s, hs).forEach((p, i) => {
+            const b = p.b;
+            const out = Math.max(0, v.x - b.x1) + Math.max(0, b.x2 - v.x - v.w) + Math.max(0, v.y - b.y1) + Math.max(0, b.y2 - v.y - v.h);
+            const cost = taken.reduce((a, o) => a + hit(b, o) * 10, 0) + litAt.reduce((a, q) => a + hit(b, { x1: q.x - 8, y1: q.y - 8, x2: q.x + 8, y2: q.y + 8 }), 0)
+              + skyNames.reduce((a, o) => a + hit(b, o) * 50, 0) + out * 400 + i * s;
+            if (!best || cost < best.cost) best = { i, b, cost, a: p.a };
+          });
+          taken.push(best.b);
+          // A spot is linear in s and hs: its offsets per unit of each are its place at (1, 0) and (0, 1).
+          const S = spotsAt(1, 0)[best.i], H = spotsAt(0, 1)[best.i];
+          const at = (k) => fitText(g.c, S.tx - g.c.x, S[k] - g.c.y, H.tx - g.c.x, H[k] - g.c.y, s, hs);
+          // An invisible bridge from the hub to the middle of the name, so the pointer crossing the
+          // sky between them stays on the asterism.
+          const mid = (p) => ({ x: (p.b.x1 + p.b.x2) / 2 - g.c.x, y: (p.b.y1 + p.b.y2) / 2 - g.c.y });
+          const ms = mid(S), mh = mid(H), end = { x: g.c.x + ms.x * s + mh.x * hs, y: g.c.y + ms.y * s + mh.y * hs };
+          const bridge = `<line class="bridge" x1="${f1(g.c.x)}" y1="${f1(g.c.y)}" x2="${f1(end.x)}" y2="${f1(end.y)}" data-fit="${[g.c.x, g.c.y, 0, 0, 0, 0, g.c.x, g.c.y, ms.x, ms.y, mh.x, mh.y].map(f1).join(' ')}"/>`;
+          return { bridge, text: `<text class="sh-name" ${at('y1')} text-anchor="${best.a}">${esc(head)}</text><text class="sh-sub" ${at('y2')} text-anchor="${best.a}">${esc(sub)}</text>` };
+        });
+
+        const groups = figs.map((g, i) => {
+          const title = `${g.t.label} ${g.t.title.replace(/^✧\s*/, '')}${g.t.ref ? '. Click to open the viva.' : '. A mock: no viva.'}`;
+          const open = g.t.ref ? ` data-viva="${esc(g.t.ref)}" role="link"` : '';
+          return `<g class="${g.cls}" data-k="${esc(g.t.key)}"${open}><title>${esc(title)}</title>${names[i].bridge}${bodies[i]}${names[i].text}</g>`;
+        }).join('');
+        // Fade the names of constellations no theory claims a star in, and dim every question no
+        // theory or map claims, almost as if disabled.
+        const claimed = [...new Set(list.flatMap(claims).map((n) => at.get(n)?.constellation).filter(Boolean))];
+        const claimedStars = [...new Set(list.flatMap(claims))];
+        const dim = `<style>.sh-sky .al-star { opacity: 0.3; filter: grayscale(1); }${claimedStars.length ? `${claimedStars.map((n) => `.sh-sky .al-star[data-n="${n}"]`).join(', ')} { opacity: 1; filter: none; }` : ''}</style>`;
+        const fade = dim + `<style>.sh-sky .al-cgroup .al-cname, .sh-sky .al-cgroup .al-cmeta, .sh-sky .al-cluster-names { opacity: 0.35; }${claimed.map((c) => `.sh-sky .al-cgroup[data-c="${c}"] text`).join(', ')}${claimed.length ? ' { opacity: 1; }' : ''}</style>`;
+        const row = off ? `<line class="sh-rule" x1="14" y1="${rowY - 26}" x2="${W - 14}" y2="${rowY - 26}"/><text class="sh-row" x="14" y="${rowY + 4}">Off the map</text>` : '';
+        const empty = sky.stars.length ? '' : `<text class="sh-row" x="${W / 2}" y="${Math.max(30, rowY - 60)}" text-anchor="middle">${SKY?.error ? `No sky: ${esc(SKY.error)}` : 'No question cache: run bun run pull to see the questions.'}</text>`;
+        // The key: one short line per mark, folded behind a button on the sky.
+        const key = [
+          [`<g transform="translate(8 7) scale(0.6)">${glyphs.frontier ?? ''}</g><g transform="translate(21 7)">${glyphs.blocked ?? ''}</g>`, 'question'],
+          ['<line class="al-cline" x1="2" y1="11" x2="26" y2="3"/>', 'constellation'],
+          [`<g class="sh-ast"><line class="spoke" x1="9" y1="7" x2="26" y2="2"/><line class="spoke" x1="9" y1="7" x2="26" y2="12"/><g transform="translate(7 7) scale(0.75)"><g class="hub"><circle r="8.5"/><text class="glyph" y="4.5" text-anchor="middle">✧</text></g></g></g>`, 'theory, claiming two questions'],
+          [`<g class="sh-ast map"><g transform="translate(14 7) scale(0.75)"><g class="hub"><circle r="8.5"/><text class="glyph" y="4.5" text-anchor="middle">✧</text></g></g></g>`, 'question map'],
+          [`<g class="sh-ast promising"><g transform="translate(14 7) scale(0.75)"><g class="hub"><circle r="8.5"/><text class="glyph" y="4.5" text-anchor="middle">✧</text></g></g></g>`, 'promising'],
+          [`<g class="sh-ast closed"><g transform="translate(14 7) scale(0.75)"><g class="hub"><circle r="8.5"/><text class="glyph" y="4.5" text-anchor="middle">✧</text></g></g></g>`, 'closed'],
+          ['<circle class="ring" cx="14" cy="7" r="3.5"/><circle class="ring" cx="14" cy="7" r="6.3"/>', 'a ring per theory'],
+          ['<circle class="core gone" cx="14" cy="7" r="2.8"/>', 'question closed'],
+          ['<circle class="core missing" cx="14" cy="7" r="3.2"/>', 'question not cached'],
+          ['<line class="arrow" x1="2" y1="7" x2="22" y2="7" marker-end="url(#sh-arrow)"/>', 'builds on'],
+          ['<line class="arrow thick" x1="2" y1="7" x2="22" y2="7" marker-end="url(#sh-arrow)"/>', 'supersedes'],
+          ['<line class="rival" x1="2" y1="7" x2="26" y2="7"/>', 'rival'],
+          ...(list.some((t) => t.mock) ? [[`<g class="sh-ast mock"><g transform="translate(14 7) scale(0.75)"><g class="hub"><circle r="8.5"/><text class="glyph" y="4.5" text-anchor="middle">✧</text></g></g></g>`, 'mock']] : []),
+        ].map(([sw, txt]) => `<span><svg viewBox="0 0 28 14" width="28" height="14" aria-hidden="true">${sw}</svg>${txt}</span>`).join('');
+        return `<div class="sh-sky astrolabe" data-cluster="${sky.by === 'constellations' ? 'constellations' : 'areas'}" data-settled="linked"><svg class="al-view-sky" viewBox="${view.x} ${view.y} ${view.w} ${view.h}" style="--s: ${view.w / W}; --hs: ${hs}" role="img" aria-label="The theories as asterisms on the Astrolabe's night sky">
+          ${fade}<defs><radialGradient id="sh-glow"><stop offset="0" stop-color="#fff8ea" stop-opacity="0.35"/><stop offset="1" stop-color="#fff8ea" stop-opacity="0"/></radialGradient><marker id="sh-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z"/></marker></defs>
+          ${sky.art ?? ''}${row}${empty}${links}${groups}</svg>
+          ${VB_ERROR ? `<div class="sh-zoom"><span>${esc(VB_ERROR)}</span></div>` : sky.stars.length && list.length && VB ? `<div class="sh-zoom"><button data-zoom="in" title="Zoom in">+</button><button data-zoom="out" title="Zoom out">−</button><button data-zoom="home" title="Back to the asterisms">Asterisms</button><button data-zoom="whole" title="The whole sky">Whole sky</button></div>` : ''}
+          <details class="sh-key"><summary>Key</summary><div>${key}</div></details></div>`;
+      }
+      // Suggested order, by rule: promising theories, those others build on first. Unreviewed ones need your 👍 first.
+      function shelfOrder(list) {
+        const builders = (t) => list.filter((u) => u.open && u.links.some((l) => l.kind === 'builds' && l.to === t.number));
+        const promising = list.filter((t) => t.open && t.state === 'promising').sort((a, b) => builders(b).length - builders(a).length || (a.number ?? 0) - (b.number ?? 0));
+        if (!promising.length) return '<p class="mute">Nothing is promising yet: 👍 a theory on its issue to put it up for a viva.</p>';
+        return `<ol>${promising.map((t) => {
+          const b = builders(t);
+          const rivals = t.links.filter((l) => l.kind === 'rival').map((l) => list.find((u) => u.number === l.to)).filter((u) => u && u.open);
+          return `<li><b>${esc(t.label)} ${esc(t.title.replace(/^✧\s*/, ''))}</b>${b.length ? `: ${b.map((u) => esc(u.label)).join(', ')} ${b.length === 1 ? 'builds' : 'build'} on it and would fall if it were rejected` : ''}.
+            ${rivals.length ? `<br><span class="mute">Rival${rivals.length > 1 ? 's' : ''}: ${rivals.map((u) => `${esc(u.label)} (${esc(u.state)})`).join(', ')}. Viva them back to back while the comparison is fresh.</span>` : ''}</li>`;
+        }).join('')}</ol>`;
+      }
+      // Pan and zoom on the Shelf's sky, as on the Astrolabe (src/astrolabe/client.ts): the wheel or a
+      // pinch zooms about the pointer, a drag pans, and a drag never opens a viva. The names keep
+      // their size on screen (--s). The sky is small enough to redraw its viewBox every frame.
+      function setUpSky() {
+        const svg = document.querySelector('.sh-sky > svg');
+        if (!svg || !VB || !SKY_HOME) return;
+        const sky = svg.parentElement;
+        sky.closest('.sh-skycol')?.addEventListener('selectstart', (e) => e.preventDefault());
+        let box = { ...(SKY_BOX ?? SKY_HOME) }, frame = 0, dragged = false;
+        const draw = () => {
+          frame = 0; SKY_BOX = box;
+          svg.setAttribute('viewBox', `${box.x} ${box.y} ${box.w} ${box.h}`);
+          svg.style.setProperty('--s', String(box.w / SKY_W));
+          fitSky(svg, box.w / SKY_W);
+        };
+        const apply = () => { if (!frame) frame = requestAnimationFrame(draw); };
+        const zoomAt = (x, y, f) => { box = VB.zoomBox(box, svg.getBoundingClientRect(), 'meet', x, y, f, SKY_W / 10, SKY_W * 1.2); apply(); };
+        const zoomCentre = (f) => { const r = svg.getBoundingClientRect(); zoomAt(r.left + r.width / 2, r.top + r.height / 2, f); };
+        sky.querySelector('.sh-zoom')?.addEventListener('click', (e) => {
+          const z = e.target.closest('button[data-zoom]')?.dataset.zoom;
+          if (z === 'in') zoomCentre(1.4);
+          else if (z === 'out') zoomCentre(1 / 1.4);
+          // Going home or to the whole sky changes the frame's shape: draw at once.
+          else if (z) { box = z === 'home' ? { ...SKY_HOME } : { x: 0, y: 0, w: SKY_W, h: SKY_H }; draw(); }
+        });
+        svg.addEventListener('wheel', (e) => {
+          e.preventDefault();
+          // A trackpad pinch arrives as a wheel with ctrlKey set and small steps: it needs a larger rate.
+          zoomAt(e.clientX, e.clientY, Math.exp(-e.deltaY * (e.deltaMode === 1 ? 0.05 : e.ctrlKey ? 0.012 : 0.004)));
+        }, { passive: false });
+        const pointers = new Map();
+        let start, pinch;
+        svg.addEventListener('pointerdown', (e) => {
+          // No text selection starts on the sky, nor runs from it into the list while dragging.
+          if (e.pointerType === 'mouse') e.preventDefault();
+          pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+          start = { x: e.clientX, y: e.clientY };
+          dragged = false;
+          if (pointers.size === 2) { const [a, b] = [...pointers.values()]; pinch = Math.hypot(a.x - b.x, a.y - b.y); }
+        });
+        svg.addEventListener('pointermove', (e) => {
+          const last = pointers.get(e.pointerId);
+          if (!last) return;
+          const now = { x: e.clientX, y: e.clientY };
+          if (start && !dragged && Math.hypot(now.x - start.x, now.y - start.y) > 5) {
+            dragged = true; svg.setPointerCapture(e.pointerId); sky.classList.add('dragging');
+            document.body.classList.add('sh-panning'); getSelection()?.removeAllRanges();
+          }
+          pointers.set(e.pointerId, now);
+          if (pointers.size === 2 && pinch) {
+            const [a, b] = [...pointers.values()], d = Math.hypot(a.x - b.x, a.y - b.y);
+            zoomAt((a.x + b.x) / 2, (a.y + b.y) / 2, d / pinch); pinch = d;
+            return;
+          }
+          if (!dragged) return;
+          box = VB.panBox(box, svg.getBoundingClientRect(), 'meet', now.x - last.x, now.y - last.y);
+          apply();
+        });
+        const end = (e) => {
+          pointers.delete(e.pointerId);
+          if (pointers.size < 2) pinch = undefined;
+          if (!pointers.size) { sky.classList.remove('dragging'); document.body.classList.remove('sh-panning'); setTimeout(() => (dragged = false), 0); }
+        };
+        svg.addEventListener('pointerup', end);
+        svg.addEventListener('pointercancel', end);
+        svg.addEventListener('click', (e) => { if (dragged) { e.stopPropagation(); e.preventDefault(); } }, true);
+      }
+      function shelfView() {
+        const band = `<div class="band"><h1>Lectern</h1><span class="tag">Shelf · every theory by state</span><span class="sp"></span><span class="tag">${source() === 'fixtures' ? 'fixtures/shelf.json' : 'GitHub, kind:theory'}</span></div>`;
+        if (!SHELF) return band + '<div class="shelf"><p class="mute">Loading…</p></div>';
+        if (SHELF.error) return band + `<div class="shelf"><div class="sh-empty"><div class="glyph">${icon('help')}</div>
+          <h2>Could not load the theories</h2><p>The server asks GitHub for every issue labelled <span class="mono">kind:theory</span>, through <span class="mono">gh</span>.</p>
+          <pre>${esc(SHELF.error)}</pre><button data-reload>${icon('refresh')} Try again</button></div></div>`;
+        const list = SHELF.map(shelfEntry);
+        const REL = { rival: '⇄ rival of', builds: '↑ builds on', supersedes: '⤴ supersedes' };
+        const th = (t) => `<div id="sh-${esc(t.key)}" data-k="${esc(t.key)}" class="sh-th ${t.mock ? 'fixture' : ''} ${t.open ? '' : 'closed'}">
+          <div class="t"><span>${esc(t.title.replace(/^✧\s*/, ''))}</span>${t.number ? `<span class="num">✧#${t.number}</span>` : ''}</div>
+          ${t.meta.map((m) => `<div class="meta">${esc(m)}</div>`).join('')}
+          ${t.links.length ? `<div class="rels">${t.links.map((l) => `<span class="rel">${REL[l.kind]} ✧#${l.to}</span>`).join('')}</div>` : ''}
+          <div class="side"><span class="sh-state ${esc(t.state)}">${t.state === 'promising' ? '👍 ' : ''}${esc(t.state)}</span>
+            ${t.ref ? `<button class="sh-open" data-viva="${esc(t.ref)}">Open the viva →</button>` : '<span class="mock">mock, no viva</span>'}</div>
+        </div>`;
+        const open = list.filter((t) => t.open), closed = list.filter((t) => !t.open);
+        if (!list.length) return band + `<div class="shelf"><div class="sh-empty"><div class="glyph">${icon('reading')}</div>
+          <h2>The shelf is empty</h2><p>No theories yet. A theory lands here when <span class="mono">/theorise</span> posts it as an issue labelled <span class="mono">kind:theory</span>.</p>
+          <ol class="path" aria-label="How a theory comes to a viva"><li>posted, unreviewed</li><li>your 👍: promising</li><li>viva</li></ol>
+          <button data-reload>${icon('refresh')} Check again</button></div></div>`;
+        return band + `<div class="shelf cols"><div class="sh-cols">
+            <div class="sh-list">
+              <h2>Suggested viva order</h2>
+              <div class="sh-order"><span class="mute">A suggestion, not a decision. You pick.</span>${shelfOrder(list)}</div>
+              <h2>Open</h2>${open.map(th).join('') || '<p class="mute">None.</p>'}
+              ${closed.length ? `<h2>Closed</h2>${closed.map(th).join('')}` : ''}
+              ${list.some((t) => t.mock) ? '<div class="sh-rel">Dashed: mock theories in the fixture; they propose nothing.</div>' : ''}
+            </div>
+            <div class="sh-skycol"><h2>Asterisms</h2>${shelfSky(list)}</div>
+          </div></div>`;
+      }
+      function loadShelf() {
+        SHELF = null; render();
+        // The sky comes from the local question cache; without it the asterisms sit off the map.
+        fetch('api/sky').then((r) => r.json())
+          .then((d) => { SKY = Array.isArray(d.stars) ? d : { error: d.error ?? 'bad reply' }; render(); })
+          .catch((e) => { SKY = { error: e.message }; render(); });
+        return fetch(`api/theories${source() === 'fixtures' ? '?source=fixtures' : ''}`).then((r) => r.json())
+          .then((d) => { SHELF = Array.isArray(d) ? d : { error: d.error ?? 'bad reply' }; render(); })
+          .catch((e) => { SHELF = { error: e.message }; render(); });
+      }
+      let LOAD_ERROR = null;
+      // Opening a viva, a reload included, starts it from the first piece; live, Claude's conversation
+      // starts again with it, so Claude never remembers moves the page has forgotten.
+      function loadIssue(ref) {
+        THEORY = null; LOAD_ERROR = null; render();
+        return fetch(`api/issue/${encodeURIComponent(ref)}`).then((r) => r.json())
+          .then((d) => { if (d.error) { LOAD_ERROR = d.error; return render(); } load(d); return resumeOrRestart(); })
+          .catch((e) => { LOAD_ERROR = e.message; render(); });
+      }
+      // A viva with a sitting log on the server picks up where it was: its moves and Claude's replies
+      // are played back in order, and Claude's conversation goes on. With no log, a fresh start.
+      function resumeOrRestart() {
+        const ref = THEORY.ref;
+        // No move until the log is read: it decides which conversation the move joins.
+        S.waiting = true; render();
+        return fetch(`api/viva/${encodeURIComponent(ref)}/log`)
+          .then((r) => r.json().catch(() => ({ error: `the server answered ${r.status} ${r.statusText}`.trim() })))
+          .catch((e) => ({ error: e.message }))
+          .then((d) => {
+            if (!THEORY || THEORY.ref !== ref) return;
+            if (Array.isArray(d.moves) && !d.moves.length) return restart();
+            if (Array.isArray(d.moves)) { resume(d.moves); return render(); }
+            // An unread log is not an empty one: restarting would throw it away. Say so instead.
+            reset();
+            S.thread.push({ who: 'claude', kind: 'error', piece: cur()?.id ?? null, t: now(), lines: [
+              `Could not read the sitting log: ${String(d.error ?? 'a bad reply').replace(/\.$/, '')}. Nothing was thrown away.`,
+              'Restart the server (bun run lectern) and reload to resume, or Restart here to begin again.'] });
+            render();
+          });
+      }
+      // An event fits where it was made: on the current piece, before the close.
+      const fits = (e) => !S.done && cur()?.id === e.piece;
+      // The viva from the top, with these events applied, as far as they fit.
+      function replay(events) {
+        reset();
+        for (const e of events) {
+          if (!fits(e)) break;
+          replayEntry(e);
+        }
+      }
+      function resume(moves) {
+        replay(moves);
+        const n = moves.filter((m) => m.move !== 'reply').length, r = moves.length - n;
+        const count = `${n} ${n === 1 ? 'move' : 'moves'}${r ? `, ${r} ${r === 1 ? 'reply' : 'replies'} to Claude` : ''}`;
+        // The page's own note, not Claude's: there is nothing in it to reply to.
+        S.thread.push({ who: 'claude', kind: 'reply', note: true, piece: S.done ? null : cur()?.id ?? null, t: now(), lines: [`Resumed from the sitting log: ${count}. Restart to begin again.`] });
+      }
+      // Forget the viva's Claude conversation on the server: { ok } or { error }.
+      const postRestart = (ref) =>
+        fetch(`api/viva/${encodeURIComponent(ref)}/restart`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' })
+          .then((r) => r.json()).catch((e) => ({ error: e.message }));
+      const postViva = (ref, action, body = {}) =>
+        fetch(`api/viva/${encodeURIComponent(ref)}/${action}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+          .then((r) => r.json()).catch((e) => ({ error: e.message }));
+      // What an event is, in a few words: "amend on H2".
+      const eventName = (e) => `${e.move === 'reply' ? 'reply to Claude' : MOVES.find((x) => x.id === e.move)?.label ?? e.move} on ${e.piece}`;
+      // Undo takes the last event off and replays the rest; redo puts it back with Claude's stored
+      // reply, asking Claude nothing. Live, the server's sitting log changes first, and only then the page.
+      function undo() {
+        if (S.waiting) return flash('Wait for Claude first.');
+        const e = S.events.at(-1);
+        if (!e) return flash('Nothing to undo.');
+        shift('undo', e, () => {
+          const redo = [...S.redo, e];
+          replay(S.events.slice(0, -1));
+          // Back where the move was made: its piece, its aim, no slip open.
+          if (!S.done && e.move !== 'reply') S.aim = e.aim ?? null;
+          S.redo = redo;
+          return `Undid: ${eventName(e)}.`;
+        });
+      }
+      function redo() {
+        if (S.waiting) return flash('Wait for Claude first.');
+        const e = S.redo.at(-1);
+        if (!e) return flash('Nothing to redo.');
+        shift('redo', e, () => {
+          const redo = S.redo.slice(0, -1);
+          replay([...S.events, e]);
+          S.redo = redo;
+          return `Redid: ${eventName(e)}.`;
+        });
+      }
+      // Undo or redo: canned, at once; live, once the server says it is done. A note in the exchange
+      // says what changed, or why nothing did.
+      function shift(action, e, change) {
+        // The page's own note, not Claude's: there is nothing in it to reply to.
+        const note = (lines, kind = 'reply') => S.thread.push({ who: 'claude', kind, note: true, piece: S.done ? null : cur()?.id ?? null, t: now(), lines });
+        if (!live()) { note([change()]); return render(); }
+        const session = S;
+        S.waiting = true;
+        render();
+        return postViva(THEORY.ref, action, action === 'redo' ? { entry: e } : {}).then((d) => {
+          if (S !== session) return;
+          S.waiting = false;
+          if (action === 'undo' ? d.undone : d.ok) note([change()]);
+          else note([`Could not ${action} ${eventName(e)}: ${String(d.error ?? 'no reply').replace(/\.$/, '')}.`, 'Nothing changed.'], 'error');
+          render();
+        });
+      }
+      // ?issue=<ref> opens a viva; without it, the Shelf. Leaving mid-move needs no restart: whichever
+      // viva opens next resumes from its sitting log or restarts its own conversation first (loadIssue).
+      function go(ref) {
+        S = null; THEORY = null;
+        const u = new URL(location); ref ? u.searchParams.set('issue', ref) : u.searchParams.delete('issue'); history.replaceState(null, '', u);
+        window.scrollTo(0, 0);
+        return ref ? loadIssue(ref) : loadShelf();
+      }
+
+      function render() {
+        hideQuestion();
+        if (!param('issue')) {
+          document.getElementById('app').innerHTML = shelfView();
+          setUpSky();
+          document.getElementById('replay').innerHTML = '';
+          return;
+        }
+        if (!THEORY) {
+          document.getElementById('app').innerHTML = `<div class="band"><h1>Lectern</h1><button class="shelf-btn" data-shelf="1">← Shelf</button></div><div class="shelf">${LOAD_ERROR ? `<p>Could not load ${esc(param('issue'))}: ${esc(LOAD_ERROR)}</p>` : '<p class="mute">Loading…</p>'}</div>`;
+          document.getElementById('replay').innerHTML = '';
+          return;
+        }
+        // A redraw keeps the sheet's scroll, and the caret while the words are the same.
+        const top = document.getElementById('sheet')?.scrollTop ?? 0;
+        const was = document.getElementById('words');
+        const caret = was && was.value === S.draft ? [was.selectionStart, was.selectionEnd] : null;
+        document.getElementById('app').innerHTML = deskView() + (flashMsg ? `<div style="position:fixed;top:60px;left:50%;transform:translateX(-50%);background:var(--red);color:#fff;padding:6px 14px;border-radius:99px;z-index:40">${esc(flashMsg)}</div>` : '');
+        document.getElementById('replay').innerHTML = sourceBar();
+        const msgs = document.getElementById('msgs');
+        if (msgs) msgs.scrollTop = msgs.scrollHeight;
+        settleDesk(top, caret);
+      }
+      const grow = (ta) => { ta.style.height = 'auto'; ta.style.height = `${ta.scrollHeight + 2}px`; };
+      // After a redraw: the words back in their slip and focused, unless the hollow-words warning holds
+      // the keys; and the aimed line, with its slip, in view on the sheet.
+      function settleDesk(top, caret) {
+        const ta = document.getElementById('words');
+        if (ta) {
+          ta.value = S.draft;
+          grow(ta);
+          if (S.warn) document.querySelector('.d-warn')?.focus();
+          else if (!S.waiting) {
+            ta.focus({ preventScroll: true });
+            ta.setSelectionRange(...(caret ?? [ta.value.length, ta.value.length]));
+          }
+        }
+        const sheet = document.getElementById('sheet');
+        if (!sheet) return;
+        sheet.scrollTop = top;
+        const aimed = sheet.querySelector('.d-line.aimed');
+        if (!aimed) return;
+        // The whole piece aimed: its band in view; otherwise the line and its slip. A sticky ribbon may
+        // cover the top.
+        const block = aimed.closest('.d-piece.whole');
+        const tail = block ?? (aimed.nextElementSibling?.classList.contains('d-sliprow') ? aimed.nextElementSibling : aimed);
+        const at = (el) => el.getBoundingClientRect().top - sheet.getBoundingClientRect().top + sheet.scrollTop;
+        const from = at(block ?? aimed) - 40, to = at(tail) + tail.offsetHeight + 12;
+        if (from < sheet.scrollTop) sheet.scrollTop = from;
+        else if (to > sheet.scrollTop + sheet.clientHeight) sheet.scrollTop = Math.min(from, to - sheet.clientHeight);
+      }
+      // Start the viva again. Live, Claude's conversation starts again too: no move is taken until
+      // the server has forgotten the old one, so a quick move cannot race it.
+      function restart() {
+        reset();
+        if (!live()) return render();
+        const session = S;
+        S.waiting = true; S.restarting = true;
+        render();
+        return postRestart(THEORY.ref).then((d) => {
+          if (S !== session) return;
+          S.waiting = false; S.restarting = false;
+          if (!d.ok) S.thread.push({ who: 'claude', kind: 'error', piece: cur()?.id ?? null, t: now(), lines: [`The restart did not reach Claude: ${String(d.error ?? 'no reply').replace(/\.$/, '')}.`, 'Claude may still hold the old viva. Restart again.'] });
+          render();
+        });
+      }
+      // Open a piece from the track to read; the current piece (or null) goes back to the sitting.
+      function viewPiece(i) {
+        if (!S) return;
+        S.view = i === null || (!S.done && i === S.cur) ? null : i;
+        render();
+        window.scrollTo(0, 0);
+      }
+
+      // Hovering a card lights its asterism, and hovering an asterism lights its card.
+      document.addEventListener('mouseover', (e) => {
+        const k = e.target.closest?.('[data-k]')?.dataset.k ?? null;
+        document.querySelector('.sh-sky')?.classList.toggle('hovering', !!k);
+        document.querySelectorAll('[data-k]').forEach((el) => el.classList.toggle('hot', el.dataset.k === k));
+      });
+
+      document.addEventListener('click', (e) => {
+        const t = e.target.closest('[data-restart],[data-undo],[data-redo],[data-round],[data-shelf],[data-viva],[data-reload],[data-view],[data-back]');
+        if (!t) return;
+        if (t.dataset.view) viewPiece(Number(t.dataset.view));
+        else if (t.hasAttribute('data-back')) viewPiece(null);
+        else if (t.hasAttribute('data-restart')) restart();
+        else if (t.hasAttribute('data-undo')) undo();
+        else if (t.hasAttribute('data-redo')) redo();
+        else if (t.hasAttribute('data-shelf') || t.hasAttribute('data-reload')) go(null);
+        else if (t.dataset.viva) go(t.dataset.viva);
+        else if (t.hasAttribute('data-round')) { S.afterRound = !S.afterRound; render(); }
+      });
+      // The desk's keys. In a slip, Enter sends, Shift+Enter is a new line and Esc drops it. Elsewhere
+      // the move keys, the ruler (↑ ↓, j k, 0) and Esc, which backs out one level. A key with Cmd, Ctrl
+      // or Alt is the browser's.
+      function onKey(e) {
+        if (!THEORY || !param('issue') || e.altKey) return;
+        const k = e.key;
+        // Undo and redo, anywhere outside a text field, at the close too: u and U, or Cmd/Ctrl+Z and
+        // Cmd/Ctrl+Shift+Z. In a text field those keys are the field's own. The hollow-words warning
+        // holds the keys.
+        const mod = e.metaKey || e.ctrlKey;
+        const inText = e.target.closest?.('input, textarea, [contenteditable]');
+        if (!inText && !S.warn && (mod ? k.toLowerCase() === 'z' : k === 'u' || k === 'U')) {
+          e.preventDefault();
+          return (mod ? e.shiftKey : k === 'U') ? redo() : undo();
+        }
+        if (mod) return;
+        const chip = e.target.closest?.('[data-view]');
+        if (chip && (k === 'Enter' || k === ' ')) { e.preventDefault(); return viewPiece(Number(chip.dataset.view)); }
+        if (S.view !== null) {
+          if (k === 'Escape') viewPiece(null);
+          return;
+        }
+        if (S.done) return;
+        if (e.target.closest?.('input, textarea, [contenteditable]')) {
+          if (e.target.id !== 'words') return;
+          if (k === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); }
+          else if (k === 'Escape') { e.preventDefault(); dropSlip(); render(); }
+          return;
+        }
+        // The hollow-words warning holds the keys: Enter sends anyway, t takes the offer, Esc goes back
+        // to the words, and any other letter goes on writing them.
+        if (S.warn) {
+          if (k === 'Enter') { e.preventDefault(); return send(true); }
+          if (k === 't') { e.preventDefault(); return take(offerFor(cur())); }
+          if (k === 'Escape') { S.warn = null; return render(); }
+          if (k.length === 1) document.getElementById('words')?.focus();
+          return;
+        }
+        if (S.waiting) return;
+        if (S.accepting) {
+          if (/^[1-4]$/.test(k)) { S.accepting.conf = CONFS[Number(k) - 1]; return render(); }
+          if (k === 'Enter') { e.preventDefault(); return seal(); }
+        }
+        if (S.arm && (k === 'Enter' || k === 'e')) { e.preventDefault(); S.arm = false; openSlip('correct'); return render(); }
+        if (['j', 'k', 'ArrowDown', 'ArrowUp'].includes(k)) { e.preventDefault(); return step(k === 'j' || k === 'ArrowDown' ? 1 : -1); }
+        if (k === '0') return setRuler('T');
+        if (k === 'Escape') return backOut();
+        if (k === 'Enter' && (S.slip || S.reply)) return document.getElementById('words')?.focus();
+        if (k === 't') { e.preventDefault(); return take(offerFor(cur())); }
+        if (k === 'r') { e.preventDefault(); return openReply(latestAnswer(cur())); }
+        const m = MOVES.find((x) => x.key === k);
+        if (m) { e.preventDefault(); chooseMove(m.id); }
+      }
+      document.addEventListener('keydown', onKey);
+      // Typing in a slip keeps the words as typed; changed words lift the hollow-words warning.
+      document.addEventListener('input', (e) => {
+        if (e.target.id !== 'words' || !S) return;
+        S.draft = e.target.value;
+        if (S.warn && S.draft !== S.warn) { S.warn = null; document.querySelector('.d-warn')?.remove(); }
+        grow(e.target);
+      });
+
+      if (typeof fetch === 'function') go(param('issue'));
+    </script>
+  </body>
+</html>

@@ -17,3 +17,6 @@ dist/
 
 # Agent worktrees
 .claude/worktrees/
+
+# Lectern prototype: ref -> Claude session id, one per viva
+scripts/lectern/.sessions/

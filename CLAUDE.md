@@ -39,6 +39,7 @@ This repo is the design's wiki and the **single source of truth** for settled de
 | No edit history on pages or sheet data | `Edit history` in `bun run check` |
 | Settled design never names the designer; only a paragraph next to an `[!ISSUE N]` marker may | `Designer mentions` in `bun run check` |
 | No em dashes in English | `English style` in `bun run check` |
+| A theory's quotes are in its sources word for word, with the right page status | `bun run theory:publish` refuses otherwise; `theory:read` reports drift; the hook in `.claude/settings.json` blocks writing a theory body with `gh` |
 
 ## Ubiquitous language
 

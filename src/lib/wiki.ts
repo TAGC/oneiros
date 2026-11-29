@@ -14,6 +14,8 @@ export interface WikiSource {
   title: string;
   aliases: string[];
   summary: string;
+  /** The page's status (frontmatter `status:`), when it has one. */
+  status?: string;
   body: string;
   infoboxValues: string[];
 }
@@ -132,6 +134,7 @@ function readIndex(locale: Locale): Index {
       title: String(data.title ?? file),
       aliases: Array.isArray(data.aliases) ? data.aliases.map(String) : [],
       summary: String(data.summary ?? ''),
+      ...(data.status !== undefined && { status: String(data.status) }),
       body,
       infoboxValues: (infobox?.rows ?? []).map((row) => String(row.value ?? '')),
     };

@@ -105,6 +105,35 @@ export function fakeGitHub(seed: {
       issue(n).body = body;
       writes.push(`edit #${n} body`);
     },
+    issueText(n) {
+      const { title, body = '', labels } = issue(n);
+      return { title, body, labels: [...labels] };
+    },
+    issueComments(n) {
+      return [...issue(n).comments];
+    },
+    createIssue({ title, body }, labels) {
+      const number = Math.max(0, ...issues.keys()) + 1;
+      issues.set(number, {
+        number,
+        title,
+        body,
+        labels: [...labels],
+        state: 'open',
+        blockedBy: [],
+        comments: [],
+      });
+      writes.push(`create #${number} "${title}" labelled ${labels.join(', ')}`);
+      return number;
+    },
+    editIssue(n, { title, body }) {
+      Object.assign(issue(n), { title, body });
+      writes.push(`edit #${n} title and body`);
+    },
+    comment(n, body) {
+      issue(n).comments.push(body);
+      writes.push(`comment on #${n}`);
+    },
     addBlockedBy(n, blocker) {
       const blocked = issue(n);
       issue(blocker);
