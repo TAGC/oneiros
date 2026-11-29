@@ -634,6 +634,11 @@ describe('the Shelf', () => {
     expect(by['✧#903']).toMatch(/class="sh-ast [^"]*\bmap"/);
     expect(by['✧#901']).not.toMatch(/class="sh-ast [^"]*\bmap"/);
     expect(sh).toContain('question map</span>');
+    // Each asterism has one invisible bridge from its hub to its name, under the rest.
+    for (const k of ['✧', '✧#901', '✧#902', '✧#903', '✧#904']) {
+      expect(by[k].match(/<line class="bridge" [^>]*data-fit=/g) ?? []).toHaveLength(1);
+      expect(by[k].indexOf('class="bridge"')).toBeLessThan(by[k].indexOf('class="hub"'));
+    }
     // Questions no theory or map claims are dimmed; claimed ones are lit.
     expect(sh).toContain('.sh-sky .al-star { opacity: 0.3; filter: grayscale(1); }');
     expect(sh).toMatch(/\.sh-sky \.al-star\[data-n="182"\][^{]*\{ opacity: 1; filter: none; \}/);

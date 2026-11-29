@@ -170,6 +170,7 @@
       /* Only the hub, the spokes and the names take the pointer: a glow or ring is wider than it looks. */
       .sh-ast .glow { fill: url(#sh-glow); pointer-events: none; }
       .sh-ast .ring { pointer-events: none; }
+      .sh-ast .bridge { stroke: transparent; stroke-width: calc(26px * var(--s, 1)); stroke-linecap: round; pointer-events: stroke; }
       .sh-ast .core.gone, .sh-key .core.gone { fill: #8a87a6; }
       .sh-ast .core.missing, .sh-key .core.missing { fill: #15163188; stroke: #a09eba; stroke-width: 1.2; stroke-dasharray: 2 1.6; }
       .sh-ast .glyph { fill: var(--ast); font-size: 13px; }
@@ -1187,13 +1188,18 @@
           // A spot is linear in s and hs: its offsets per unit of each are its place at (1, 0) and (0, 1).
           const S = spotsAt(1, 0)[best.i], H = spotsAt(0, 1)[best.i];
           const at = (k) => fitText(g.c, S.tx - g.c.x, S[k] - g.c.y, H.tx - g.c.x, H[k] - g.c.y, s, hs);
-          return `<text class="sh-name" ${at('y1')} text-anchor="${best.a}">${esc(head)}</text><text class="sh-sub" ${at('y2')} text-anchor="${best.a}">${esc(sub)}</text>`;
+          // An invisible bridge from the hub to the middle of the name, so the pointer crossing the
+          // sky between them stays on the asterism.
+          const mid = (p) => ({ x: (p.b.x1 + p.b.x2) / 2 - g.c.x, y: (p.b.y1 + p.b.y2) / 2 - g.c.y });
+          const ms = mid(S), mh = mid(H), end = { x: g.c.x + ms.x * s + mh.x * hs, y: g.c.y + ms.y * s + mh.y * hs };
+          const bridge = `<line class="bridge" x1="${f1(g.c.x)}" y1="${f1(g.c.y)}" x2="${f1(end.x)}" y2="${f1(end.y)}" data-fit="${[g.c.x, g.c.y, 0, 0, 0, 0, g.c.x, g.c.y, ms.x, ms.y, mh.x, mh.y].map(f1).join(' ')}"/>`;
+          return { bridge, text: `<text class="sh-name" ${at('y1')} text-anchor="${best.a}">${esc(head)}</text><text class="sh-sub" ${at('y2')} text-anchor="${best.a}">${esc(sub)}</text>` };
         });
 
         const groups = figs.map((g, i) => {
           const title = `${g.t.label} ${g.t.title.replace(/^✧\s*/, '')}${g.t.ref ? '. Click to open the viva.' : '. A mock: no viva.'}`;
           const open = g.t.ref ? ` data-viva="${esc(g.t.ref)}" role="link"` : '';
-          return `<g class="${g.cls}" data-k="${esc(g.t.key)}"${open}><title>${esc(title)}</title>${bodies[i]}${names[i]}</g>`;
+          return `<g class="${g.cls}" data-k="${esc(g.t.key)}"${open}><title>${esc(title)}</title>${names[i].bridge}${bodies[i]}${names[i].text}</g>`;
         }).join('');
         // Fade the names of constellations no theory claims a star in, and dim every question no
         // theory or map claims, almost as if disabled.
