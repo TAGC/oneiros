@@ -849,10 +849,10 @@ describe('the desk', () => {
     expect(h).toMatch(/<div class="d-offer  next" data-offer="\d+"/);
     expect(h).toContain('<span class="take"><kbd>t</kbd>take</span>');
     // The move put the ruler back on the whole piece: the strip keeps the take key's place, hidden.
-    expect(h).toContain('<button class="key offer away" data-take disabled>');
+    expect(h).toMatch(/<button class="key offer away" data-take [^>]*disabled>/);
     press('j');
     press('j');
-    expect(check()).toContain('<button class="key offer " data-take >');
+    expect(check()).toMatch(/<button class="key offer " data-take [^>]*"\s*>/);
     press('0');
     // t takes it from anywhere: the reword opens on S2 with Claude's words, still editable.
     press('t');
@@ -862,7 +862,7 @@ describe('the desk', () => {
     expect(api.S.draft).toBe(offer.words!);
     h = check();
     expect(h).toContain('Claude’s words: yours only once you send.');
-    expect(h).toContain('<button class="key offer away" data-take disabled>');
+    expect(h).toMatch(/<button class="key offer away" data-take [^>]*disabled>/);
     press('Enter', { inWords: true });
     expect(said()).toMatchObject({ move: 'reword', words: offer.words });
     h = check();

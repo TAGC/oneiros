@@ -446,7 +446,7 @@
       .d-bar.aim .keys { flex: 1; }
       .d-bar .key.away { visibility: hidden; }
       .d-bar .sp { flex: 1; }
-      .d-bar .key { padding: 3px 10px; font-size: 0.9rem; }
+      .d-bar .key { padding: 3px 8px; font-size: 0.9rem; }
       .d-bar .key:hover { border-color: var(--link); }
       .d-bar .key.danger:hover { border-color: var(--red); }
       .d-bar .key.off { opacity: 0.38; cursor: default; }
@@ -1353,7 +1353,7 @@
         // the strip's height does not change as the ruler moves.
         const o = offerFor(p);
         const here = r.kind === 'stmt' && o && offerAt(p, o) === r.n && !S.slip?.offer;
-        const take = o ? `<button class="key offer ${here ? '' : 'away'}" data-take ${here && !S.waiting ? '' : 'disabled'}>${kbd('t')}take Claude’s offer</button>` : '';
+        const take = o ? `<button class="key offer ${here ? '' : 'away'}" data-take title="Take Claude’s offer into a reword, still editable" ${here && !S.waiting ? '' : 'disabled'}>${kbd('t')}take offer</button>` : '';
         return `<div class="d-bar aim"><span class="lab" title="${esc(`on ${all}${on}`)}">on ${all}<b>${esc(on)}</b></span><div class="keys">${LINE_MOVES.map((id) => dMoveKey(p, id)).join('')}${take}</div></div>`;
       }
       // The bench: rulings on the whole piece. After a challenge it holds only the rulings left; to

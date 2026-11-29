@@ -127,8 +127,7 @@ LECTERN  Viva  ✧#NN1 <Fixture theory A>                         piece 3 of 7
    ⚠ stretches <page> (Tenet) <how>       │ │ Claude's words, not yours yet. t take
  ↑↓ or jk slide the ruler · click drops it · 0 or esc lifts it to the whole piece
 ------------------------------------------------------------------------------
- on S2                  [a] ask press  [c] challenge  [w] reword  ·e· correct the evidence
-                        [t] take Claude's offer
+ on S2                  [a] ask press  [c] challenge  [w] reword  ·e· correct the evidence  [t] take offer
  rulings on all of R2   [m] amend  [l] lean  [x] refute  [y] accept  [p] park
                                                        ● Claude is listening
 ```
