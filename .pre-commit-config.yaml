@@ -24,6 +24,13 @@ repos:
         pass_filenames: false
         files: \.(ts|js|mjs|astro)$
 
+      - id: astro-check
+        name: astro check (types)
+        entry: bunx astro check
+        language: system
+        pass_filenames: false
+        files: \.(ts|tsx|js|mjs|astro)$
+
       - id: cspell
         name: cspell (staged)
         entry: bunx cspell --no-progress --no-must-find-files
