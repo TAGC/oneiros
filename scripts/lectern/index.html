@@ -270,7 +270,9 @@
       .replay .row .say { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
       .replay .row button { flex: none; white-space: nowrap; }
       .replay button { background: transparent; color: var(--ink); border: 1px solid var(--line); border-radius: 99px; padding: 1px 10px; font: inherit; }
-      .replay button:hover { border-color: var(--link); }
+      .replay button:hover:not(:disabled) { border-color: var(--link); }
+      .replay button:disabled { color: var(--mute); opacity: 0.6; }
+      .replay button kbd { font-family: var(--mono); font-size: 0.78em; color: var(--mute); margin-left: 2px; }
       .replay .warn { color: var(--red); margin-bottom: 4px; }
       .play { margin-top: 8px; font-size: 0.93rem; }
       .play b { font-family: var(--mono); font-size: 0.75rem; color: var(--mute); letter-spacing: 0.08em; }
@@ -616,8 +618,9 @@
           view: null,
           // reply: the reply slip ({ to }: the Claude entry it answers), open instead of a move's slip.
           reply: null,
-          // Every applied event, in order, as the sitting log keeps it: moves and replies to Claude.
-          events: [],
+          // events: every applied event, in order, as the sitting log keeps it (moves and replies to
+          // Claude): what undo replays. redo: the events undone, the last on top; a new one clears it.
+          events: [], redo: [],
         };
         // What earlier vivas recorded stays recorded; what went stale then waits stale.
         const rec = THEORY.record;
@@ -723,7 +726,7 @@
         S.aim = null;
         S.log.push({ t, piece: p.id, move, words: words || null, confidence: conf || null, ...(aim ? { aim: aim.label } : {}) });
         S.thread.push({ who: 'you', kind: 'move', piece: p.id, move, words, conf, t, aim });
-        const event = { piece: p.id, move, words: words ?? '', conf: conf ?? null, aim: aim ? { ...aim } : null, t, lines: [] };
+        const event = { piece: p.id, move, words: words ?? '', conf: conf ?? null, aim: aim ? { label: aim.label, text: aim.text, ...(aim.line != null ? { line: aim.line } : {}) } : null, t, lines: [] };
         S.events.push(event);
         // The sitting log keeps the raw lines, so a resume rebuilds the same offers.
         const say = (canned) => { event.lines = lines ?? canned; claudeSays(p, t, event.lines); };
@@ -805,7 +808,7 @@
         S.thread.push(pending);
         render();
         if (!live()) {
-          setTimeout(() => { S.thread.pop(); apply(move, words, conf); S.waiting = false; render(); }, 650);
+          setTimeout(() => { S.thread.pop(); S.redo = []; apply(move, words, conf); S.waiting = false; render(); }, 650);
           return;
         }
         const session = S;
@@ -822,7 +825,9 @@
             S.waiting = false;
             if (Array.isArray(d.lines) && d.lines.length) {
               S.thread.splice(S.thread.indexOf(pending), 1);
-              apply(move, words, conf, d.lines);
+              S.redo = [];
+              // The move's time, as the sitting log keeps it, so a replay matches.
+              apply(move, words, conf, d.lines, pending.t);
             } else {
               // No reply: the move is not applied, so it can be sent again.
               pending.kind = 'unsent';
@@ -878,7 +883,7 @@
         S.thread.push(pending);
         render();
         if (!live()) {
-          setTimeout(() => { S.thread.pop(); applyReply(e, to); S.waiting = false; render(); }, 650);
+          setTimeout(() => { S.thread.pop(); S.redo = []; applyReply(e, to); S.waiting = false; render(); }, 650);
           return;
         }
         const session = S;
@@ -889,6 +894,7 @@
             S.waiting = false;
             if (Array.isArray(d.lines) && d.lines.length) {
               S.thread.splice(S.thread.indexOf(pending), 1);
+              S.redo = [];
               applyReply({ ...e, lines: d.lines }, to);
             } else {
               pending.kind = 'unsent';
@@ -898,7 +904,7 @@
             render();
           });
       }
-      // Apply one event of the sitting log: a move, or a reply to Claude. Resume uses it.
+      // Apply one event of the sitting log: a move, or a reply to Claude. Resume, undo and redo use it.
       function replayEntry(e) {
         if (e.move === 'reply') return applyReply(e);
         S.aim = e.aim ?? null;
@@ -1539,10 +1545,12 @@
       const source = () => (param('source') === 'fixtures' ? 'fixtures' : 'github');
       // The source strip: where the theory came from, where its body departs from the format, and a way
       // to start the viva again.
+      const shiftButton = (action, key, glyph, e) =>
+        `<button data-${action} ${e && !S.waiting ? '' : 'disabled '}title="${e ? `${action === 'undo' ? 'Undo' : 'Redo'} ${esc(eventName(e))}` : `Nothing to ${action}`} (${key})">${glyph} ${action} <kbd>${key}</kbd></button>`;
       function sourceBar() {
         const from = THEORY.fixture ? `fixture ${THEORY.ref}` : `issue #${THEORY.number}, from GitHub`;
         return `${THEORY.problems.length ? `<div class="warn">The body departs from the format: ${esc(THEORY.problems.join('; '))}. Pieces may be missing or misread.</div>` : ''}
-          <div class="row"><b>${esc(from)}</b>${((say) => `<span class="say" title="${esc(say)}">${esc(say)}</span>`)(`${live() ? 'Live: Claude replies from headless Claude Code, read-only.' : 'Rehearsal: Claude’s replies are canned placeholders.'} Nothing is posted or recorded. Your word is law on the theory; on the settled design it changes nothing until you ask to record it.`)}<span style="flex:1"></span><button data-restart title="Start the viva again">⟲ restart</button></div>`;
+          <div class="row"><b>${esc(from)}</b>${((say) => `<span class="say" title="${esc(say)}">${esc(say)}</span>`)(`${live() ? 'Live: Claude replies from headless Claude Code, read-only.' : 'Rehearsal: Claude’s replies are canned placeholders.'} Nothing is posted or recorded. Your word is law on the theory; on the settled design it changes nothing until you ask to record it.`)}<span style="flex:1"></span>${shiftButton('undo', 'u', '↶', S.events.at(-1))}${shiftButton('redo', 'U', '↷', S.redo.at(-1))}<button data-restart title="Start the viva again">⟲ restart</button></div>`;
       }
 
       // ---------- Shelf: every theory issue by state. ----------
@@ -1942,12 +1950,18 @@
             render();
           });
       }
-      function resume(moves) {
+      // An event fits where it was made: on the current piece, before the close.
+      const fits = (e) => !S.done && cur()?.id === e.piece;
+      // The viva from the top, with these events applied, as far as they fit.
+      function replay(events) {
         reset();
-        for (const m of moves) {
-          if (S.done || cur()?.id !== m.piece) break;
-          replayEntry(m);
+        for (const e of events) {
+          if (!fits(e)) break;
+          replayEntry(e);
         }
+      }
+      function resume(moves) {
+        replay(moves);
         const n = moves.filter((m) => m.move !== 'reply').length, r = moves.length - n;
         const count = `${n} ${n === 1 ? 'move' : 'moves'}${r ? `, ${r} ${r === 1 ? 'reply' : 'replies'} to Claude` : ''}`;
         // The page's own note, not Claude's: there is nothing in it to reply to.
@@ -1957,6 +1971,53 @@
       const postRestart = (ref) =>
         fetch(`api/viva/${encodeURIComponent(ref)}/restart`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' })
           .then((r) => r.json()).catch((e) => ({ error: e.message }));
+      const postViva = (ref, action, body = {}) =>
+        fetch(`api/viva/${encodeURIComponent(ref)}/${action}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+          .then((r) => r.json()).catch((e) => ({ error: e.message }));
+      // What an event is, in a few words: "amend on H2".
+      const eventName = (e) => `${e.move === 'reply' ? 'reply to Claude' : MOVES.find((x) => x.id === e.move)?.label ?? e.move} on ${e.piece}`;
+      // Undo takes the last event off and replays the rest; redo puts it back with Claude's stored
+      // reply, asking Claude nothing. Live, the server's sitting log changes first, and only then the page.
+      function undo() {
+        if (S.waiting) return flash('Wait for Claude first.');
+        const e = S.events.at(-1);
+        if (!e) return flash('Nothing to undo.');
+        shift('undo', e, () => {
+          const redo = [...S.redo, e];
+          replay(S.events.slice(0, -1));
+          // Back where the move was made: its piece, its aim, no slip open.
+          if (!S.done && e.move !== 'reply') S.aim = e.aim ?? null;
+          S.redo = redo;
+          return `Undid: ${eventName(e)}.`;
+        });
+      }
+      function redo() {
+        if (S.waiting) return flash('Wait for Claude first.');
+        const e = S.redo.at(-1);
+        if (!e) return flash('Nothing to redo.');
+        shift('redo', e, () => {
+          const redo = S.redo.slice(0, -1);
+          replay([...S.events, e]);
+          S.redo = redo;
+          return `Redid: ${eventName(e)}.`;
+        });
+      }
+      // Undo or redo: canned, at once; live, once the server says it is done. A note in the exchange
+      // says what changed, or why nothing did.
+      function shift(action, e, change) {
+        const note = (lines, kind = 'reply') => S.thread.push({ who: 'claude', kind, piece: S.done ? null : cur()?.id ?? null, t: now(), lines });
+        if (!live()) { note([change()]); return render(); }
+        const session = S;
+        S.waiting = true;
+        render();
+        return postViva(THEORY.ref, action, action === 'redo' ? { entry: e } : {}).then((d) => {
+          if (S !== session) return;
+          S.waiting = false;
+          if (action === 'undo' ? d.undone : d.ok) note([change()]);
+          else note([`Could not ${action} ${eventName(e)}: ${String(d.error ?? 'no reply').replace(/\.$/, '')}.`, 'Nothing changed.'], 'error');
+          render();
+        });
+      }
       // ?issue=<ref> opens a viva; without it, the Shelf. Leaving mid-move needs no restart: whichever
       // viva opens next resumes from its sitting log or restarts its own conversation first (loadIssue).
       function go(ref) {
@@ -2047,11 +2108,13 @@
       });
 
       document.addEventListener('click', (e) => {
-        const t = e.target.closest('[data-restart],[data-round],[data-shelf],[data-viva],[data-reload],[data-view],[data-back]');
+        const t = e.target.closest('[data-restart],[data-undo],[data-redo],[data-round],[data-shelf],[data-viva],[data-reload],[data-view],[data-back]');
         if (!t) return;
         if (t.dataset.view) viewPiece(Number(t.dataset.view));
         else if (t.hasAttribute('data-back')) viewPiece(null);
         else if (t.hasAttribute('data-restart')) restart();
+        else if (t.hasAttribute('data-undo')) undo();
+        else if (t.hasAttribute('data-redo')) redo();
         else if (t.hasAttribute('data-shelf') || t.hasAttribute('data-reload')) go(null);
         else if (t.dataset.viva) go(t.dataset.viva);
         else if (t.hasAttribute('data-round')) { S.afterRound = !S.afterRound; render(); }
@@ -2060,8 +2123,18 @@
       // the move keys, the ruler (↑ ↓, j k, 0) and Esc, which backs out one level. A key with Cmd, Ctrl
       // or Alt is the browser's.
       function onKey(e) {
-        if (!THEORY || !param('issue') || e.metaKey || e.ctrlKey || e.altKey) return;
+        if (!THEORY || !param('issue') || e.altKey) return;
         const k = e.key;
+        // Undo and redo, anywhere outside a text field, at the close too: u and U, or Cmd/Ctrl+Z and
+        // Cmd/Ctrl+Shift+Z. In a text field those keys are the field's own. The hollow-words warning
+        // holds the keys.
+        const mod = e.metaKey || e.ctrlKey;
+        const inText = e.target.closest?.('input, textarea, [contenteditable]');
+        if (!inText && !S.warn && (mod ? k.toLowerCase() === 'z' : k === 'u' || k === 'U')) {
+          e.preventDefault();
+          return (mod ? e.shiftKey : k === 'U') ? redo() : undo();
+        }
+        if (mod) return;
         const chip = e.target.closest?.('[data-view]');
         if (chip && (k === 'Enter' || k === ' ')) { e.preventDefault(); return viewPiece(Number(chip.dataset.view)); }
         if (S.view !== null) {
