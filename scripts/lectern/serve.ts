@@ -24,6 +24,7 @@
 // comments), its body taken from the .md named by "bodyFrom".
 import { appendFile, mkdir, rm, writeFile } from 'node:fs/promises';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { getQuestions } from '../../src/lib/questions';
 import { linkWiki } from './links';
 import { readFixture, readIssue } from './pieces';
 import { readSky } from './sky';
@@ -516,6 +517,25 @@ function refused(req: Request, port: number) {
   return null;
 }
 
+/** A question issue in English, for the card a link to it shows on hover; theory issues are not questions. */
+function questionCard(n: number) {
+  const q = getQuestions().get(n);
+  if (!q) throw new Error(`#${n} is not a question in the cache`);
+  const lines = (text?: string) =>
+    (text ?? '')
+      .split('\n')
+      .filter((l) => l.trim())
+      .map(linkWiki);
+  return {
+    number: q.number,
+    kind: q.kind,
+    status: q.status,
+    title: q.title.en ?? '',
+    text: lines(q.text.en),
+    answer: lines(q.answer?.en),
+  };
+}
+
 const server = Bun.serve({
   hostname: '127.0.0.1',
   port: Number(process.env.PORT ?? 4400),
@@ -542,6 +562,8 @@ const server = Bun.serve({
         return json(await theories(url.searchParams.get('source')));
       }
       if (url.pathname === '/api/sky') return json(readSky());
+      const asked = url.pathname.match(/^\/api\/question\/(\d+)$/)?.[1];
+      if (asked) return json(questionCard(Number(asked)));
     } catch (e) {
       return json({ error: (e as Error).message }, 404);
     }

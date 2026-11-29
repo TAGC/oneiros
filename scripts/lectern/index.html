@@ -221,6 +221,10 @@
       .ln .wd { font-style: italic; color: var(--mute); }
       a.iss { color: var(--link); text-decoration: none; }
       a.iss:hover { text-decoration: underline; }
+      .qcard { position: fixed; z-index: 50; max-width: 420px; background: var(--page); border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; box-shadow: 0 8px 24px #0006; font-size: 0.92rem; line-height: 1.45; pointer-events: none; }
+      .qcard .qk { font-family: var(--mono); font-size: 0.7rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--mute); }
+      .qcard .qt { font-family: var(--serif); font-size: 1.05rem; font-weight: 600; margin: 3px 0 6px; }
+      .qcard .qa { margin-top: 8px; padding-top: 6px; border-top: 1px solid var(--line); }
       .ln .q { font-family: var(--serif); font-size: 1.05em; }
       .ln .ref { font-family: var(--mono); font-size: 0.8em; color: var(--link); margin-right: 6px; }
       .pick { margin-top: 10px; padding: 8px 12px; border-radius: var(--radius); background: var(--soft); border-left: 3px solid var(--link); }
@@ -919,6 +923,38 @@
       const ISSUES = 'https://github.com/TAGC/oneiros/issues/';
       const refs = (h) => h.replace(/(^|[^\w/&#])(✧?#(\d+))\b/g, (all, pre, text, n) => `${pre}<a class="iss" href="${ISSUES}${n}" target="_blank" rel="noopener">${text}</a>`);
       const escRefs = (s) => refs(esc(s));
+      // Hovering or focusing an issue link shows the question it names, in English, from the server's
+      // question cache. A theory issue or anything else that is not a question shows no card.
+      const QUESTIONS = new Map();
+      const STATUS_WORD = { open: 'open', decided: 'decided', 'ruled-out': 'ruled out', undermined: 'undermined', duplicate: 'duplicate' };
+      function questionCard(q) {
+        return `<div class="qk">${q.kind === 'conflict' ? 'Conflict' : 'Question'} #${q.number} · ${STATUS_WORD[q.status] ?? esc(q.status)}</div>
+          <div class="qt">${esc(q.title)}</div>${q.text.map((l) => `<div>${md(l)}</div>`).join('')}
+          ${q.answer.length ? `<div class="qa"><span class="qk">Answer</span>${q.answer.map((l) => `<div>${md(l)}</div>`).join('')}</div>` : ''}`;
+      }
+      async function showQuestion(a) {
+        const n = a.href.match(/\/issues\/(\d+)$/)?.[1];
+        if (!n || typeof fetch !== 'function') return;
+        if (!QUESTIONS.has(n)) QUESTIONS.set(n, fetch(`api/question/${n}`).then((r) => (r.ok ? r.json() : null)).catch(() => null));
+        const q = await QUESTIONS.get(n);
+        if (!q || !a.matches(':hover, :focus')) return;
+        hideQuestion();
+        const card = document.createElement('div');
+        card.className = 'qcard';
+        card.innerHTML = questionCard(q);
+        document.body.append(card);
+        qcard = card;
+        const r = a.getBoundingClientRect();
+        const w = card.offsetWidth, h = card.offsetHeight;
+        card.style.left = `${Math.max(8, Math.min(r.left, innerWidth - w - 8))}px`;
+        card.style.top = `${r.bottom + 6 + h > innerHeight ? Math.max(8, r.top - h - 6) : r.bottom + 6}px`;
+      }
+      let qcard = null;
+      const hideQuestion = () => { qcard?.remove(); qcard = null; };
+      for (const [on, off] of [['mouseover', 'mouseout'], ['focusin', 'focusout']]) {
+        document.addEventListener(on, (e) => { const a = e.target.closest?.('a.iss'); if (a) showQuestion(a); });
+        document.addEventListener(off, (e) => { if (e.target.closest?.('a.iss')) hideQuestion(); });
+      }
       const md = (s) => refs(esc(s))
         // A quote of a sentence or more is a cited passage: a block on its own lines, as in a chat
         // app's quote. A word or a phrase stays inline, in curly marks.
@@ -2014,6 +2050,7 @@
       }
 
       function render() {
+        hideQuestion();
         if (!param('issue')) {
           document.getElementById('app').innerHTML = shelfView();
           setUpSky();

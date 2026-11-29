@@ -2190,6 +2190,27 @@ describe('the server', () => {
     expect((await fetch(`${base}/api/viva/Bad%20Ref/log`)).status).toBe(400);
   });
 
+  test('a question issue is served in English for its hover card; anything else is not', async () => {
+    const get = (n: number) =>
+      fetch(`${base}/api/question/${n}`).then(async (r) => ({
+        status: r.status,
+        ...(await r.json()),
+      }));
+    expect((await get(99999)).status).toBe(404);
+    // The cache is pulled, not committed: check its shape only where it is.
+    const n = existsSync('.questions/71.md') ? 71 : null;
+    if (n) {
+      const card = await get(n);
+      expect(q).toMatchObject({
+        status: expect.any(String),
+        number: 71,
+        kind: 'open',
+        title: 'What lowers a mood, apart from spending?',
+      });
+      expect(card.text.join(' ')).toContain('apart from spending');
+    }
+  });
+
   test("a reply to Claude: its prompt quotes the answer, and the log keeps the answer's time", async () => {
     const log = () => fetch(`${base}/api/viva/example/log`).then((r) => r.json());
     const args = (): string[] => JSON.parse(readFileSync(argsFile, 'utf8'));
