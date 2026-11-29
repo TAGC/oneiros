@@ -334,6 +334,27 @@ describe('the issue, read by the server', () => {
     expect(by('A2').objections).toBeUndefined();
   });
 
+  test("an issue named in a piece or in Claude's lines links to it on GitHub", () => {
+    api.load(issue);
+    for (let i = 0; i < 6 && api.S.pieces[api.S.cur].id !== 'A2'; i++) api.act('park');
+    expect(api.S.pieces[api.S.cur].id).toBe('A2');
+    const h = check();
+    expect(h).toContain(
+      'closed <a class="iss" href="https://github.com/TAGC/oneiros/issues/153" target="_blank" rel="noopener">#153</a>',
+    );
+    api.S.thread.push({
+      who: 'claude',
+      piece: 'A2',
+      kind: 'answer',
+      t: '10:00',
+      lines: ['✔ This answers part of #71, and ✧#189 too; not issue-7 or a/#8.'],
+    });
+    const t = check();
+    expect(t).toContain('part of <a class="iss" href="https://github.com/TAGC/oneiros/issues/71"');
+    expect(t).toContain('>✧#189</a>');
+    expect(t).not.toMatch(/issues\/(7|8)"/);
+  });
+
   test('two open objections against one piece: both kept, both drawn', () => {
     const t = theoryWith(
       '- ⚔ **Against R2: a second cost.** *(Occam)* MOCK. Another proof.\n  - *Author, rebutted:* MOCK. No.',

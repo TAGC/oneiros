@@ -219,6 +219,8 @@
       .ln { display: grid; grid-template-columns: 1.6em 6.2em 1fr; gap: 4px; padding: 2px 0; align-items: baseline; }
       .ln .mk { text-align: center; }
       .ln .wd { font-style: italic; color: var(--mute); }
+      a.iss { color: var(--link); text-decoration: none; }
+      a.iss:hover { text-decoration: underline; }
       .ln .q { font-family: var(--serif); font-size: 1.05em; }
       .ln .ref { font-family: var(--mono); font-size: 0.8em; color: var(--link); margin-right: 6px; }
       .pick { margin-top: 10px; padding: 8px 12px; border-radius: var(--radius); background: var(--soft); border-left: 3px solid var(--link); }
@@ -913,7 +915,11 @@
       // to the hosted wiki (the server makes them from wiki links and page paths), `code`, **bold**
       // and *italic*. Other links stay text.
       const WIKI = 'https://tagc.github.io/oneiros/';
-      const md = (s) => esc(s)
+      // An issue named as #71 or ✧#189, in a piece or Claude's lines, links to it on GitHub.
+      const ISSUES = 'https://github.com/TAGC/oneiros/issues/';
+      const refs = (h) => h.replace(/(^|[^\w/&#])(✧?#(\d+))\b/g, (all, pre, text, n) => `${pre}<a class="iss" href="${ISSUES}${n}" target="_blank" rel="noopener">${text}</a>`);
+      const escRefs = (s) => refs(esc(s));
+      const md = (s) => refs(esc(s))
         // A quote of a sentence or more is a cited passage: a block on its own lines, as in a chat
         // app's quote. A word or a phrase stays inline, in curly marks.
         .replace(/(?:&quot;|“)(.+?)(?:&quot;|”)([.,;?!]?)/g, (all, text, stop) =>
@@ -927,7 +933,7 @@
         .replace(/(<a [^>]*>[^<]+<\/a>|[A-Z][\w'’ -]*?) \(([A-Z][a-z]+)\):\s*<blockquote class="bq">([\s\S]*?)<\/blockquote>/g,
           (all, page, status, text) => `<blockquote class="bq">${text}<span class="src">${page} (${status})</span></blockquote>`);
       const WORD = { from: 'from', stretches: 'stretches', needs: 'needs', overturns: 'overturns', open: 'not said', attack: 'attack' };
-      const lineHtml = (l) => `<div class="ln"><span class="mk">${MARK[l.word]}</span><span class="wd">${WORD[l.word]}</span><span>${l.ref ? `<span class="ref">${esc(l.ref)}</span>` : ''}<span class="q">${esc(l.text)}</span></span></div>`;
+      const lineHtml = (l) => `<div class="ln"><span class="mk">${MARK[l.word]}</span><span class="wd">${WORD[l.word]}</span><span>${l.ref ? `<span class="ref">${escRefs(l.ref)}</span>` : ''}<span class="q">${escRefs(l.text)}</span></span></div>`;
       function sortedLines(p) {
         const order = { from: 0, stretches: 1, needs: 2, overturns: 3, attack: 4, open: 5 };
         return [...p.lines].sort((a, b) => order[a.word] - order[b.word]);
@@ -1114,7 +1120,7 @@
         const was = (p.reworded ?? []).findLast((r) => r.to.includes(t));
         return was ? ` <span class="d-rw" title="${esc(`Was: ${was.from}`)}">reworded</span>` : '';
       }
-      const attackHtml = (o) => `<div class="d-attack">⚔ <b>attack</b> <span class="mute">(${esc(o.who)})</span> ${esc(o.text)}<br><span class="mute">Author: ${esc(o.answer)}.</span></div>`;
+      const attackHtml = (o) => `<div class="d-attack">⚔ <b>attack</b> <span class="mute">(${esc(o.who)})</span> ${escRefs(o.text)}<br><span class="mute">Author: ${esc(o.answer)}.</span></div>`;
       // Rulings are on the whole piece: they carry no aim.
       const RULINGS = ['amend', 'lean', 'refute', 'accept', 'park', 'stand'];
       function dEntry(e) {
@@ -1401,7 +1407,7 @@
           if (aimed && slip === 'reword') return dDiff(p, r);
           const body = r.kind === 'title'
             ? `<div class="d-kicker">${KIND_LABEL[p.kind]} · ${esc(p.id)} · piece ${(ro ? ro.i : S.cur) + 1} of ${S.pieces.length}${ro ? ' · read only' : ''}${aimed ? ' <span class="d-whole">· the whole piece</span>' : ''}</div>${p.title ? `<h2>${esc(p.title)}</h2>` : ''}`
-            : r.kind === 'stmt' ? `<div class="d-st"><span class="d-n">S${r.n}</span><span>${esc(r.text)}${rewordedTag(p, r.text)}</span></div>` : lineHtml(r.l);
+            : r.kind === 'stmt' ? `<div class="d-st"><span class="d-n">S${r.n}</span><span>${escRefs(r.text)}${rewordedTag(p, r.text)}</span></div>` : lineHtml(r.l);
           const cls = [`d-line k-${r.kind}`, ro && 'ro', aimed && 'aimed', aimed && slip === 'correct' && 'struck', aimed && S.arm && 'armed'].filter(Boolean).join(' ');
           return `<div class="${cls}"${ro ? '' : ` data-stop="${r.key}"`}>${body}</div>${aimed && slip && r.kind !== 'title' ? slipRow(r) : ''}`;
         };
@@ -1410,7 +1416,7 @@
         const ev = all.filter((r) => r.kind === 'ev').map(line).join('');
         const knocked = (p.knocked ?? []).length ? `<div class="d-hint">Knocked out by your correction:</div>${knockedHtml(p)}` : '';
         const extra = knocked + (p.objections ?? []).map(attackHtml).join('')
-          + (p.note ? `<div class="mute" style="font-size:.9rem;margin-top:6px">${esc(p.note)}</div>` : '')
+          + (p.note ? `<div class="mute" style="font-size:.9rem;margin-top:6px">${escRefs(p.note)}</div>` : '')
           + (p.play ? `<div class="play"><b>IN PLAY</b> ${esc(p.play)}</div>` : '');
         const help = `${kbd('↑')}${kbd('↓')} or ${kbd('j')}${kbd('k')} slide the ruler · click drops it${whole ? '' : ` · ${kbd('0')} or ${kbd('esc')} lifts it to the whole piece`}`;
         return `<div class="d-sheet" id="sheet">${ribbon}
@@ -1489,6 +1495,7 @@
       }
       // Clicks on the desk: a stop drops the ruler there, a key makes its move, an offer card takes the offer.
       function deskClick(e) {
+        if (e.target.closest('a[href]')) return;
         if (!THEORY || !param('issue') || !S || S.done || S.view !== null || S.waiting) return;
         const t = e.target.closest('[data-move],[data-take],[data-offer],[data-conf],[data-seal],[data-esc],[data-pit],[data-reply],[data-stop]');
         if (!t) return;
