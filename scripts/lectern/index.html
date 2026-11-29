@@ -320,6 +320,7 @@
       .d-chip.viewing { outline: 2px solid var(--link); outline-offset: 1px; }
       .d-past { background: color-mix(in srgb, var(--link) 12%, transparent); border: 1px solid var(--link); padding: 5px 6px 5px 14px; border-radius: var(--radius); display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; font-size: 0.92rem; }
       .d-past button { margin-left: auto; border: 1px solid var(--link); background: var(--page); border-radius: 99px; padding: 3px 12px; }
+      .d-rw { font: 0.68rem var(--mono); color: var(--link); border: 1px solid var(--link); border-radius: 6px; padding: 0 5px; margin-left: 6px; vertical-align: 0.15em; cursor: help; }
       .d-stmt.ro, .d-stmt.ro:hover { cursor: text; background: transparent; }
       .d-chip .nd { color: var(--mute); font-size: 0.72rem; margin-left: 4px; }
       .d-main { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 12px; align-items: start; }
@@ -426,6 +427,7 @@
         { id: 'ask', key: 'a', label: 'ask', words: true },
         { id: 'challenge', key: 'c', label: 'challenge', words: true },
         { id: 'correct', key: 'e', label: 'correct the evidence', words: true },
+        { id: 'reword', key: 'w', label: 'reword', words: true },
         { id: 'amend', key: 'm', label: 'amend', words: true },
         { id: 'lean', key: 'l', label: 'lean', words: true },
         { id: 'refute', key: 'x', label: 'refute', words: true, danger: true },
@@ -565,6 +567,15 @@
         if (S.challenged === p.id) return ['amend', 'refute', 'correct', 'stand'].filter((m) => !(stale && m === 'amend'));
         return MOVES.filter((m) => m.id !== 'stand' && !(stale && m.id === 'amend')).map((m) => m.id);
       }
+      // The fix moves act on one thing: reword on a statement (or the only one), correct on an
+      // evidence line. After a challenge, correct is a ruling on the whole piece and needs no aim.
+      const stmtAim = () => (S.aim && S.aim.line == null ? Number(/^Statement (\d+)$/.exec(S.aim.label)?.[1]) || null : null);
+      function fixReady(p, id) {
+        if (id === 'reword') return statements(p).length === 1 || stmtAim() !== null;
+        if (id === 'correct') return S.challenged === p.id || S.aim?.line != null;
+        return true;
+      }
+      const FIX_HINT = { reword: 'Aim at a statement first.', correct: 'Aim at an evidence line first.' };
       const canAccept = (p) => p.status !== 'stale' && allowed(p).includes('accept');
       const says = (p) => p.says;
       const now = () => new Date().toTimeString().slice(0, 5);
@@ -602,6 +613,18 @@
           const gone = aim?.line != null ? [p.lines[aim.line]].filter(Boolean) : [];
           if (gone.length) { p.lines = p.lines.filter((l) => !gone.includes(l)); p.knocked = [...(p.knocked ?? []), ...gone]; }
           say([gone.length ? `Knocks out: ${MARK[gone[0].word]} ${gone[0].word} ${gone[0].ref}.` : 'Nothing knocked out: aim at a source line to knock it out.', 'Left of the piece: the other source lines.', 'A changed rule is a decision to land. Record it? Say so in chat.']);
+        } else if (move === 'reword') {
+          // The designer's words take the statement's place. The claim is meant to stay the same:
+          // Claude checks it does. Nothing goes stale, and the piece stays for its ruling.
+          const sts = statements(p);
+          const n = sts.length === 1 ? 1 : Number(/^Statement (\d+)$/.exec(aim?.label ?? '')?.[1]);
+          const to = words.trim();
+          if (n >= 1 && n <= sts.length && to) {
+            p.reworded = [...(p.reworded ?? []), { from: sts[n - 1], to }];
+            sts[n - 1] = to;
+            p.says = sts.join(' ');
+          }
+          say(['✔ The claim reads the same (canned).', `Reworded: “${to}”`, 'Your move on the piece.']);
         } else if (move === 'amend') {
           p.status = 'amended'; p.ruling = words; p.reading = '<Claude’s reading, at most two lines>';
           const st = dependents(p.id).filter((id) => P(id).status === 'todo');
@@ -640,6 +663,7 @@
         if (move === 'accept' && !canAccept(p)) return;
         const m = MOVES.find((x) => x.id === move);
         if (m.words && move !== 'lean' && !words.trim()) { flash('Type your words first.'); return; }
+        if (!fixReady(p, move)) { flash(FIX_HINT[move]); return; }
         if (RULINGS.includes(move)) S.aim = null;
         S.waiting = true; S.move = null;
         const pending = { who: 'you', kind: 'pending', piece: p.id, move, words, conf, t: now(), aim: S.aim };
@@ -728,7 +752,7 @@
       // readings kept apart; then what the body update would tick, strike and mark.
       function vivaComment() {
         const name = (p) => (p.kind === 'reading' ? `**${p.id}. ${p.title}.**` : p.kind === 'answer' ? `**${p.id}**` : `**${p.id}.**`);
-        const PHRASE = { ask: 'asked', challenge: 'challenged', stand: 'let stand after Claude’s rebuttal', correct: 'corrected the evidence', amend: 'amended', lean: 'leaned', refute: 'refuted', park: 'parked' };
+        const PHRASE = { ask: 'asked', challenge: 'challenged', stand: 'let stand after Claude’s rebuttal', correct: 'corrected the evidence', reword: 'reworded', amend: 'amended', lean: 'leaned', refute: 'refuted', park: 'parked' };
         const moves = (p) => {
           const out = [];
           for (const e of S.log.filter((x) => x.piece === p.id)) {
@@ -746,15 +770,17 @@
           return t[0].toUpperCase() + t.slice(1) + '.';
         };
         // Every time the designer's words ruled on the theory or corrected its evidence, in order.
-        const rulings = S.log.filter((e) => e.words && ['challenge', 'correct', 'amend', 'lean', 'refute'].includes(e.move)).flatMap((e) => {
+        const rulings = S.log.filter((e) => e.words && ['challenge', 'correct', 'reword', 'amend', 'lean', 'refute'].includes(e.move)).flatMap((e) => {
           const p = P(e.piece);
           const reading = p.reading && e.words === p.ruling ? ['', `Claude’s reading: ${p.reading}`] : [];
-          return ['', `${name(p)} ${PHRASE[e.move]}:`, '', `> ${e.words}`, ...reading];
+          const what = e.move === 'reword' && e.aim ? ` ${e.aim.toLowerCase()}` : '';
+          return ['', `${name(p)} ${PHRASE[e.move]}${what}:`, '', `> ${e.words}`, ...reading];
         });
         const stale = S.pieces.filter((p) => p.wasStale && !['refuted', 'moot'].includes(p.status)).map((p) => p.id);
         const tick = S.pieces.filter((p) => ['reading', 'answer'].includes(p.kind) && p.status === 'accepted').map((p) => p.id);
         const strike = S.pieces.filter((p) => p.status === 'refuted').map((p) => p.id);
         const amended = S.pieces.filter((p) => p.status === 'amended').map((p) => p.id);
+        const reworded = S.pieces.filter((p) => p.reworded?.length && !['refuted', 'moot'].includes(p.status)).map((p) => p.id);
         return [
           `**Viva, ${new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}.** The designer examined this ${THEORY.map ? 'map' : 'theory'} one piece at a time. Nothing here is landed.`,
           '', '## Pieces', '',
@@ -765,6 +791,7 @@
           `- Tick: ${tick.length ? tick.join(', ') : 'nothing'}.`,
           `- Strike through, not deleted: ${strike.length ? strike.join(', ') : 'nothing'}.`,
           `- Mark "Amended by the designer": ${amended.length ? amended.join(', ') : 'nothing'}.`,
+          `- Put in the designer's wording, marked "Reworded by the designer": ${reworded.length ? reworded.join(', ') : 'nothing'}.`,
         ].join('\n');
       }
       function closeView() {
@@ -894,15 +921,18 @@
       }
       function dStatements(p, ro = false) {
         const sts = statements(p);
-        if (ro) return sts.length === 1 ? `<p class="d-one">${esc(sts[0])}</p>` : sts.map((t, i) => `<div class="d-stmt ro"><span class="n">${i + 1}</span><span>${esc(t)}</span></div>`).join('');
+        // A statement in the designer's wording says so; its old wording is the tooltip.
+        const was = (t) => (p.reworded ?? []).findLast((r) => r.to.includes(t));
+        const tag = (t) => (was(t) ? ` <span class="d-rw" title="${esc(`Was: ${was(t).from}`)}">reworded</span>` : '');
+        if (ro) return sts.length === 1 ? `<p class="d-one">${esc(sts[0])}${tag(sts[0])}</p>` : sts.map((t, i) => `<div class="d-stmt ro"><span class="n">${i + 1}</span><span>${esc(t)}${tag(t)}</span></div>`).join('');
         const list = sts.map((t, i) => {
           const label = `Statement ${i + 1}`;
-          return `<button class="d-stmt ${aimIs(label) ? 'aimed' : ''}" data-aim="${esc(label)}" data-aimtext="${esc(t)}"><span class="n">${i + 1}</span><span>${esc(t)}</span></button>`;
+          return `<button class="d-stmt ${aimIs(label) ? 'aimed' : ''}" data-aim="${esc(label)}" data-aimtext="${esc(t)}"><span class="n">${i + 1}</span><span>${esc(t)}${tag(t)}</span></button>`;
         }).join('');
         let h = '';
         if (p.status === 'stale') h += `<div class="stale-banner">◌ Stale. A move changed what this rests on; no examiner has seen it since. Accept is closed until one more defence round on the changed parts, then a second viva.</div>`;
         // One statement: nothing to aim between, so no hint and no number; a move goes at the whole piece.
-        if (sts.length === 1) return h + `<p class="d-one">${esc(sts[0])}</p>`;
+        if (sts.length === 1) return h + `<p class="d-one">${esc(sts[0])}${tag(sts[0])}</p>`;
         return h + `<p class="d-hint">Click a statement to aim your next move at it. Optional: your words are kept bare either way.</p>${list}`;
       }
       function dEvidence(p, ro = false) {
@@ -923,7 +953,7 @@
       }
       function dKey(p, id) {
         const m = MOVES.find((x) => x.id === id);
-        const dis = (id === 'accept' && !canAccept(p)) || S.waiting;
+        const dis = (id === 'accept' && !canAccept(p)) || !fixReady(p, id) || S.waiting;
         const label = m.label;
         const g = D_GAME[id] ? `<span class="g">${D_GAME[id]}</span>` : '';
         return `<button class="key ${m.danger ? 'danger' : ''} ${S.move === id ? 'sel' : ''}" data-move="${id}" ${dis ? 'disabled' : ''}><kbd>${m.key}</kbd>${label}${g}${id === 'accept' && p.status === 'stale' ? ' ⊘ stale' : ''}</button>`;
@@ -933,13 +963,16 @@
           return `<div class="d-ruling"><div style="margin-bottom:6px">Claude has replied once and will not argue again. <b>Your ruling:</b></div><div class="d-group">${['amend', 'refute', 'correct', 'stand'].map((id) => dKey(p, id)).join('')}</div></div>`;
         }
         // Each row says what its moves act on: examining takes the aimed statement or line, if any;
-        // a ruling is always on the whole piece.
+        // a fix needs one (reword a statement, correct an evidence line); a ruling is always on the
+        // whole piece.
         const about = S.aim
           ? `<span class="d-aimchip"><span><b>${esc(S.aim.label)}</b>: ${esc(S.aim.text)}</span><button data-unaim title="Clear the aim">×</button></span>`
           : `<span class="d-on">all of ${esc(p.id)} <span class="mute">· click a statement or line to aim at it</span></span>`;
         return `<div class="d-moves">
           <div class="d-row"><span class="lab">EXAMINE</span><span class="d-to">▸ ${about}</span>
-            <div class="d-group">${['ask', 'challenge', 'correct'].map((id) => dKey(p, id)).join('')}</div></div>
+            <div class="d-group">${['ask', 'challenge'].map((id) => dKey(p, id)).join('')}</div></div>
+          <div class="d-row"><span class="lab">FIX</span><span class="d-to">▸ ${S.aim ? about : `<span class="d-on">aim at a statement or an evidence line</span>`}</span>
+            <div class="d-group">${['reword', 'correct'].filter((id) => allowed(p).includes(id)).map((id) => dKey(p, id)).join('')}</div></div>
           <div class="d-row"><span class="lab">RULE</span><span class="d-to">▸ <span class="d-on">all of ${esc(p.id)}</span></span>
             <div class="d-group">${['amend', 'lean', 'refute', 'accept', 'park'].filter((id) => id === 'accept' || allowed(p).includes(id)).map((id) => dKey(p, id)).join('')}</div></div></div>`;
       }
@@ -1546,7 +1579,10 @@
         if (RULINGS.includes(id)) S.aim = null;
         if (id === 'accept') return openAcceptD();
         if (id === 'park' || id === 'stand') return act(id);
+        if (!fixReady(p, id)) return flash(FIX_HINT[id]);
         S.move = id; render();
+        const ta = document.getElementById('words');
+        if (id === 'reword' && ta && !ta.value) ta.value = statements(p)[(stmtAim() ?? 1) - 1] ?? '';
       }
       function send() {
         if (!S.move) return;

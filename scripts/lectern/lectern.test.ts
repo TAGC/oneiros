@@ -443,6 +443,44 @@ describe('the viva', () => {
     check();
   });
 
+  test("reword: one statement in the designer's words, and the piece stays for its ruling", () => {
+    play(5);
+    expect(api.S.pieces[api.S.cur].id).toBe('R1');
+    const before = q('R1').says;
+    const status = q('R1').status;
+    const desk = check();
+    expect(desk).toContain('>FIX<');
+    expect(desk).toMatch(/data-move="reword" disabled/);
+    // Unaimed, or aimed at an evidence line, a reword is refused.
+    const n = api.S.log.length;
+    api.act('reword', 'Anything.');
+    api.S.aim = { label: 'line', text: 'x', line: 0 };
+    api.act('reword', 'Anything.');
+    expect(api.S.log.length).toBe(n);
+    // Aimed at the second statement: only that one changes.
+    api.S.aim = { label: 'Statement 2', text: 'x' };
+    api.act('reword', 'Force landing past it joins the mood as Calm.');
+    expect(api.S.pieces[api.S.cur].id).toBe('R1');
+    expect(q('R1').status).toBe(status);
+    expect(q('R1').says).toBe(
+      'Mood capacity caps a lobe only. Force landing past it joins the mood as Calm.',
+    );
+    const after = check();
+    expect(after).toContain('reworded</span>');
+    expect(after).toContain(`Was: ${before.split('only. ')[1]}`);
+    const record = api.vivaComment();
+    expect(record).toContain('**R1.** reworded statement 2:');
+    expect(record).toContain('marked "Reworded by the designer": R1.');
+  });
+
+  test('reword on a piece of one statement needs no aim', () => {
+    api.load(issue);
+    api.act('reword', 'A lobe of the mood is an amount of force, capped by mood capacity.');
+    expect(api.S.pieces[api.S.cur].id).toBe('H1');
+    expect(q('H1').says).toBe('A lobe of the mood is an amount of force, capped by mood capacity.');
+    expect(check()).toMatch(/data-move="reword"(?! disabled)/);
+  });
+
   test('a past piece opens from the track to read, and goes back', () => {
     play(3);
     expect(api.S.pieces[api.S.cur].id).toBe('H2');
