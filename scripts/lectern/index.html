@@ -155,7 +155,10 @@
         .shelf.cols { flex: 1; min-height: 0; width: 100%; padding-bottom: 18px; display: flex; flex-direction: column; box-sizing: border-box; }
         .shelf.cols .sh-cols { flex: 1; min-height: 0; grid-template-rows: minmax(0, 1fr); }
         .sh-cols .sh-list { height: 100%; overflow-y: auto; overscroll-behavior: contain; padding-right: 8px; }
-        .sh-cols .sh-sky > svg { max-height: calc(100dvh - 150px); }
+        /* The sky fills its column's height; the sky beyond the view's box shows round it. */
+        .sh-cols .sh-skycol { position: static; height: 100%; display: flex; flex-direction: column; }
+        .sh-cols .sh-sky { flex: 1; min-height: 0; }
+        .sh-cols .sh-sky > svg { height: 100%; max-height: none; }
       }
       .sh-sky text.sh-name, .sh-sky text.sh-sub, .sh-sky .sh-link text, .sh-sky text.sh-row { font-family: var(--sans); }
       .sh-ast { --ast: #c3c6e8; }
