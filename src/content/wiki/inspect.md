@@ -27,6 +27,6 @@ Some beliefs and memories also make you better at inspecting certain kinds of th
 
 ## Beads and features
 
-The vision says a dealer may pass off a worn [[bead]] as fresh, and Inspect shows its true condition. The designer has not confirmed this (see [[Economy]]).
+The vision says a dealer may pass off a worn [[bead]] as fresh, and Inspect shows its true condition. This is still open (see [[Economy]]).
 
 In the [[Temenos]], inspecting a feature describes how it behaves (see [[Quality styles]]).

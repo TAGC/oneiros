@@ -11,7 +11,7 @@ A theory is a suggestion in every state. It becomes design only when the designe
 ## The thing itself
 
 - **Theory:** a short proposal that explains several open questions and conflicts at once from the settled design. It may add a new mechanic only when that makes the design simpler.
-- **New rule:** a rule the theory adds, numbered R1, R2 and so on. Each is a cost.
+- **New rule:** a rule the theory adds, numbered R1, R2 and so on. Each is a cost. Each part the designer could accept or strike on its own has its own number.
 - **New term:** a word the theory coins because no Glossary term fits. Written in italics until accepted.
 - **Answer:** what the theory says to one open question or conflict, by issue number.
 - **Earned answer:** an answer that would fall if the theory's rules were deleted. An answer the settled pages already give is free to list, but is not counted.
@@ -53,12 +53,21 @@ flowchart TB
   h5b --> defence
   defence -. "hunch run only" .-> rules["Designer rules<br/>on readings of the hunch"]
   rules -.-> defence
-  defence --> publish["7–8. Publish and report<br/>GitHub issue ✧, link to designer"]
-  publish --> react["Designer reacts on the issue<br/>👍 or 👎, ticks, comments"]
+  defence --> verdict{"Verdict"}
+  verdict -- "passed" --> theory["7. Theory issue ✧<br/>terms, rules, answers"]
+  verdict -- "reduced to a question" --> map["7. Question map ✧<br/>what held, rules, readings"]
+  verdict -- "failed" --> none["8. Report only<br/>nothing published"]
+  theory --> react["Designer reacts on the issue<br/>👍 or 👎, ticks, comments"]
+  map --> react
   react --> viva["/viva #lt;issue#gt;<br/>ask, challenge, amend, refute, accept, park"]
+  viva --> accepted["Accepted in the viva"]
+  accepted --> recorded["Recorded on the issue<br/>when the designer says post"]
+  recorded --> landed["Landed<br/>one pull request"]
+  viva -. "stale pieces" .-> round["Defence round<br/>on the changed parts"]
+  round -.-> viva
   key["Designer takes part"]
   classDef designer fill:#fde2d8,stroke:#d85a30,color:#4a1b0c
-  class h5a,rules,react,viva,key designer
+  class h5a,rules,react,viva,accepted,key designer
 ```
 
 - **Brief:** the one file every theorycrafter, judge, examiner and author reads. It carries no lean.
@@ -98,12 +107,12 @@ The theory is defended like a thesis before the designer ever sees it.
 - **Passed with open objections:** attacks still stand, and the core and at least one earned answer survive them.
 - **Reduced to a question:** the settled pages do not decide between two or more readings, and every earned answer depends on the choice. Published as a question map.
 - **Failed:** the core is broken, or no earned answer is left. Nothing is published.
-- **Question map:** what a theory reduced to a question becomes: what held firm, then the **candidate answers** (the readings), each with its bill. It recommends none.
+- **Question map:** what a theory reduced to a question becomes: **what held** (the claims that held against every examiner, numbered H1, H2 and so on), then the **rules** a reading needs (R1, R2 and so on; a rule no reading needs is cut, or becomes an Open), then the **candidate answers** (the readings, numbered A1, A2 and so on), each with its bill. It recommends none.
 
 ## The viva
 
 - **Viva:** a sitting where the designer is the final examiner. Claude presents the theory and answers for it. The name is Latin for "with the living voice".
-- **Piece:** one thing put to the designer at a time: a new term, a new rule, an answer, a candidate answer or an open objection.
+- **Piece:** one thing put to the designer at a time: a claim of what held, a new term, a new rule, an answer, a candidate answer or an open objection.
 - **Pick:** Claude's suggestion for a piece, marked ➡️. Never a decision.
 - **Move:** what the designer does with a piece:
   - **Ask:** a question or "walk me through a case". Nothing changes.
@@ -113,13 +122,15 @@ The theory is defended like a thesis before the designer ever sees it.
   - **Lean:** a preference. It decides nothing.
   - **Refute:** "it does not work like that". The piece is struck, with the designer's reason.
   - **Accept:** the piece is accepted, at a confidence on the page-status scale.
-  - **Park:** no move yet. Leave the piece open and go on. The same sense as on the Parked topics page.
+  - **Park:** no move yet. Leave the piece open and go on.
 - **Ruling:** the designer's words on the theory: an amendment, a refutation's reason, a clarification, an answer to a question. Recorded bare, quoted exactly.
 - **Claude's reading:** at most two lines under a ruling, labelled as Claude's. It carries none of the designer's weight and no ✔ *from* mark without a quoted page line. Anything more, or any case the designer did not name, is a question to the designer.
 - **Two layers:** the designer's word is law on the theory, with no proof needed. On the settled design it changes nothing until the designer asks for it to be recorded.
 - **Reach:** how far a move changes other pieces. **Wording only:** no other claim changes. **Framing:** it changes a premise other pieces rest on.
 - **Stale:** a piece whose premise a move has changed. The examiners attacked the old text. A stale piece cannot be accepted until one more defence round.
+- **Moot:** a piece left with nothing to stand on, because a piece it needs was refuted. It is skipped in the viva.
 - **Land:** to write an accepted part into the wiki the usual way: answer comments, question issues, pages in both languages, one pull request.
+- **Stage:** how far a piece has got, in order: written, defence, viva, defence round, accepted in a viva, recorded on the issue, landed. Each piece has its own stage. A struck or moot piece goes no further; a parked one waits where it is. A stale piece waits at the defence round, then comes back to the viva.
 
 ## States and relations
 
@@ -141,3 +152,38 @@ Between two open theories:
 ## Revisiting
 
 When questions are settled or pages change, an open theory is checked again. The outcome is one of **unchanged**, **strengthened** (a decision confirmed part of it), **refreshed** (quotes or statuses updated), **weakened** (an answer contradicted, the core intact) or **overtaken**.
+
+## The issue body
+
+The body of a theory issue has one owner, `src/lib/theories/theory-format.ts`. It renders a theory or a question map from a structured plan into the shape of the theorise skill's step 7, reads a body back into the plan, and validates the plan. Its tests prove that reading a rendered theory gives the same theory. Code that writes or reads theory bodies goes through it.
+
+A plan is YAML with `kind: theory` or `kind: map`. Both kinds carry `title` (without ✧), `verdict`, `relations` (`rivals`, `buildsOn`, `supersedes`: issue numbers, all empty for Independent), `defence`, and in an invent run `judging`; in a hunch run `hunch` holds the designer's words. A theory adds `account`, `play`, `terms`, `rules`, `answers` and `weaknesses`; a map adds `maps` (`issue`, `question`), `held`, `rules`, `readings` and `judgement`. Both may carry `lead`, `opens`, `objections` and `rulings`. Rules, claims and readings are numbered by their place in the list. Each source line is `{ word, source, text }`; the module writes its mark. `bun run theory:read <N>` prints any theory issue as a plan, which is the easiest start for a new one.
+
+What the body looks like, so the plan can be checked by eye:
+
+- The first line: `A **theory**, Claude's suggestion and not a decision. Defence: <verdict>, after <n> rounds.`, or `A **question map** for #<N>, Claude's suggestion and not a decision: the settled pages do not decide <question>. Defence: reduced to a question, after <n> rounds.` A hunch says `from the designer's hunch, written up and defended by Claude, and not a decision` instead. Any `lead` follows on the same line.
+- The legend line, then `**Relations:** Independent.` or `**Relations:** Rival of ✧#3; builds on ✧#4.`
+- A theory: `## The theory` (with `### The designer's words` and `### Claude's write-up` in a hunch run), `## How it plays`, `## New terms`, `## New rules` (each "None." when empty), `## Answers`, `## Opens`, `## Open objections`, `## Weaknesses`, `## The author's closing judgement`.
+- A map: `## The designer's words` in a hunch run, `## What held`, `## New terms` when it has any, `## Rules`, `## Candidate answers`, `## Open objections`, `## The author's closing judgement`, `## Opens`.
+- Then `## Rulings`, the folded Defence and Judging sections, and the last line.
+- Pieces: `- **H1.** <claim>`, `- **R1.** <rule>` with `*Why:*`, `- **_<term>_.** <definition>` with `*Why no existing term fits:*`, `- [ ] **#182** <title>` with `*Answer:*`, `- [ ] **A1. <name>.** <what it says>` with `*Proposed by:*`, `*How it plays:*`, its source lines, `*Gains:*` and `*Costs in play:*`. Source lines sit beneath as `- ✔ *from* <page> (<status>): <quote>`.
+- An open objection: `- ⚔ **Against A1: <title>.** *(<examiner, round>)* <proof>`, with `*Author, conceded:*` or `*Author, rebutted:*` beneath. An Open: `- ❓ <text>`. A ruling: `- "<the designer's words>" *(<where>)*`, with at most two `*Claude's reading:*` lines.
+- A viva's marks: a ticked answer or reading is `[x]`; a struck piece is wrapped in `~~`.
+
+The checks: every source line names a page with its status or a closed issue, and a *needs* line names a rule of the theory, or one of a theory under "builds on"; nothing overturns a Dogma page; a theory answers at least one question, and has three weaknesses when no objection stands; a map has what held, at least two readings each with its source lines, proposer and costs in play, and no rule that no reading needs; the verdict fits the kind and the objections; an objection is against a piece of the theory; Claude's reading of a ruling is at most two lines; the closing judgement is at most 120 words; the Defence counts add up; scores are 1 to 5; there are no em dashes; and every wiki link names a page.
+
+`bun run theory:publish <plan.yaml>` prints the title and body with any problems and writes nothing. `--live` opens the issue labelled `kind:theory` and comments on each theory its Relations line names; `--issue N --live` replaces an existing theory issue's title and body, as a viva does when it ticks and strikes. A plan with problems is never published. The body goes through the GitHub module as a JSON request body, never on the command line. A live run does not pull, since the pull ignores theory issues.
+
+### Issue #189
+
+The first question map, #189, was written before this module, from step 7's prose. `bun run theory:read 189` lists where it departs from the format:
+
+- the first line is in its own words ("**This is a question map…** It maps #170 (…)"), so the question is not read;
+- "What is settled" for **What held**, with its claims unnumbered and an intro paragraph;
+- no **Rules** section: reading A's new rule is described in its bill, and the closing judgement calls it "R1";
+- the readings lettered A and B, not A1 and A2, with the proposer at the end of the text and the bill as nested bold labels and loose sentences;
+- two source lines in no fixed shape ("⚠ *stretches* or ✘ *overturns* …", "✘ *overturns*, in part, for a target …");
+- the objection as a paragraph under "Open objection", against no named piece;
+- the closing judgement as a blockquote, over 120 words;
+- an Opens line with no ❓, naming questions it does not decide;
+- prose before the Defence and Judging tables.

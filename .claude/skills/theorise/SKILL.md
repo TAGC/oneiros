@@ -20,6 +20,30 @@ A theory never edits a wiki page, never adds a marker, never answers or closes a
 
 In a hunch run the designer's words are the core of the theory. Quote them exactly. No agent changes or reinterprets them, the chair included. The rule on new mechanics above binds the text Claude writes around them, not the hunch itself. The result is still not a decision: it becomes design only as any theory does, through a viva.
 
+## Narration
+
+While the run is going, tell the designer what is happening as a courtroom drama in the style of a visual-novel trial game: big, loud and fun. Play each defence round (step 6) as a full scene once its standing attacks are checked and again once the author has answered, and give the judging (step 4) and the verdict a scene of their own. Other news gets a line or two in the same voice.
+
+- **Speakers.** Each line opens with the speaker's icon and bold name: 📜 **Canon**, 🗡️ **Exploiter**, 🪒 **Occam**, 🖋️ **Author**, ⚖️ **Chair**, 🧑‍⚖️ **Judges**, 👑 **Designer**. Use the roles as speakers, never a game's characters or names.
+- **Drama.** Stage directions in italics (*slams the Vividness page*, *staggers*, *long silence*, *bangs the gavel* 🔨). Shout "**OBJECTION!**" 💥 when an attack is filed, "**HOLD IT!**" when the author answers back, and "**TAKE THAT!**" when proof is presented. The chair's verdict in capitals.
+- **Banners.** Open the case with `**— ✧ The Court of Theories. Case #<question>: *<Title>*. —**`, each round with `**— Round <n>. Court in session. —**` (the last one "Final session"), and close with `**— Verdict: <outcome>. —**` and the 👑 Designer's line, *the gavel passes to you*. Put a `---` rule between rounds.
+- **Render it, don't quote it.** Write the scene as ordinary Markdown, not in a blockquote, so the bold, italics and rules show.
+- **Facts only.** Act out only what is in the reports and answers you have read and checked. Never act out a result you have not checked, and never predict one: a pending agent is "*the court awaits Canon*". Every line keeps its substance: the page, quote or issue number behind it, and what it breaks or saves. The drama is the framing, never the evidence.
+- **Short lines.** One or two sentences per speaker.
+- **Chat only.** Briefs, prompts to agents, the issue body and the report in step 8 stay plain.
+
+Example:
+
+**— Round 2. Court in session. —**
+
+🗡️ **Exploiter:** "**OBJECTION!**" 💥 "Spend every drop of the burn, then let your own Joy fade during it. It bursts! Weakness 2 is **false**!"
+
+⚖️ **Chair:** *checks every step.* The proof holds. **The attack stands.**
+
+🖋️ **Author:** "**HOLD IT!**" *presents closed #53.* "Scope by source, not by time! Your own feeling turns to Calm. Only outside force bursts!"
+
+🪒 **Occam:** *the razor gleams.* "My rival reading: the cap binds **eating** only. No new rule!"
+
 ## 1. Read the state
 
 - Run `bun run pull`, then `bun run constellations`. Read the cache files in `.questions/` for the open questions and conflicts.
@@ -70,8 +94,8 @@ Every theory has the same shape, 900 words at most:
 - **Title:** a short noun phrase.
 - **The theory:** the account in a few plain sentences.
 - **How it plays:** one or two concrete moments from the player's side.
-- **New terms:** each word the theory coins: the term, a one-sentence definition that links every Glossary term it uses, and why no existing term fits. "None" if none.
-- **New rules:** each rule the theory adds, numbered R1, R2 and so on, with its source lines and a *why* line: why the design is simpler with it than without. "None" if none.
+- **New terms:** each word the theory coins, one per bullet as "**_<term>_.** <definition>": the term in italics, then a one-sentence definition that links every Glossary term it uses. Beneath it, "*Why no existing term fits:* …". "None" if none.
+- **New rules:** each rule the theory adds, numbered R1, R2 and so on, with its source lines and a *why* line: why the design is simpler with it than without. "None" if none. Give each part the designer could accept or strike on its own a number of its own; never bundle separable clauses under one rule. Everywhere else, including a question map, cite a rule by its number.
 - **Answers:** each question or conflict it would settle, by issue number, with the answer in a line or two and its source lines. Only questions the theory truly settles; no answers stapled on. An answer to part of a question says which part.
 - **Opens:** new questions the theory would raise.
 - **Weaknesses:** at least three, honest, each with a mitigation.
@@ -205,7 +229,7 @@ The body is the defended theory in the step 3 shape, with these changes so the d
 - a legend line beneath it: `✔ from · ⚠ stretches · 🔗 needs · ✘ overturns · ❓ open or not said · ⚔ standing attack`;
 - every source line starts with its mark and keeps its word, as `✔ *from*`, `⚠ *stretches*`, `🔗 *needs*`, `✘ *overturns*`. Each Open and each "not said yet" line starts with ❓, and each open objection or standing attack with ⚔. Never use a mark without its word: the words are what a search finds;
 - a **Relations** line: each open theory it is a rival of, builds on or would supersede, as `✧#<issue>` links, or "Independent". Add a comment on each of those issues linking back;
-- each Answer is a task-list checkbox, `- [ ] **#<number>** <title>`, with its answer and source lines beneath it;
+- each Answer is a task-list checkbox, `- [ ] **#<number>** <title>`, with its answer beneath as "*Answer:* …", then its source lines;
 - an **Open objections** section in place of Weaknesses when any attack still stands: each with its proof and the author's last answer. The author's own weaknesses that no examiner raised follow it, shorter;
 - a folded `<details>` "Defence" section: a table of attacks reported, standing, patched, conceded and rebutted per round; each round's standing attacks with proof in one line and the answer; any counter-theory adopted and who proposed it; and what the theory lost or gained across the rounds;
 - each gap under Opens, as `❓ No page says whether X`, with the scenario that found it in one line;
@@ -217,8 +241,9 @@ A **question map** uses the same issue and label, with a different body:
 
 - the first line says it is a question map, names the question it maps, and says the settled pages do not decide it;
 - the same legend line and the same marks as a theory;
-- **What is settled:** the claims that held against every examiner, each with its source line;
-- **Candidate answers:** one task-list checkbox per reading, each with what it says in a line or two, how it plays, and its full bill on the same terms as the others: overturns, stretches, new rules or terms it needs, and what it costs or gains in play. Say who proposed each reading: a theorycrafter, or an examiner and in which round;
+- **What held:** the claims that held against every examiner, one per bullet, numbered "**H1.** …", "**H2.** …", each with its source lines. Give each claim the designer could accept or challenge on its own a number of its own, as with rules. Rules and readings that rest on one cite it by its number;
+- **Rules:** each new rule a reading needs, stated once as "**R1.** …" with its source lines, as under New rules in step 3. "None" if none. A rule no reading needs is cut, or becomes a question under Opens. Readings and objections cite a rule by its number only;
+- **Candidate answers:** one task-list checkbox per reading, numbered A1, A2 and so on ("- [ ] **A1. <its name>.**"), each with what it says in a line or two, how it plays, and its full bill on the same terms as the others: overturns, stretches, new rules (by number) or terms it needs, and what it costs or gains in play. Say who proposed each reading: a theorycrafter, or an examiner and in which round;
 - the author's closing judgement;
 - Opens, then the folded Defence and Judging sections as usual;
 - a last line: tick the reading you favour, comment, or ask for a viva.
@@ -231,7 +256,7 @@ The marks are for theory issues only. A question issue (`kind:open` or `kind:con
 
 ## 8. Report
 
-Give the designer the issue link, the title, the theory in two sentences, the questions it covers, how many new rules and terms it adds, and the defence verdict with the count of rounds and open objections. For a question map, give the question, the candidate answers in a line each, and what held firm; offer to take it into the next `resolve-open-questions` session for that question's constellation. Then the side findings, each with its proposed question issue, and the gaps, each as a question to the designer. **What the designer can do with it.** The full set of moves is in `.claude/skills/viva`: ask, challenge, correct the evidence, amend, lean, refute, accept, park. A viva is the place to accept or refute a theory. Between vivas, the issue takes quick signals:
+Give the designer the issue link, the title, the theory in two sentences, the questions it covers, how many new rules and terms it adds, and the defence verdict with the count of rounds and open objections. For a question map, give the question, the candidate answers in a line each, and what held; offer to take it into the next `resolve-open-questions` session for that question's constellation. Then the side findings, each with its proposed question issue, and the gaps, each as a question to the designer. **What the designer can do with it.** The full set of moves is in `.claude/skills/viva`: ask, challenge, correct the evidence, amend, lean, refute, accept, park. A viva is the place to accept or refute a theory. Between vivas, the issue takes quick signals:
 
 - 👍 **promising:** the reaction itself is the mark; add no label. It waits for a viva. On a question map, a ticked reading is the designer's lean, not a decision.
 - 👎 **rejected:** close as not planned, with the reason in a comment. Tell the designer which open theories build on it: they fall with it.

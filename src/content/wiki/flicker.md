@@ -29,4 +29,4 @@ Gear reshapes, slips off or binds a flicker, by its own stability (see [[Stabili
 
 ## While Ablaze
 
-While you are [[Ablaze]], a burning memory shows effects it would have at a higher tier, and the vision lists a flicker among them. The designer has agreed only the principle (see [[Ablaze]]).
+While you are [[Ablaze]], a burning memory shows effects it would have at a higher tier, and the vision lists a flicker among them. Only the principle is agreed (see [[Ablaze]]).

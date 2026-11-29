@@ -2,13 +2,13 @@
 title: Other ideas
 kind: system
 area: World
-summary: Ideas the designer likes but has not yet worked through; none of them are decisions.
+summary: Ideas liked but not yet worked through; none of them are decisions.
 navbox: world
 ---
 
 <div class="note"><p class="note-h"><strong>Not decisions</strong></p><p>These ideas are liked but not yet worked through. Nothing on this page is canon.</p></div>
 
-**Other ideas** collects what the vision keeps for later: liked, but not yet worked through. For ideas the designer has flagged to discuss, see [[Parked topics]].
+**Other ideas** collects what the vision keeps for later: liked, but not yet worked through.
 
 ## Magic
 

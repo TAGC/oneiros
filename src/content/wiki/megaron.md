@@ -38,4 +38,4 @@ Your first belief, the [[spinning top]] (_this is a dream_), stands at Dogma fro
 
 A Megaron always scars. Destroyed, it collapses: a collapsed hall with sagging neighbours, and for a memory Megaron a mark on the body too (see [[Scar]]). [[Uprooting]] a Megaron always leaves a scar, even when it is done cleanly. Like any room, it can also crack and collapse if its Hold or Conviction slips below its tier's line (see [[Cracking and collapse|cracking and collapse]]).
 
-Rooms and Megara cannot be burnt; the designer has not confirmed this for Megara (see [[Burning]]).
+Rooms and Megara cannot be burnt; for Megara this is still open (see [[Burning]]).

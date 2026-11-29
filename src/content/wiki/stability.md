@@ -32,7 +32,7 @@ In low-stability origins such as Nightmare-born, [[temperament]] shows in the bo
 
 Gear has stability too: cloth reshapes with you, medium gear slips off for a moment, and stable gear such as gold or onyx binds the change at a cost in Fear or [[Coherence]]. How gear's grain meets a change of form is set out under [[Flicker]].
 
-Very stable materials such as gold and onyx are prized for building and warding. The vision calls them goods, not money; the designer has not confirmed that (see [[Economy]]).
+Very stable materials such as gold and onyx are prized for building and warding. The vision calls them goods, not money; that is still open (see [[Economy]]).
 
 ## Where stability matters
 
