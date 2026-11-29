@@ -83,6 +83,18 @@ describe('publishing a theory', () => {
     expect(github.writes).toEqual([]);
   });
 
+  test('a value YAML reads as a map or a boolean is a problem, not a crash', () => {
+    const { github, out, log, slugs } = setup();
+    const yaml = stringify(plan).replace(
+      'weaknesses:',
+      'opens:\n  - Does the cap bind eating: yes or no?\nlead: true\nweaknesses:',
+    );
+    expect(publishTheory(github, yaml, { live: true, log, slugs })).toBe(false);
+    expect(out).toContain('error: open: must be text');
+    expect(out).toContain('error: lead: must be text');
+    expect(github.writes).toEqual([]);
+  });
+
   test('replacing an issue edits only a theory issue', () => {
     const { github, out, log, slugs } = setup();
     expect(publishTheory(github, stringify(plan), { live: true, issue: 3, log, slugs })).toBe(true);

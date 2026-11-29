@@ -1051,16 +1051,29 @@ const MARK_START = /^[✔⚠🔗✘❓⚔➡]/u;
 export function validateTheory(doc: TheoryDoc, context: ValidateContext = {}): string[] {
   const problems: string[] = [];
   const add = (where: string, what: string) => problems.push(`${where}: ${what}`);
-  const required = (where: string, value: string | undefined) => {
-    if (!value?.trim()) add(where, 'missing');
+  // YAML reads an unquoted `a: b` as a map and `true` as a boolean: every text must be a string.
+  let untyped = false;
+  const isText = (where: string, value: unknown): value is string => {
+    if (typeof value === 'string') return true;
+    if (value !== undefined && value !== null) {
+      add(where, 'must be text');
+      untyped = true;
+    }
+    return false;
   };
-  const oneLine: [string, string | undefined][] = [];
-  const name = (where: string, value: string) => {
-    if (/[.!?]$/.test(value.trim())) add(where, `ends with a full stop; the format adds one`);
+  const required = (where: string, value: unknown) => {
+    if (value === undefined || value === null) add(where, 'missing');
+    else if (isText(where, value) && !value.trim()) add(where, 'missing');
   };
+  const oneLine: [string, unknown][] = [];
+  const name = (where: string, value: unknown) => {
+    if (typeof value === 'string' && /[.!?]$/.test(value.trim()))
+      add(where, `ends with a full stop; the format adds one`);
+  };
+  const text = (value: unknown) => (typeof value === 'string' ? value : '');
 
   required('title', doc.title);
-  if (doc.title?.startsWith('✧')) add('title', `starts with ✧; the format adds it`);
+  if (text(doc.title).startsWith('✧')) add('title', `starts with ✧; the format adds it`);
   oneLine.push(['title', doc.title], ['lead', doc.lead]);
   if (!(VERDICTS as readonly string[]).includes(doc.verdict))
     add('verdict', `"${doc.verdict}" is not one of ${VERDICTS.join(', ')}`);
@@ -1087,7 +1100,7 @@ export function validateTheory(doc: TheoryDoc, context: ValidateContext = {}): s
         else if (!m[1] && Number(m[2]) > rules.length) add(at, `there is no R${m[2]}`);
       } else if (!STATUS.test(s.source) && !CLOSED.test(s.source)) {
         add(at, 'the source is "<page> (<status>)" or "closed #<N>"');
-      } else if (s.word === 'overturns' && s.source.endsWith('(Dogma)')) {
+      } else if (s.word === 'overturns' && text(s.source).endsWith('(Dogma)')) {
         add(at, 'a theory that overturns a Dogma page is out');
       }
     }
@@ -1236,7 +1249,7 @@ export function validateTheory(doc: TheoryDoc, context: ValidateContext = {}): s
       ...(r.reading ?? []).map((l): [string, string] => ["Claude's reading", l]),
     );
   }
-  if (doc.judgement && doc.judgement.split(/\s+/).filter(Boolean).length > 120)
+  if (text(doc.judgement).split(/\s+/).filter(Boolean).length > 120)
     add('judgement', 'more than 120 words');
 
   const d = doc.defence;
@@ -1268,12 +1281,16 @@ export function validateTheory(doc: TheoryDoc, context: ValidateContext = {}): s
   if (doc.judging) required('judging notes', doc.judging.notes);
 
   for (const [where, value] of oneLine) {
-    if (value?.includes('\n')) add(where, 'one line only');
+    if (isText(where, value) && value.includes('\n')) add(where, 'one line only');
   }
+  const theoryProse = doc.kind === 'theory' ? [doc.account, doc.play] : [];
+  const prose = [...theoryProse, doc.judgement, doc.hunch, d?.notes, doc.judging?.notes];
+  prose.forEach((block) => isText('text', block));
+  // Rendering needs every text to be a string; report the types first.
+  if (untyped) return [...new Set(problems)];
   const body = renderTheory(doc).body;
   if (body.includes('—')) add('text', 'an em dash; British English here has none');
-  const theoryProse = doc.kind === 'theory' ? [doc.account, doc.play] : [];
-  for (const block of [...theoryProse, doc.judgement, doc.hunch, d?.notes, doc.judging?.notes]) {
+  for (const block of prose) {
     if (block && /^(## |<\/?details>|<summary>)/m.test(block))
       add('text', 'a heading or <details> inside prose');
   }
