@@ -28,14 +28,6 @@ This repo is the design's wiki and the **single source of truth** for settled de
 - **Tables for data, prose for decisions.**
 - **Every English change is mirrored in Chinese** in the same commit series: same sections, claims and callouts, using `src/i18n/zh-terms.md` exactly. The designer delegated Chinese wording to Claude; new Chinese terms go into the term list first.
 - British English, no em dashes, plain short sentences.
-- Pages state the current design, never the wiki's edit history ("X is dropped", "was removed"). What changed goes in the commit and the issue's answer comment.
-
-## Rules and what enforces them
-
-| Rule | Enforced by |
-|---|---|
-| No edit history on pages or sheet data | `Edit history` in `bun run check` |
-| No em dashes in English | `English style` in `bun run check` |
 - The Dream seeds (the designer's real dreams) are private: never commit or publish them.
 
 ## Ubiquitous language
