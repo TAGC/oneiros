@@ -109,6 +109,9 @@ export function fakeGitHub(seed: {
       const { title, body = '', labels } = issue(n);
       return { title, body, labels: [...labels] };
     },
+    issueComments(n) {
+      return [...issue(n).comments];
+    },
     createIssue({ title, body }, labels) {
       const number = Math.max(0, ...issues.keys()) + 1;
       issues.set(number, {

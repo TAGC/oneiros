@@ -10,7 +10,8 @@
  *   bun run theory:read <N | body.md>                  an issue or body as a plan, with every
  *                                                      place it departs from the format
  */
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { parse as parseYaml, stringify as stringifyYaml } from 'yaml';
 import {
   parseTheory,
@@ -18,6 +19,7 @@ import {
   type TheoryDoc,
   validateTheory,
 } from '../src/lib/theories/theory-format';
+import type { QuoteSources } from '../src/lib/theories/quotes';
 import { allSources } from '../src/lib/wiki';
 import { type GitHub, liveGitHub } from './github';
 
@@ -29,6 +31,8 @@ interface PublishOptions {
   issue?: number;
   /** The wiki's page slugs, for checking links. */
   slugs?: ReadonlySet<string>;
+  /** The pages and issues source lines cite, to check every quote; required, so none goes unchecked. */
+  sources: QuoteSources;
   log: (line: string) => void;
   warn?: (line: string) => void;
 }
@@ -45,9 +49,9 @@ const BACKLINK = {
  * problems; nothing is written then.
  */
 export function publishTheory(github: GitHub, planText: string, options: PublishOptions): boolean {
-  const { live, issue, slugs, log, warn = log } = options;
+  const { live, issue, slugs, sources, log, warn = log } = options;
   const doc = parseYaml(planText) as TheoryDoc;
-  const problems = validateTheory(doc, { slugs });
+  const problems = validateTheory(doc, { slugs, sources });
   if (problems.length) {
     for (const p of problems) warn(`error: ${p}`);
     return false;
@@ -93,11 +97,57 @@ export function publishTheory(github: GitHub, planText: string, options: Publish
   return true;
 }
 
-/** An issue or a body file read as a plan, with its departures from the format. */
+/**
+ * The wiki's pages and the repo's issues, as source lines cite them. A page's text is what a
+ * reader sees on it, its sheet tables included; an issue's is its title, body and comments.
+ */
+export function quoteSources(github: GitHub, root = process.cwd()): QuoteSources {
+  const key = (name: string) => name.replace(/\s+/g, ' ').trim().toLowerCase();
+  const pages = new Map<string, { status?: string; text: string }>();
+  for (const p of allSources()) {
+    const tables = [...p.body.matchAll(/<SheetTable\s+tab="([^"]+)"/g)].map((m) =>
+      sheetText(root, m[1]!),
+    );
+    const text = [p.title, p.summary, p.body, ...p.infoboxValues, ...tables].join('\n');
+    for (const name of [p.title, ...p.aliases])
+      if (!pages.has(key(name))) pages.set(key(name), { status: p.status, text });
+  }
+  const issues = new Map<number, string | undefined>();
+  return {
+    page: (name) => pages.get(key(name)),
+    issue(number) {
+      if (!issues.has(number)) {
+        try {
+          const { title, body } = github.issueText(number);
+          issues.set(number, [title, body, ...github.issueComments(number)].join('\n'));
+        } catch {
+          issues.set(number, undefined);
+        }
+      }
+      return issues.get(number);
+    },
+  };
+}
+
+/** A sheet tab's cells and notes as text, one cell to a line. */
+function sheetText(root: string, tab: string): string {
+  const file = join(root, 'src/data/sheet', `${tab}.json`);
+  if (!existsSync(file)) return '';
+  const { blocks = [] } = JSON.parse(readFileSync(file, 'utf8')) as {
+    blocks?: { header?: unknown[]; rows?: unknown[][]; items?: unknown[] }[];
+  };
+  return blocks
+    .flatMap((b) => [...(b.header ?? []), ...(b.rows ?? []).flat(), ...(b.items ?? [])])
+    .map((v) => (v === null || v === undefined ? '' : String(v)))
+    .join('\n');
+}
+
+/** An issue or a body file read as a plan, with its departures from the format and its misquotes. */
 export function readTheory(
   github: GitHub,
   ref: string,
   readFile = (f: string) => readFileSync(f, 'utf8'),
+  sources: QuoteSources = quoteSources(github),
 ) {
   const text = /^\d+$/.test(ref)
     ? github.issueText(Number(ref))
@@ -105,7 +155,7 @@ export function readTheory(
   const { doc, problems } = parseTheory(text);
   return {
     plan: doc && stringifyYaml(doc).trim(),
-    problems: doc ? [...problems, ...validateTheory(doc)] : problems,
+    problems: doc ? [...problems, ...validateTheory(doc, { sources })] : problems,
   };
 }
 
@@ -115,14 +165,16 @@ if (import.meta.main) {
   const issue = at >= 0 ? Number(flags[at + 1]) : undefined;
   if (command === 'publish' && ref && (issue === undefined || Number.isInteger(issue))) {
     const slugs = new Set(allSources().map((s) => s.slug));
+    const github = liveGitHub();
     const options = {
       live: flags.includes('--live'),
       issue,
       slugs,
+      sources: quoteSources(github),
       log: console.log,
       warn: console.error,
     };
-    if (!publishTheory(liveGitHub(), readFileSync(ref, 'utf8'), options)) process.exit(1);
+    if (!publishTheory(github, readFileSync(ref, 'utf8'), options)) process.exit(1);
   } else if (command === 'read' && ref) {
     const { plan, problems } = readTheory(liveGitHub(), ref);
     if (plan) console.log(plan);

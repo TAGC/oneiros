@@ -5,6 +5,7 @@
  * (`bun run theory:publish`) writes bodies only through `renderTheory`.
  */
 import { STATUSES } from '../status';
+import { citationProblems, type QuoteSources } from './quotes';
 
 /** A source line's word, and the mark written before it. */
 export const MARKS = { from: '✔', stretches: '⚠', needs: '🔗', overturns: '✘' } as const;
@@ -1035,6 +1036,11 @@ function order<T extends object>(doc: T): T {
 export interface ValidateContext {
   /** The wiki's page slugs; links to `/oneiros/wiki/<slug>/` must name one. */
   slugs?: ReadonlySet<string>;
+  /**
+   * The pages and issues source lines cite: each cited page must exist with the status given,
+   * and every quote on the line must be in its source word for word.
+   */
+  sources?: QuoteSources;
 }
 
 const STATUS = new RegExp(String.raw`\((${STATUSES.join('|')})\)$`);
@@ -1100,8 +1106,11 @@ export function validateTheory(doc: TheoryDoc, context: ValidateContext = {}): s
         else if (!m[1] && Number(m[2]) > rules.length) add(at, `there is no R${m[2]}`);
       } else if (!STATUS.test(s.source) && !CLOSED.test(s.source)) {
         add(at, 'the source is "<page> (<status>)" or "closed #<N>"');
-      } else if (s.word === 'overturns' && text(s.source).endsWith('(Dogma)')) {
-        add(at, 'a theory that overturns a Dogma page is out');
+      } else {
+        if (s.word === 'overturns' && text(s.source).endsWith('(Dogma)'))
+          add(at, 'a theory that overturns a Dogma page is out');
+        if (context.sources)
+          for (const p of citationProblems(s.source, text(s.text), context.sources)) add(at, p);
       }
     }
   };

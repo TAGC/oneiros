@@ -30,6 +30,8 @@ export interface GitHub {
   editIssueBody(issue: number, body: string): void;
   /** Any issue's title, body and label names. */
   issueText(issue: number): IssueText & { labels: string[] };
+  /** Any issue's comments, oldest first. */
+  issueComments(issue: number): string[];
   /** Returns the new issue's number. */
   createIssue(text: IssueText, labels: string[]): number;
   editIssue(issue: number, text: IssueText): void;
@@ -233,6 +235,11 @@ export function liveGitHub(): GitHub {
     issueText(issue) {
       const jq = '{title, body: (.body // ""), labels: [.labels[].name]}';
       return JSON.parse(api(['--jq', jq, `repos/${SLUG}/issues/${issue}`]));
+    },
+    issueComments(issue) {
+      return list<{ body: string | null }>(`issues/${issue}/comments?per_page=100`).map(
+        (c) => c.body ?? '',
+      );
     },
     createIssue({ title, body }, labels) {
       return Number(send('POST', 'issues', { title, body, labels }, '--jq', '.number'));
