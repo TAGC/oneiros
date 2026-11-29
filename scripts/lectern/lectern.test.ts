@@ -32,6 +32,10 @@ interface Aim {
 interface Entry {
   who: string;
   kind: string;
+  piece?: string | null;
+  /** An offer's statement, by its number and its wording when offered. */
+  n?: number;
+  from?: string;
   words?: string;
   aim?: Aim | null;
   lines?: string[];
@@ -1117,6 +1121,59 @@ describe('live replies', () => {
       '<a href="https://tagc.github.io/oneiros/wiki/force/" target="_blank" rel="noopener">Force</a> (Tenet)',
     );
     expect(h).toContain('not [this](https://example.com/x)');
+  });
+
+  test("Claude's offers of new wording become offer cards; a resume rebuilds them", async () => {
+    api.setFetch(undefined);
+    play(5);
+    api.setFetch(async (url, init) => {
+      posts.push({ url, body: init?.body ? JSON.parse(init.body) : null });
+      return { json: () => Promise.resolve(reply) };
+    });
+    reply = {
+      lines: [
+        '✔ a page agrees.',
+        '➡️ Offer S2: “Force landing past it joins the mood as Calm.”',
+        'Offer S1: "Mood capacity caps one lobe."',
+        'Offer S2: "A second offer on S2 stays a line."',
+        'Offer S9: "No such statement."',
+      ],
+    };
+    api.act('ask', 'Say it plainer?');
+    await settle();
+    const offers = api.S.thread.filter((e) => e.kind === 'offer' && e.piece === 'R1');
+    expect(offers.map((e) => [e.n, e.words])).toEqual([
+      [2, 'Force landing past it joins the mood as Calm.'],
+      [1, 'Mood capacity caps one lobe.'],
+    ]);
+    const reply1 = api.S.thread.findLast((e) => e.kind === 'reply')!;
+    expect(reply1.lines).toEqual([
+      '✔ a page agrees.',
+      'Offer S2: "A second offer on S2 stays a line."',
+      'Offer S9: "No such statement."',
+    ]);
+    const h = check();
+    expect(h).toContain('offer · reword S2</span>');
+    expect(h).toContain('“Force landing past it joins the mood as Calm.”');
+    expect(h).toContain('Claude’s words, not yours yet.');
+    // The sitting log keeps the raw lines: replayed, they make the same offers.
+    const logged = [
+      { piece: 'H1', move: 'challenge', words: 'No.', conf: null, aim: null, lines: ['✘ no'] },
+      { piece: 'H1', move: 'stand', words: '', conf: null, aim: null, lines: ['Stands.'] },
+      {
+        piece: 'H1',
+        move: 'ask',
+        words: 'Plainer?',
+        conf: null,
+        aim: { label: 'Statement 1', text: 'x' },
+        lines: ['Offer S1: "A lobe is an amount of force, capped by mood capacity."'],
+      },
+    ];
+    api.resume(logged);
+    expect(
+      api.S.thread.filter((e) => e.kind === 'offer').map((e) => [e.piece, e.n, e.words]),
+    ).toEqual([['H1', 1, 'A lobe is an amount of force, capped by mood capacity.']]);
+    check();
   });
 
   test('a failed reply applies nothing, and keeps the move to send again', async () => {

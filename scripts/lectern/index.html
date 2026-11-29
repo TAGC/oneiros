@@ -369,6 +369,13 @@
       .bq .src { display: block; margin-top: 2px; font-family: var(--sans); font-size: 0.82em; }
       .bq .src::before { content: '– '; }
       .d-who { font-family: var(--mono); font-size: 0.7rem; letter-spacing: 0.08em; color: var(--mute); display: block; }
+      /* An offer card: Claude's wording for one statement, dashed until it is taken or retired. */
+      .d-offer { border: 1px dashed color-mix(in srgb, var(--link) 55%, transparent); border-radius: var(--radius); padding: 6px 10px 7px; display: grid; gap: 3px; margin-left: 10px; }
+      .d-offer.done { opacity: 0.55; }
+      .d-offer .oh { display: flex; justify-content: space-between; gap: 8px; font-family: var(--mono); font-size: 0.7rem; letter-spacing: 0.06em; color: var(--link); text-transform: uppercase; }
+      .d-offer .oh .mute { text-transform: none; letter-spacing: 0; }
+      .d-offer .ow { font-family: var(--serif); font-size: 1.04rem; line-height: 1.4; }
+      .d-offer .of { display: flex; justify-content: space-between; gap: 8px; font-size: 0.78rem; color: var(--mute); font-style: italic; }
       .d-bench { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
       .d-rival { border: 1px solid var(--line); border-radius: var(--radius); padding: 8px 10px; font-size: 0.86rem; background: var(--page); display: grid; gap: 4px; align-content: start; }
       .d-rival.now { border-color: var(--link); }
@@ -569,7 +576,8 @@
       }
       // The fix moves act on one thing: reword on a statement (or the only one), correct on an
       // evidence line. After a challenge, correct is a ruling on the whole piece and needs no aim.
-      const stmtAim = () => (S.aim && S.aim.line == null ? Number(/^Statement (\d+)$/.exec(S.aim.label)?.[1]) || null : null);
+      const stmtOf = (aim) => (aim && aim.line == null ? Number(/^Statement (\d+)$/.exec(aim.label)?.[1]) || null : null);
+      const stmtAim = () => stmtOf(S.aim);
       function fixReady(p, id) {
         if (id === 'reword') return statements(p).length === 1 || stmtAim() !== null;
         if (id === 'correct') return S.challenged === p.id || S.aim?.line != null;
@@ -588,6 +596,8 @@
         if (move === 'correct' && aim?.line != null && p.lines[aim.line]) return { 'knocks out': [aim.label] };
         return {};
       }
+      // Claude's offer of new wording for one statement: a line of its own, "Offer S<n>: "<words>"".
+      const OFFER = /^(?:➡️?\s*)?Offer S(\d+):\s*["“](.+)["”]$/;
       // Apply a move and Claude's reply: `lines` from Claude, or canned placeholders without it.
       function apply(move, words, conf, lines = null, at = null) {
         const p = cur();
@@ -597,14 +607,31 @@
         S.aim = null;
         S.log.push({ t, piece: p.id, move, words: words || null, confidence: conf || null, ...(aim ? { aim: aim.label } : {}) });
         S.thread.push({ who: 'you', kind: 'move', piece: p.id, move, words, conf, t, aim });
-        const say = (canned) => S.thread.push({ who: 'claude', kind: 'reply', piece: p.id, lines: lines ?? canned, t });
+        // Each offer in the reply becomes an entry of its own, shown as an offer card; one per
+        // statement. The sitting log keeps the raw lines, so a resume rebuilds the same offers.
+        const say = (canned) => {
+          const sts = statements(p);
+          const offers = [];
+          const rest = (lines ?? canned).filter((l) => {
+            const m = OFFER.exec(l.trim());
+            const n = Number(m?.[1]);
+            if (!m || !sts[n - 1] || offers.some((o) => o.n === n)) return true;
+            offers.push({ who: 'claude', kind: 'offer', piece: p.id, t, n, from: sts[n - 1], words: m[2].trim() });
+            return false;
+          });
+          if (rest.length || !offers.length) S.thread.push({ who: 'claude', kind: 'reply', piece: p.id, lines: rest, t });
+          S.thread.push(...offers);
+        };
         const markStale = (ids) => ids.forEach((id) => { const q = P(id); if (q.status === 'todo') { q.status = 'stale'; q.wasStale = true; } });
+        // Canned, a move aimed at a statement is offered new wording for it, as Claude may offer.
+        const aimed = statements(p)[stmtOf(aim) - 1];
+        const offer = aimed ? [`Offer S${stmtOf(aim)}: “${aimed} (canned)”`] : [];
 
         if (move === 'ask') {
-          say(['1. ✔ from a page: “quote” (canned)', '2. ❓ not said: <a step no page gives>', 'Offer: open the ❓ as a question? The theory is unchanged.']);
+          say(['1. ✔ from a page: “quote” (canned)', '2. ❓ not said: <a step no page gives>', 'Offer: open the ❓ as a question? The theory is unchanged.', ...offer]);
         } else if (move === 'challenge') {
           S.challenged = p.id;
-          say(['✔ a page agrees: “quote” (canned)', '✘ a page clashes: “quote”', 'Rebuttal: <one reply, with a quote or a worked scenario>', 'Replied once. Your ruling: amend, refute, correct the evidence, or let it stand.']);
+          say(['✔ a page agrees: “quote” (canned)', '✘ a page clashes: “quote”', 'Rebuttal: <one reply, with a quote or a worked scenario>', 'Replied once. Your ruling: amend, refute, correct the evidence, or let it stand.', ...offer]);
         } else if (move === 'stand') {
           S.challenged = null; say(['Stands as written. Your move on the piece.']);
         } else if (move === 'correct') {
@@ -988,8 +1015,19 @@
           const name = `${moveLabel(e)}${D_GAME[e.move] ? ` · ${D_GAME[e.move]}` : ''}${e.conf ? ` at ${e.conf}` : ''}`;
           return `<div class="d-you"><span class="d-who">YOU · ${esc(name.toUpperCase())} · ${e.t}</span>${e.aim ? `<div class="aim">aimed at ${esc(e.aim.label)}: ${esc(e.aim.text)}</div>` : ''}${e.words ? `<span class="ruling">“${esc(e.words)}”</span>` : ''}${e.kind === 'pending' ? ' <span class="mute">…</span>' : ''}${e.kind === 'unsent' ? ' <span class="mute">(not applied)</span>' : ''}</div>`;
         }
+        if (e.kind === 'offer') return dOffer(e);
         if (e.kind === 'error') return `<div class="d-claude" style="border-color:var(--red)"><span class="d-who">NO REPLY · ${e.t}</span>${e.lines.map((l) => `<div>${md(l)}</div>`).join('')}</div>`;
         return `<div class="d-claude"><span class="d-who">CLAUDE · ${e.t}</span>${e.lines.map((l) => `<div>${md(l)}</div>`).join('')}</div>`;
+      }
+      // Claude's offered wording for one statement: Claude's words, not the designer's. Rewording the
+      // statement retires it: the wording it would replace is gone.
+      function dOffer(e) {
+        const p = P(e.piece);
+        const open = statements(p).includes(e.from);
+        const taken = (p.reworded ?? []).some((r) => r.from === e.from && r.to === e.words);
+        const foot = open ? 'Claude’s words, not yours yet.' : taken ? 'Taken: sent as your reword.' : `Retired: you reworded S${e.n}.`;
+        return `<div class="d-offer ${open ? '' : 'done'}"><div class="oh"><span>offer · reword S${e.n}</span><span class="mute">${e.t}</span></div>
+          <div class="ow">“${esc(e.words)}”</div><div class="of"><span>${foot}</span></div></div>`;
       }
       function dExchange(p, ro = false) {
         if (ro) {
