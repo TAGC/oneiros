@@ -47,6 +47,7 @@ interface State {
   thread: Entry[];
   waiting: boolean;
   move: string | null;
+  view: number | null;
 }
 /** An issue as the server sends it to the page. */
 type Issue = PageIssue & {
@@ -71,6 +72,7 @@ interface Page {
   resumeOrRestart(): Promise<unknown>;
   go(ref: string | null): Promise<unknown>;
   act(move: string, words?: string, conf?: string | null): void;
+  viewPiece(i: number | null): void;
   openAcceptD(): void;
   render(): void;
   dStage(p: Piece): string;
@@ -140,7 +142,7 @@ const boot = new Function(
   ...Object.keys(stubs),
   `let fetch;
 ${src}
-;return { load, reset, restart, resume, resumeOrRestart, go, act, openAcceptD, shelfView, render, dStage, vivaComment, parseRecord, mapOrder,
+;return { load, reset, restart, resume, resumeOrRestart, go, act, viewPiece, openAcceptD, shelfView, render, dStage, vivaComment, parseRecord, mapOrder,
     setShelf: (v) => { SHELF = v; }, setSky: (v) => { SKY = v; }, setFetch: (f) => { fetch = f; }, get S() { return S; } };`,
 );
 const api: Page = boot(...Object.values(stubs));
@@ -439,6 +441,26 @@ describe('the viva', () => {
       expect(close).toContain(want);
     S.afterRound = true;
     check();
+  });
+
+  test('a past piece opens from the track to read, and goes back', () => {
+    play(3);
+    expect(api.S.pieces[api.S.cur].id).toBe('H2');
+    const desk = check();
+    expect(desk).toMatch(/data-view="0"/);
+    api.viewPiece(0);
+    const past = check();
+    expect(past).toContain('read only');
+    expect(past).toContain('Your amendment:');
+    expect(past).toContain('A lobe is how much of the will moves that way.');
+    // Its whole exchange, the challenge too; no moves, no aiming, no correcting.
+    expect(past).toContain('A lobe is a motion, not an amount.');
+    expect(past).not.toMatch(/data-move=|data-aim=|data-dispute=/);
+    expect(past).toContain('Back to H2');
+    // The current piece is the sitting itself.
+    api.viewPiece(api.S.cur);
+    expect(api.S.view).toBeNull();
+    expect(check()).toMatch(/data-move=/);
   });
 
   test('free play from every point: an aimed ask, a challenge, a ruling, then a close', () => {

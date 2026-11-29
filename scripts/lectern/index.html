@@ -314,6 +314,13 @@
       .d-chip { font-family: var(--mono); font-size: 0.8rem; border: 1px solid var(--line); background: var(--page); padding: 3px 9px; border-radius: 99px; }
       .d-chip.now { border-color: var(--link); box-shadow: 0 0 0 2px color-mix(in srgb, var(--link) 30%, transparent); }
       .d-chip.stale { border-style: dashed; border-color: var(--open); }
+      /* Any chip opens its piece to read; the one open is ringed. */
+      .d-toks .d-chip[data-view] { cursor: pointer; }
+      .d-toks .d-chip[data-view]:hover { background: var(--soft); }
+      .d-chip.viewing { outline: 2px solid var(--link); outline-offset: 1px; }
+      .d-past { background: color-mix(in srgb, var(--link) 12%, transparent); border: 1px solid var(--link); padding: 8px 12px; border-radius: var(--radius); display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; font-size: 0.92rem; }
+      .d-past button { margin-left: auto; border: 1px solid var(--link); background: var(--page); border-radius: 99px; padding: 3px 12px; }
+      .d-stmt.ro, .d-stmt.ro:hover { cursor: text; background: transparent; }
       .d-chip .nd { color: var(--mute); font-size: 0.72rem; margin-left: 4px; }
       .d-main { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 12px; align-items: start; }
       .d-card { background: var(--page); border: 1px solid var(--line); border-radius: 10px; padding: 16px 20px; }
@@ -498,6 +505,8 @@
           pieces: THEORY.pieces.map((q) => ({ ...q, lines: [...q.lines], note: q.note ?? ([q.by, q.bill && `Bill: ${q.bill}`].filter(Boolean).join(' ') || null),
             status: 'todo', ruling: null, confidence: null, reading: null })),
           cur: 0, log: [], thread: [], challenged: null, waiting: false, move: null, done: false, afterRound: false, aim: null,
+          // view: a piece opened from the track to read, or null for the current one.
+          view: null,
         };
         // What earlier vivas recorded stays recorded; what went stale then waits stale.
         const rec = THEORY.record;
@@ -840,7 +849,8 @@
         const tip = `${KIND_LABEL[q.kind]}; ${q.status}${q.needs.length ? `; rests on ${q.needs.join(', ')}` : ''}`;
         // The icon is the piece's kind, in the issue's own marks; the status is the tag, the border and the stage.
         const mark = icon(q.status === 'accepted' ? ({ reading: 'readingAccepted', held: 'heldAccepted' }[q.kind] ?? 'accepted') : q.kind);
-        return `<span class="d-chip st-${st} ${st === 'now' ? 'now' : ''} ${!back && (q.status === 'stale' || (q.wasStale && st !== 'now')) ? 'stale' : ''} ${['refuted', 'moot'].includes(st) ? 'gone' : ''}" title="${esc(tip)}"><span class="km">${mark}</span> ${esc(q.id)} <span class="nd">${esc(tag)}</span></span>`;
+        const open = S.view === i || (S.view === null && st === 'now');
+        return `<span class="d-chip st-${st} ${st === 'now' ? 'now' : ''} ${open ? 'viewing' : ''} ${!back && (q.status === 'stale' || (q.wasStale && st !== 'now')) ? 'stale' : ''} ${['refuted', 'moot'].includes(st) ? 'gone' : ''}" data-view="${i}" role="button" tabindex="0" title="${esc(`${tip}. Click to read it.`)}"><span class="km">${mark}</span> ${esc(q.id)} <span class="nd">${esc(tag)}</span></span>`;
       }
       function dTrack() {
         const at = (s) => S.pieces.filter((q) => dStage(q) === s).map(dToken).join('');
@@ -880,8 +890,9 @@
         }
         return '';
       }
-      function dStatements(p) {
+      function dStatements(p, ro = false) {
         const sts = statements(p);
+        if (ro) return sts.length === 1 ? `<p class="d-one">${esc(sts[0])}</p>` : sts.map((t, i) => `<div class="d-stmt ro"><span class="n">${i + 1}</span><span>${esc(t)}</span></div>`).join('');
         const list = sts.map((t, i) => {
           const label = `Statement ${i + 1}`;
           return `<button class="d-stmt ${aimIs(label) ? 'aimed' : ''}" data-aim="${esc(label)}" data-aimtext="${esc(t)}"><span class="n">${i + 1}</span><span>${esc(t)}</span></button>`;
@@ -892,11 +903,12 @@
         if (sts.length === 1) return h + `<p class="d-one">${esc(sts[0])}</p>`;
         return h + `<p class="d-hint">Click a statement to aim your next move at it. Optional: your words are kept bare either way.</p>${list}`;
       }
-      function dEvidence(p) {
+      function dEvidence(p, ro = false) {
         const ev = sortedLines(p).map((l) => {
           const label = `${MARK[l.word]} ${WORD[l.word]}${l.ref ? ` ${l.ref}` : ''}`;
           const text = l.text || l.ref;
           const i = p.lines.indexOf(l);
+          if (ro) return `<div class="d-ev"><div>${lineHtml(l)}</div></div>`;
           return `<div class="d-ev ${aimIs(label, i) ? 'aimed' : ''}"><div data-aim="${esc(label)}" data-aimtext="${esc(text)}" data-line="${i}" title="Aim your next move at this line">${lineHtml(l)}</div>
             <div class="acts"><button class="d-mini" data-dispute="${esc(label)}" data-aimtext="${esc(text)}" data-line="${i}" ${allowed(p).includes('correct') && !S.waiting ? '' : 'disabled'} title="That page is wrong, or I never agreed that">correct the evidence</button></div></div>`;
         }).join('');
@@ -944,7 +956,11 @@
         if (e.kind === 'error') return `<div class="d-claude" style="border-color:var(--red)"><span class="d-who">NO REPLY · ${e.t}</span>${e.lines.map((l) => `<div>${md(l)}</div>`).join('')}</div>`;
         return `<div class="d-claude"><span class="d-who">CLAUDE · ${e.t}</span>${e.lines.map((l) => `<div>${md(l)}</div>`).join('')}</div>`;
       }
-      function dExchange(p) {
+      function dExchange(p, ro = false) {
+        if (ro) {
+          const all = S.thread.filter((e) => e.piece === p.id && e.kind !== 'present');
+          return `<div class="d-card"><h3>Exchange on ${esc(p.id)}</h3><div class="d-ex" id="msgs">${all.map(dEntry).join('') || '<span class="mute">No moves on it in this sitting.</span>'}</div></div>`;
+        }
         const shown = sincePresent(p.id).filter((e) => e.piece === p.id);
         let body = shown.map(dEntry).join('');
         if (!shown.length) {
@@ -980,7 +996,22 @@
           <p class="d-hint">Information only, not a score. A pick is a suggestion; where your move differs, yours is the one on the record.</p>
           <div class="row mute"><span>piece</span><span>Claude’s pick</span><span>your move</span></div>${rows}</div>`;
       }
+      // A piece opened from the track, to read only: its statements, evidence, your words and its exchange.
+      function pastView(p) {
+        const i = S.pieces.indexOf(p);
+        const status = { todo: 'to come', stale: 'stale', moot: 'moot' }[p.status] ?? p.status;
+        const words = p.ruling ? `<div style="margin-top:8px"><span class="mute">${p.status === 'amended' ? 'Your amendment' : 'Your words on this piece'}:</span> <span class="ruling">“${esc(p.ruling)}”</span></div>` : '';
+        const asked = p.status === 'amended' ? '<p class="d-hint">As presented. Your amendment stands in its place.</p>' : '';
+        return band() + `<div class="d-wrap desk">${dTrack()}
+          <div class="d-past"><span>Reading <b>${esc(p.id)}</b> (${esc(status)}). Moves go to ${S.done ? 'no piece: the viva is closed' : `the current piece, ${esc(cur().id)}`}.</span><button data-back>← Back to ${S.done ? 'the close' : esc(cur().id)} <kbd>esc</kbd></button></div>
+          <div class="d-main"><div>
+            <div class="d-card"><div class="d-kicker">${KIND_LABEL[p.kind]} · ${esc(p.id)} · piece ${i + 1} of ${S.pieces.length} · read only</div>
+              ${p.title ? `<h2>${esc(p.title)}</h2>` : ''}${asked}${dStatements(p, true)}${words}</div>
+            ${dEvidence(p, true)}
+          </div><div>${dExchange(p, true)}</div></div></div>`;
+      }
       function deskView() {
+        if (S.view !== null && S.pieces[S.view]) return pastView(S.pieces[S.view]);
         if (S.done) return band() + `<div class="d-wrap">${dTrack()}</div>` + closeView() + (S.pieces.some((q) => q.pick) ? `<div class="d-wrap" style="max-width:900px;padding-top:0">${dCalls()}</div>` : '');
         const p = cur();
         const pick = isDone(p) || !p.pick ? '' : `<div class="d-pick">➡️ <b>Pick:</b> ${esc(p.pick.text)} <span class="mute">A suggestion. Nothing is selected for you.</span></div>`;
@@ -1500,6 +1531,13 @@
           render();
         });
       }
+      // Open a piece from the track to read; the current piece (or null) goes back to the sitting.
+      function viewPiece(i) {
+        if (!S) return;
+        S.view = i === null || (!S.done && i === S.cur) ? null : i;
+        render();
+        window.scrollTo(0, 0);
+      }
       function chooseMove(id) {
         const p = cur();
         if (S.done || S.waiting || !allowed(p).includes(id)) return;
@@ -1524,9 +1562,11 @@
       });
 
       document.addEventListener('click', (e) => {
-        const t = e.target.closest('[data-move],[data-send],[data-cancel],[data-confirm],[data-restart],[data-round],[data-shelf],[data-viva],[data-reload]');
+        const t = e.target.closest('[data-move],[data-send],[data-cancel],[data-confirm],[data-restart],[data-round],[data-shelf],[data-viva],[data-reload],[data-view],[data-back]');
         if (!t) return;
-        if (t.dataset.move) chooseMove(t.dataset.move);
+        if (t.dataset.view) viewPiece(Number(t.dataset.view));
+        else if (t.hasAttribute('data-back')) viewPiece(null);
+        else if (t.dataset.move) chooseMove(t.dataset.move);
         else if (t.hasAttribute('data-send')) send();
         else if (t.hasAttribute('data-cancel')) closeModal();
         else if (t.hasAttribute('data-confirm')) { const c = document.querySelector('input[name=conf]:checked').value; closeModal(); act('accept', '', c); }
@@ -1544,6 +1584,12 @@
           const r = /^[1-4]$/.test(e.key) && document.querySelectorAll('input[name=conf]')[Number(e.key) - 1];
           if (r) { r.checked = true; r.dispatchEvent(new Event('change', { bubbles: true })); }
           if (e.key === 'Enter' && !document.querySelector('[data-confirm]').disabled) document.querySelector('[data-confirm]').click();
+          return;
+        }
+        const chip = e.target.closest?.('[data-view]');
+        if (chip && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); return viewPiece(Number(chip.dataset.view)); }
+        if (S.view !== null) {
+          if (e.key === 'Escape') viewPiece(null);
           return;
         }
         if (typing) {
