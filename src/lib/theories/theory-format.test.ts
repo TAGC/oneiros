@@ -470,26 +470,13 @@ describe('reading a body that departs from the format', () => {
     expect(problems).toContain('no Defence section');
   });
 
-  test('issue #189, the first posted map, as published', () => {
-    // #189 predates this module; docs/theories.md lists how it departs from the format.
+  test('issue #189, the first posted map, as republished through the module', () => {
     const body = readFileSync(new URL('./fixtures/issue-189.md', import.meta.url), 'utf8');
-    const { doc, problems } = parseTheory({ title: '✧ The fallen cap', body });
-    const starts = (prefix: string) => problems.filter((p) => p.startsWith(prefix)).length;
+    const issue = { title: '✧ The fallen cap', body };
+    const { doc, problems } = parseTheory(issue);
+    expect(problems).toEqual([]);
     expect(doc?.kind).toBe('map');
-    expect(doc?.verdict).toBe('reduced to a question');
-    expect(starts("first line: not the format's first line")).toBe(1);
-    expect(problems).toContain('unknown section "## What is settled"');
-    expect(problems).toContain('unknown section "## Open objection"');
-    expect(problems).toContain('Judging: text before the score table');
-    expect(starts('Defence: not part of the format: "Examiners:')).toBe(1);
-    expect(starts('Opens: does not start with ❓: "Look-alikes')).toBe(1);
-    expect(starts('Candidate answers: not "[ ] **A<n>. <name>.**')).toBe(2);
-    expect(starts('Candidate answers: not a bullet of the format: "- ')).toBe(10);
-    expect(validateTheory(doc!)).toEqual([
-      'maps question: missing',
-      'held: a question map says what held',
-      'readings: a question map has at least two candidate answers',
-      'judgement: more than 120 words',
-    ]);
+    expect(validateTheory(doc!)).toEqual([]);
+    expect(renderTheory(doc!)).toEqual(issue);
   });
 });

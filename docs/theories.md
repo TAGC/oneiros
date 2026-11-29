@@ -176,14 +176,4 @@ The checks: every source line names a page with its status or a closed issue, an
 
 ### Issue #189
 
-The first question map, #189, was written before this module, from step 7's prose. `bun run theory:read 189` lists where it departs from the format:
-
-- the first line is in its own words ("**This is a question map…** It maps #170 (…)"), so the question is not read;
-- "What is settled" for **What held**, with its claims unnumbered and an intro paragraph;
-- no **Rules** section: reading A's new rule is described in its bill, and the closing judgement calls it "R1";
-- the readings lettered A and B, not A1 and A2, with the proposer at the end of the text and the bill as nested bold labels and loose sentences;
-- two source lines in no fixed shape ("⚠ *stretches* or ✘ *overturns* …", "✘ *overturns*, in part, for a target …");
-- the objection as a paragraph under "Open objection", against no named piece;
-- the closing judgement as a blockquote, over 120 words;
-- an Opens line with no ❓, naming questions it does not decide;
-- prose before the Defence and Judging tables.
+The first question map, #189, was written before this module, from step 7's prose, and republished through it on 29 Nov 2026. `src/lib/theories/fixtures/issue-189.md` holds that body; the tests read it with no departures and render it back unchanged.
