@@ -338,6 +338,29 @@ describe('the issue, read by the server', () => {
     expect(by('A2').objections).toBeUndefined();
   });
 
+  test('a worked case has its own In play section, apart from the evidence, live and read back', () => {
+    api.load(issue);
+    expect(check()).not.toContain('In play');
+    api.act('park');
+    expect(api.S.pieces[api.S.cur].id).toBe('H2');
+    const h = check();
+    expect(h).toMatch(/Evidence <span>[\s\S]*In play <span>a worked case of the piece<\/span>/);
+    // One sentence a step, numbered in the mark's place.
+    const steps = [
+      ...h.matchAll(
+        /class="ln step"><span class="mk">(\d)<\/span><span class="wd"><\/span><span class="q">([^<]*)/g,
+      ),
+    ];
+    expect(steps.map((m) => m[1])).toEqual(['1', '2', '3']);
+    expect(steps[0][2]).toBe('your Joy is 30, at a Joy mood capacity of 30.');
+    expect(steps[2][2]).toBe('Your Joy drops to 20 with it, and you spend nothing.');
+    api.act('park');
+    api.viewPiece(1);
+    expect(check()).toMatch(
+      /In play <span>a worked case of the piece<\/span><\/div><\/div><div class="d-plain d-step"><div class="ln step"><span class="mk">1</,
+    );
+  });
+
   test("an issue named in a piece or in Claude's lines links to it on GitHub", () => {
     api.load(issue);
     for (let i = 0; i < 6 && api.S.pieces[api.S.cur].id !== 'A2'; i++) api.act('park');

@@ -281,8 +281,7 @@
       .replay button:disabled { color: var(--mute); opacity: 0.6; }
       .replay button kbd { font-family: var(--mono); font-size: 0.78em; color: var(--mute); margin-left: 2px; }
       .replay .warn { color: var(--red); margin-bottom: 4px; }
-      .play { margin-top: 8px; font-size: 0.93rem; }
-      .play b { font-family: var(--mono); font-size: 0.75rem; color: var(--mute); letter-spacing: 0.08em; }
+      .ln.step .mk { font-family: var(--mono); font-size: 0.8em; color: var(--mute); }
       .time { font-family: var(--mono); font-size: 0.7rem; color: var(--mute); margin-left: 6px; }
     </style>
     <style>
@@ -402,7 +401,7 @@
       .d-whole { color: var(--link); text-transform: none; letter-spacing: 0; }
       .d-st { display: grid; grid-template-columns: 2.4em 1fr; gap: 4px; font-family: var(--serif); font-size: 1.13rem; line-height: 1.45; }
       .d-n { font-family: var(--mono); font-size: 0.72rem; color: var(--mute); padding-top: 5px; }
-      .d-line.k-ev { padding-top: 3px; padding-bottom: 3px; }
+      .d-line.k-ev, .d-step { padding-top: 3px; padding-bottom: 3px; }
       .d-line.struck .ln .q, .d-line.struck .ln .ref { text-decoration: line-through; text-decoration-color: var(--red); text-decoration-thickness: 2px; }
       .d-line.struck .ln .q { color: var(--mute); }
       .d-line.armed { box-shadow: inset 0 1px 0 var(--red), inset 0 -1px 0 var(--red); }
@@ -1067,7 +1066,11 @@
       // Only "press" is borrowed: "present" is the viva's word for Claude putting a piece forward.
       const D_GAME = { ask: 'press' };
       const D_NAME = (id) => MOVES.find((m) => m.id === id).label;
-      const statements = (p) => says(p).split(/(?<=[.:!?”])\s+(?=[A-Z“])/).filter(Boolean);
+      const SENTENCE = /(?<=[.:!?”])\s+(?=[A-Z“])/;
+      const statements = (p) => says(p).split(SENTENCE).filter(Boolean);
+      // A worked case, one sentence a step, numbered where evidence has its mark and word.
+      const stepsHtml = (play, cls = '') => play.split(SENTENCE).filter(Boolean)
+        .map((t, i) => `<div class="${cls}"><div class="ln step"><span class="mk">${i + 1}</span><span class="wd"></span><span class="q">${escRefs(t)}</span></div></div>`).join('');
       const bill = (p) => ['from', 'stretches', 'needs', 'overturns', 'open'].map((w) => [w, p.lines.filter((l) => l.word === w).length]).filter(([, n]) => n).map(([w, n]) => `${MARK[w]} ${n} ${WORD[w]}`).join(' · ');
       // The move Claude's pick suggests, read from its first word. Shown only beside the move made.
       function pickMove(p) {
@@ -1453,13 +1456,14 @@
         const ev = all.filter((r) => r.kind === 'ev').map(line).join('');
         const knocked = (p.knocked ?? []).length ? `<div class="d-hint">Knocked out by your correction:</div>${knockedHtml(p)}` : '';
         const extra = knocked + (p.objections ?? []).map(attackHtml).join('')
-          + (p.note ? `<div class="mute" style="font-size:.9rem;margin-top:6px">${escRefs(p.note)}</div>` : '')
-          + (p.play ? `<div class="play"><b>IN PLAY</b> ${esc(p.play)}</div>` : '');
+          + (p.note ? `<div class="mute" style="font-size:.9rem;margin-top:6px">${escRefs(p.note)}</div>` : '');
+        // The example sits apart from the evidence: it shows what the piece means, not why it holds.
+        const play = p.play ? `<div class="d-plain d-gap"><div class="d-sec">In play <span>a worked case of the piece</span></div></div>${stepsHtml(p.play, 'd-plain d-step')}` : '';
         const help = `${kbd('↑')}${kbd('↓')} or ${kbd('j')}${kbd('k')} slide the ruler · click drops it${whole ? '' : ` · ${kbd('0')} or ${kbd('esc')} lifts it to the whole piece`}`;
         return `<div class="d-sheet" id="sheet">${ribbon}
           <div class="d-piece ${whole ? 'whole' : ''}">${line(all[0])}${stale}${all.filter((r) => r.kind === 'stmt').map(line).join('')}${whole && slip ? slipRow(all[0]) : ''}${ro?.after ? `<div class="d-plain">${ro.after}</div>` : ''}</div>
           <div class="d-plain d-gap"><div class="d-sec">Evidence <span>what the piece rests on and costs</span></div></div>
-          ${ev || '<div class="d-plain mute">No source lines.</div>'}${extra ? `<div class="d-plain">${extra}</div>` : ''}
+          ${ev || '<div class="d-plain mute">No source lines.</div>'}${extra ? `<div class="d-plain">${extra}</div>` : ''}${play}
           ${ro ? '' : `<div class="d-plain d-help">${help}</div>`}</div>`;
       }
       // Just above the strip: what accepting also accepts, or a ruling's slip with what it would reach.
