@@ -25,4 +25,4 @@ At creation you pick one of three backstory memories to start surfaced (see [[Su
 
 ## A source of memories
 
-Backstory is one of four sources of memories the vision lists, beside trading, living in the Dreamlands and finding them. The designer has not confirmed that list (see [[Memory]]).
+Backstory is one of four sources of memories the vision lists, beside trading, living in the Dreamlands and finding them. That list is still open (see [[Memory]]).
