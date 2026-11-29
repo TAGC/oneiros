@@ -268,13 +268,16 @@
       }
     </style>
     <style>
-      /* Replay bar: prototype chrome. */
-      .replay { position: fixed; bottom: 16px; left: 16px; z-index: 30; background: #111; color: #fff; border-radius: 12px; padding: 8px 10px; font: 12px/1.4 var(--mono); box-shadow: 0 4px 20px #0006; max-width: 360px; }
+      /* The source strip: a thin bar along the foot of the desk saying where the theory came from,
+         whether Claude is live, and a way to start again. The page leaves room for it. */
+      .replay { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; background: var(--page); color: var(--mute); border-top: 1px solid var(--line); padding: 6px 20px; font-size: 0.82rem; }
       .replay:empty { display: none; }
-      .replay .row { display: flex; gap: 6px; align-items: center; }
-      .replay button { background: #333; border: none; color: #fff; border-radius: 6px; padding: 3px 8px; font: inherit; }
-      .replay .cap { margin-top: 6px; color: #cfcfe8; white-space: normal; }
-      .replay .free { color: #f0b062; }
+      body:has(#replay:not(:empty)) { padding-bottom: 40px; }
+      .replay .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+      .replay .row b { color: var(--ink); font-weight: 600; }
+      .replay button { background: transparent; color: var(--ink); border: 1px solid var(--line); border-radius: 99px; padding: 1px 10px; font: inherit; }
+      .replay button:hover { border-color: var(--link); }
+      .replay .warn { color: var(--red); margin-bottom: 4px; }
       .play { margin-top: 8px; font-size: 0.93rem; }
       .play b { font-family: var(--mono); font-size: 0.75rem; color: var(--mute); letter-spacing: 0.08em; }
       .time { font-family: var(--mono); font-size: 0.7rem; color: var(--mute); margin-left: 6px; }
@@ -985,13 +988,12 @@
       function flash(t) { flashMsg = t; render(); setTimeout(() => { flashMsg = null; render(); }, 1400); }
       const param = (k) => new URLSearchParams(location.search).get(k);
       const source = () => (param('source') === 'fixtures' ? 'fixtures' : 'github');
-      // Bottom bar: where the theory came from, where its body departs from the format, and a way
+      // The source strip: where the theory came from, where its body departs from the format, and a way
       // to start the viva again.
       function sourceBar() {
         const from = THEORY.fixture ? `fixture ${THEORY.ref}` : `issue #${THEORY.number}, from GitHub`;
-        return `<div class="row"><b>${esc(from)}</b><span style="flex:1"></span><button data-restart title="Start the viva again">⟲ restart</button></div>
-          ${THEORY.problems.length ? `<div class="cap" style="color:var(--red)">The body departs from the format: ${esc(THEORY.problems.join('; '))}. Pieces may be missing or misread.</div>` : ''}
-          <div class="cap">${live() ? 'Live: Claude replies from headless Claude Code, read-only. Add ?fake=1 to rehearse with canned replies.' : 'Rehearsal: Claude’s replies are canned placeholders.'} Nothing is posted or recorded.</div>`;
+        return `${THEORY.problems.length ? `<div class="warn">The body departs from the format: ${esc(THEORY.problems.join('; '))}. Pieces may be missing or misread.</div>` : ''}
+          <div class="row"><b>${esc(from)}</b><span>${live() ? 'Live: Claude replies from headless Claude Code, read-only. Add ?fake=1 to rehearse with canned replies.' : 'Rehearsal: Claude’s replies are canned placeholders.'} Nothing is posted or recorded.</span><span style="flex:1"></span><button data-restart title="Start the viva again">⟲ restart</button></div>`;
       }
 
       // ---------- Shelf: every theory issue by state. ----------
