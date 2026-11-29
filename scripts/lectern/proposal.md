@@ -130,8 +130,9 @@ LECTERN  Viva  ✧#NN1 <Fixture theory A>   27 Nov            piece 3 of 7
    Replied once. Your ruling: amend, refute, correct the evidence, or let it
    stand.
 ------------------------------------------------------------------------------
- [a] ask  [c] challenge  [e] correct the evidence  [m] amend  [l] lean
- [x] refute  [y] accept  [p] park
+ EXAMINE  [a] ask  [c] challenge
+ FIX      [w] reword  [e] correct the evidence   (aim at a statement or line)
+ RULE     [m] amend  [l] lean  [x] refute  [y] accept  [p] park
  Your words: ________________________________________________   [enter] send
                                                      ● Claude is listening
 ```
