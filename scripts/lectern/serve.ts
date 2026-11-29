@@ -13,13 +13,16 @@
 // POST /api/viva/<ref>/move  -> Claude's reply to one move, from headless Claude Code: { lines } or { error };
 //                               wiki links and page paths in it become links to the hosted wiki (links.ts)
 // POST /api/viva/<ref>/restart -> forget the viva's Claude conversation and its sitting log; the next move starts a new one
+// POST /api/viva/<ref>/undo    -> take the last move off the sitting log: { undone } or { error }; Claude
+//                                 hears it was withdrawn with the next move
+// POST /api/viva/<ref>/redo    -> put the last undone move back, { entry } in the body: { ok } or { error }
 // GET  /api/viva/<ref>/log     -> the sitting log: { moves }, each answered move with Claude's reply, in order
 // $LECTERN_CLAUDE names another claude binary (a stub, for testing), and $LECTERN_SESSIONS
 // another folder for the conversations.
 // Fixtures live in fixtures/: <name>.md is a theory issue body, its title in a first-line
 // comment "<!-- … title: ✧ Title -->"; <name>.json is an issue with a history (state and
 // comments), its body taken from the .md named by "bodyFrom".
-import { appendFile, mkdir, rm } from 'node:fs/promises';
+import { appendFile, mkdir, rm, writeFile } from 'node:fs/promises';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { linkWiki } from './links';
 import { readFixture, readIssue } from './pieces';
@@ -274,7 +277,9 @@ function moveText(m: Move) {
 }
 
 const sessionFile = (ref: string) => Bun.file(new URL(`${ref}.json`, sessions));
-type Session = { id: string; turns: number };
+// withdrawn: moves undone since Claude's last turn. Claude's conversation still holds them, so the
+// next move tells it they were withdrawn.
+type Session = { id: string; turns: number; withdrawn?: Logged[] };
 async function session(ref: string): Promise<Session | null> {
   const f = sessionFile(ref);
   return (await f.exists()) ? f.json() : null;
@@ -301,6 +306,43 @@ async function readLog(ref: string): Promise<Logged[]> {
     .split('\n')
     .filter(Boolean)
     .map((l) => JSON.parse(l) as Logged);
+}
+async function writeLog(ref: string, log: Logged[]) {
+  await mkdir(sessions, { recursive: true });
+  await writeFile(logPath(ref), log.map((e) => JSON.stringify(e) + '\n').join(''));
+}
+// Claude's conversation still holds the moves the designer undid: before the next move, say so.
+function withdrawalNote(withdrawn: Logged[]) {
+  return [
+    'The designer withdrew these moves and your replies to them. Treat them as never made:',
+    ...withdrawn.map((e) => `  - ${e.piece}, ${e.move}${e.words?.trim() ? `: "${e.words}"` : ''}`),
+  ].join('\n');
+}
+const sameEntry = (a: Logged, b: Partial<Logged> | undefined) =>
+  !!b &&
+  a.piece === b.piece &&
+  a.move === b.move &&
+  (a.words ?? '') === (b.words ?? '') &&
+  a.t === b.t &&
+  JSON.stringify(a.lines) === JSON.stringify(b.lines);
+async function undoMove(ref: string) {
+  const log = await readLog(ref);
+  const last = log.pop();
+  if (!last) return json({ error: 'Nothing to undo' }, 409);
+  await writeLog(ref, log);
+  const s = await session(ref);
+  if (s) await saveSession(ref, { ...s, withdrawn: [...(s.withdrawn ?? []), last] });
+  return json({ undone: last });
+}
+async function redoMove(ref: string, entry: Partial<Logged> | undefined) {
+  const s = await session(ref);
+  const last = s?.withdrawn?.at(-1);
+  if (!s || !last || !sameEntry(last, entry))
+    return json({ error: 'That move is not the last one undone' }, 409);
+  await mkdir(sessions, { recursive: true });
+  await appendFile(logPath(ref), JSON.stringify(last) + '\n');
+  await saveSession(ref, { ...s, withdrawn: s.withdrawn!.slice(0, -1) });
+  return json({ ok: true });
 }
 async function logMove(ref: string, m: Move, lines: string[]) {
   const entry: Logged = {
@@ -386,7 +428,9 @@ async function vivaMove(ref: string, m: Move, gen: number) {
   if (old && old.turns > 0) {
     s = old;
     flags.push('--resume', s.id);
-    prompt = moveText(m);
+    prompt = [...(s.withdrawn?.length ? [withdrawalNote(s.withdrawn)] : []), moveText(m)].join(
+      '\n\n',
+    );
   } else {
     // A first turn that failed may have left a half-made conversation: start a new one.
     s = { id: crypto.randomUUID(), turns: 0 };
@@ -409,7 +453,8 @@ async function vivaMove(ref: string, m: Move, gen: number) {
   current();
   const text = await claude(ref, flags, prompt);
   current();
-  await saveSession(ref, { ...s, turns: s.turns + 1 });
+  // Claude has now heard of the withdrawn moves.
+  await saveSession(ref, { id: s.id, turns: s.turns + 1 });
   const lines = text
     .split('\n')
     .map((l) => l.trim())
@@ -439,6 +484,12 @@ async function viva(ref: string, action: string, req: Request) {
     return json({ ok: true });
   }
   if (busy.has(ref)) return json({ error: 'Claude is still answering the last move' }, 409);
+  if (action === 'undo') return hold(ref, () => undoMove(ref));
+  if (action === 'redo')
+    return hold(ref, async () => {
+      const body = (await req.json().catch(() => null)) as { entry?: Logged } | null;
+      return redoMove(ref, body?.entry);
+    });
   const gen = generation(ref);
   return hold(ref, async () => {
     try {
@@ -472,7 +523,7 @@ const server = Bun.serve({
     const no = refused(req, srv.port ?? 0);
     if (no) return no;
     const url = new URL(req.url);
-    const move = url.pathname.match(/^\/api\/viva\/([^/]+)\/(move|restart|log)$/);
+    const move = url.pathname.match(/^\/api\/viva\/([^/]+)\/(move|restart|undo|redo|log)$/);
     if (move && move[2] === 'log' && req.method === 'GET') {
       const ref = decodeURIComponent(move[1]);
       if (!/^\d+$/.test(ref) && !/^[a-z0-9-]+$/.test(ref))
