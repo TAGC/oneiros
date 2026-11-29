@@ -872,6 +872,8 @@ describe('live replies', () => {
     expect(h).toContain(
       'means <b>Coherence</b>, see <code>coherence.md:34</code>, <i>only</i> that.',
     );
+    // Quotes, straight or curly, read like the evidence's.
+    expect(h).toContain('✔ <q class="q">Maximum</q> means');
     expect(h).toContain('&lt;b&gt;raw&lt;/b&gt; stays text');
     expect(h).not.toContain('**Coherence**');
   });
