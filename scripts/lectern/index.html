@@ -167,7 +167,9 @@
       .sh-ast.mock .ring { stroke-dasharray: 5 3; }
       .sh-ast .ring, .sh-key .ring { fill: none; stroke: var(--ast, #c3c6e8); stroke-width: 1.5; }
       .sh-ast .core, .sh-key .core { fill: #fff8ea; }
-      .sh-ast .glow { fill: url(#sh-glow); }
+      /* Only the hub, the spokes and the names take the pointer: a glow or ring is wider than it looks. */
+      .sh-ast .glow { fill: url(#sh-glow); pointer-events: none; }
+      .sh-ast .ring { pointer-events: none; }
       .sh-ast .core.gone, .sh-key .core.gone { fill: #8a87a6; }
       .sh-ast .core.missing, .sh-key .core.missing { fill: #15163188; stroke: #a09eba; stroke-width: 1.2; stroke-dasharray: 2 1.6; }
       .sh-ast .glyph { fill: var(--ast); font-size: 13px; }
