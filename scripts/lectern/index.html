@@ -140,7 +140,7 @@
       .sh-sky.dragging > svg { cursor: grabbing; }
       .sh-th.hot { border-color: var(--link); box-shadow: 0 0 0 1px var(--link); }
       .sh-sky.hovering .sh-ast:not(.hot) { opacity: 0.25; }
-      .sh-sky.hovering .sh-ast.hot .spoke { opacity: 0.9; stroke-width: 1.4; }
+      .sh-sky.hovering .sh-ast.hot .spoke { opacity: 0.8; }
       .sh-sky.hovering .sh-ast.hot .hub { filter: drop-shadow(0 0 4px var(--ast)); }
       @media (max-width: 900px) { .sh-cols { grid-template-columns: 1fr; } .sh-cols .sh-skycol { position: static; } }
       .sh-sky text.sh-name, .sh-sky text.sh-sub, .sh-sky .sh-link text, .sh-sky text.sh-row { font-family: var(--sans); }
@@ -150,7 +150,7 @@
       .sh-ast.rejected { --ast: #ff8578; }
       .sh-ast.closed { opacity: 0.5; }
       .sh-ast[data-viva] { cursor: pointer; }
-      .sh-ast .spoke { stroke: var(--ast, #c3c6e8); stroke-width: 1; stroke-linecap: round; opacity: 0.55; }
+      .sh-ast .spoke { stroke: var(--ast, #c3c6e8); stroke-width: calc(0.8px * var(--s, 1)); stroke-linecap: round; opacity: 0.3; }
       .sh-ast .hub { transform: scale(var(--s, 1)); }
       .sh-key .sh-ast .hub { transform: none; }
       .sh-ast .hub circle { fill: #151631; stroke: var(--ast, #c3c6e8); stroke-width: 1.4; }
@@ -169,11 +169,12 @@
       .sh-ast.promising .sh-name { fill: #cbc5f5; }
       .sh-sub { font-size: calc(9px * var(--s, 1)); fill: var(--ast); opacity: 0.8; }
       .sh-ast[data-viva]:hover .sh-name, .sh-ast[data-viva]:hover .hub { filter: brightness(1.3); }
-      .sh-link line, .sh-key .arrow { stroke: #e6e5f2; stroke-opacity: 0.75; stroke-width: 1.4; }
-      .sh-link.supersedes line { stroke-width: 2.8; }
-      .sh-link.rival line, .sh-key .rival { stroke: #a09eba; stroke-opacity: 0.6; stroke-width: 1.2; stroke-dasharray: 1.5 4; stroke-linecap: round; }
-      .sh-link text { font-size: calc(9px * var(--s, 1)); font-style: italic; fill: #c9c6e6; }
-      #sh-arrow path { fill: #e6e5f2; }
+      /* Theory to theory: warm gold and bold, apart from the lilac theories and their faint spokes. */
+      .sh-link line, .sh-key .arrow { stroke: #f0c987; stroke-width: calc(2.2px * var(--s, 1)); stroke-linecap: round; filter: drop-shadow(0 0 2px #f0c98766); }
+      .sh-link.supersedes line, .sh-key .arrow.thick { stroke-width: calc(3.6px * var(--s, 1)); }
+      .sh-link.rival line, .sh-key .rival { stroke: #f0c987; stroke-opacity: 0.85; stroke-width: calc(1.6px * var(--s, 1)); stroke-dasharray: calc(6px * var(--s, 1)) calc(4px * var(--s, 1)); stroke-linecap: butt; }
+      .sh-link text { font-size: calc(10px * var(--s, 1)); font-weight: 600; fill: #f0c987; }
+      #sh-arrow path { fill: #f0c987; }
       .sh-rule { stroke: #a09eba; stroke-opacity: 0.3; stroke-dasharray: 3 4; }
       .sh-row { font-size: calc(10px * var(--s, 1)); fill: #a09eba; }
       .sh-key { position: absolute; left: 10px; bottom: 10px; font-size: 0.78rem; color: #c9c6e6; }
@@ -1066,15 +1067,14 @@
         });
         const figOf = (n) => figs.find((g) => g.t.number === n);
 
-        // Builds-on and supersedes: an arrow from hub to hub. Rivals that share a star need no
-        // line; other rivals get a faint one. A rivalry is written on both issues: draw it once.
+        // Builds-on and supersedes: an arrow from hub to hub; rivals: a dashed line. A rivalry is
+        // written on both issues: draw it once.
         const seen = new Set();
         const links = figs.flatMap((g) => g.t.links.map((l) => {
           const h = figOf(l.to);
           const key = l.kind === 'rival' ? [g.t.key, h?.t.key].sort().join() : `${g.t.key}>${h?.t.key}`;
           if (!h || h === g || seen.has(key)) return '';
           seen.add(key);
-          if (l.kind === 'rival' && claims(g.t).some((n) => claims(h.t).includes(n))) return '';
           const dx = h.c.x - g.c.x, dy = h.c.y - g.c.y, d = Math.hypot(dx, dy) || 1, cut = Math.min(13, d / 3);
           const [x1, y1, x2, y2] = [g.c.x + (dx / d) * cut, g.c.y + (dy / d) * cut, h.c.x - (dx / d) * cut, h.c.y - (dy / d) * cut].map(f1);
           const arrow = l.kind === 'rival' ? '' : ' marker-end="url(#sh-arrow)"';
@@ -1175,12 +1175,12 @@
           ['<circle class="core gone" cx="14" cy="7" r="2.8"/>', 'question closed'],
           ['<circle class="core missing" cx="14" cy="7" r="3.2"/>', 'question not cached'],
           ['<line class="arrow" x1="2" y1="7" x2="22" y2="7" marker-end="url(#sh-arrow)"/>', 'builds on'],
-          ['<line class="arrow" x1="2" y1="7" x2="22" y2="7" style="stroke-width: 2.8" marker-end="url(#sh-arrow)"/>', 'supersedes'],
+          ['<line class="arrow thick" x1="2" y1="7" x2="22" y2="7" marker-end="url(#sh-arrow)"/>', 'supersedes'],
           ['<line class="rival" x1="2" y1="7" x2="26" y2="7"/>', 'rival'],
           ...(list.some((t) => t.mock) ? [[`<g class="sh-ast mock"><g transform="translate(14 7) scale(0.75)"><g class="hub"><circle r="8.5"/><text class="glyph" y="4.5" text-anchor="middle">✧</text></g></g></g>`, 'mock']] : []),
         ].map(([sw, txt]) => `<span><svg viewBox="0 0 28 14" width="28" height="14" aria-hidden="true">${sw}</svg>${txt}</span>`).join('');
         return `<div class="sh-sky astrolabe" data-cluster="${sky.by === 'constellations' ? 'constellations' : 'areas'}" data-settled="linked"><svg class="al-view-sky" viewBox="${view.x} ${view.y} ${view.w} ${view.h}" style="--s: ${view.w / W}" role="img" aria-label="The theories as asterisms on the Astrolabe's night sky">
-          ${fade}<defs><radialGradient id="sh-glow"><stop offset="0" stop-color="#fff8ea" stop-opacity="0.35"/><stop offset="1" stop-color="#fff8ea" stop-opacity="0"/></radialGradient><marker id="sh-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z"/></marker></defs>
+          ${fade}<defs><radialGradient id="sh-glow"><stop offset="0" stop-color="#fff8ea" stop-opacity="0.35"/><stop offset="1" stop-color="#fff8ea" stop-opacity="0"/></radialGradient><marker id="sh-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z"/></marker></defs>
           ${sky.art ?? ''}${row}${empty}${links}${groups}</svg>
           ${VB_ERROR ? `<div class="sh-zoom"><span>${esc(VB_ERROR)}</span></div>` : sky.stars.length && list.length && VB ? `<div class="sh-zoom"><button data-zoom="in" title="Zoom in">+</button><button data-zoom="out" title="Zoom out">−</button><button data-zoom="home" title="Back to the asterisms">Asterisms</button><button data-zoom="whole" title="The whole sky">Whole sky</button></div>` : ''}
           <details class="sh-key"><summary>Key</summary><div>${key}</div></details></div>`;

@@ -594,9 +594,10 @@ describe('the Shelf', () => {
     expect(sh).toContain('question map for #53 · reduced to a question');
     expect(sh).toContain('theory · passed with open objections');
     expect(sh).toContain('1 new term · 2 rules · 2 answers');
-    // The rivals share #182, so only the builds-on link is drawn.
-    expect(sh.match(/class="sh-link /g) ?? []).toHaveLength(1);
+    // Every link is drawn, the rivals sharing #182 too.
+    expect(sh.match(/class="sh-link /g) ?? []).toHaveLength(2);
     expect(sh).toContain('class="sh-link builds"');
+    expect(sh).toContain('class="sh-link rival"');
     expect(sh).toMatch(/<li><b>✧#901 [^<]+<\/b>: ✧#902 builds on it/);
     // Closed as not planned is rejected.
     expect(sh).toMatch(/✧#904 Magic works like pressure[\s\S]*?rejected/);
