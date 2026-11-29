@@ -629,6 +629,11 @@ describe('the Shelf', () => {
     expect(by['✧#903']).not.toContain('class="ring"');
     expect(by['✧#903']).not.toContain('class="spoke"');
     expect(by['✧#904']).toMatch(/class="sh-ast rejected mock closed"/);
+    // A question map's hub is hollow, a theory's filled: maps carry the map class, theories don't.
+    expect(by['✧']).toMatch(/class="sh-ast [^"]*\bmap"/);
+    expect(by['✧#903']).toMatch(/class="sh-ast [^"]*\bmap"/);
+    expect(by['✧#901']).not.toMatch(/class="sh-ast [^"]*\bmap"/);
+    expect(sh).toContain('question map</span>');
     // The sky under them is the Astrolabe's, drawn by the server, in its clustering; the asterisms
     // draw no star of their own over an open claimed one, so its glyph shows its status.
     expect(sh).toMatch(
