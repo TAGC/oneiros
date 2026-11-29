@@ -181,6 +181,8 @@ type Move = {
   challenged?: boolean;
   reach?: Record<string, string[]>;
   states?: Record<string, string>;
+  /** Only on a reply to Claude: the answer it replies to, as the page shows it. */
+  to?: { t: string; lines: string[] };
 };
 
 const READ_TOOLS = 'Read,Grep,Glob';
@@ -216,9 +218,26 @@ const SYSTEM = (
 - You record nothing, post nothing and change no file. The page tracks the pieces and their states and presents the next piece itself: reply only to the move.
 - The designer's words are a ruling on the theory: quote them exactly and bare, never paraphrased.
 - When you propose new wording for one statement of the current piece, write it on a line of its own, exactly: Offer S<n>: "<the words>". n is the statement's number as the move lists it (S1, S2…). At most one offer per statement in a reply. The page shows it as an offer the designer may take; the words become the designer's only if they send them.
+- When the designer replies to your answer (a reply, not a move), answer them. If you were wrong, say so plainly: begin your answer with a line of its own, exactly: Corrected. Then give the corrected lines in full, in the usual marks. Offer lines work in an answer too.
 - Reply in a few short lines (at most eight), plain text, no headings or tables. Start each line with its mark: ✔ from, ✘ clash, ⚠ stretch, ❓ not said, ➡️ pick. Every ✔ line carries an exact quote and its page, written as the page's wiki link and status, a colon, then the quote: [[Force]] (Tenet): "A will's total force is capped…". Never a file path. The page links the source to the hosted wiki and sets it under the quote.`;
 
+// A reply to Claude: the designer answers Claude's answer directly. It rules on nothing.
+function replyText(m: Move) {
+  const p = m.piece;
+  return [
+    `Reply: the designer replies to your answer at ${m.to?.t ?? 'an earlier turn'}. This is not a move on the theory: it rules on nothing and changes no piece.`,
+    `Your answer:\n<answer>\n${(m.to?.lines ?? []).join('\n')}\n</answer>`,
+    `The designer's words, exactly:\n<words>\n${m.words ?? ''}\n</words>`,
+    `Piece: ${p.id} (${p.kind}${p.status ? `, ${p.status}` : ''})${p.title ? `: ${p.title}` : ''}`,
+    ...(p.statements?.length
+      ? ['It says, statement by statement:', ...p.statements.map((s, i) => `  S${i + 1}: ${s}`)]
+      : []),
+    ...(m.challenged ? ["The designer's ruling on their challenge is still to come."] : []),
+  ].join('\n');
+}
+
 function moveText(m: Move) {
+  if (m.move === 'reply') return replyText(m);
   const p = m.piece;
   const lines = (p.lines ?? []).map((l) =>
     `  - ${l.word} ${l.ref ?? ''}${l.text ? `: ${l.text}` : ''}`.trimEnd(),
@@ -272,6 +291,8 @@ const logPath = (ref: string) => fileURLToPath(new URL(`${ref}.log.jsonl`, sessi
 type Logged = Pick<Move, 'move' | 'words' | 'conf' | 'aim' | 't'> & {
   piece: string;
   lines: string[];
+  /** Only on a reply: the `t` of the Claude entry it answers. */
+  to?: string;
 };
 async function readLog(ref: string): Promise<Logged[]> {
   const f = Bun.file(logPath(ref));
@@ -290,6 +311,7 @@ async function logMove(ref: string, m: Move, lines: string[]) {
     aim: m.aim ?? null,
     t: m.t,
     lines,
+    ...(m.to ? { to: m.to.t } : {}),
   };
   await mkdir(sessions, { recursive: true });
   await appendFile(logPath(ref), JSON.stringify(entry) + '\n');

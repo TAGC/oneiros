@@ -1634,9 +1634,11 @@ describe('the server', () => {
   const tmp = mkdtempSync(join(tmpdir(), 'lectern-'));
   const sessions = join(tmp, 'sessions');
   const stub = join(tmp, 'claude');
+  // The stub keeps the arguments of its last run, so a test can read the prompt it was given.
+  const argsFile = join(tmp, 'args.json');
   writeFileSync(
     stub,
-    `#!${process.execPath}\nawait Bun.sleep(300);\nconsole.log(JSON.stringify({ result: '✔ stub reply' }));\n`,
+    `#!${process.execPath}\nawait Bun.write(${JSON.stringify(argsFile)}, JSON.stringify(process.argv.slice(2)));\nawait Bun.sleep(300);\nconsole.log(JSON.stringify({ result: '✔ stub reply' }));\n`,
   );
   chmodSync(stub, 0o755);
   beforeAll(async () => {
@@ -1713,6 +1715,44 @@ describe('the server', () => {
     await viva('restart');
     expect(await log()).toEqual({ moves: [] });
     expect((await fetch(`${base}/api/viva/Bad%20Ref/log`)).status).toBe(400);
+  });
+
+  test("a reply to Claude: its prompt quotes the answer, and the log keeps the answer's time", async () => {
+    const log = () => fetch(`${base}/api/viva/example/log`).then((r) => r.json());
+    const args = (): string[] => JSON.parse(readFileSync(argsFile, 'utf8'));
+    await viva('restart');
+    expect((await viva('move', aMove)).status).toBe(200);
+    const system = args()[args().indexOf('--append-system-prompt') + 1];
+    expect(system).toContain('begin your answer with a line of its own, exactly: Corrected.');
+    const reply = {
+      move: 'reply',
+      words: 'That is the wrong page.',
+      t: '05:42',
+      piece: { id: 'H1', kind: 'held', statements: ['A lobe is capped.'] },
+      to: { t: '05:41', lines: ['✔ stub reply', '❓ not said: x'] },
+      challenged: true,
+    };
+    expect(await viva('move', reply)).toEqual({ status: 200, lines: ['✔ stub reply'] });
+    const prompt = args()[1];
+    expect(prompt).toStartWith('Reply: the designer replies to your answer at 05:41.');
+    expect(prompt).toContain('This is not a move on the theory');
+    expect(prompt).toContain('<answer>\n✔ stub reply\n❓ not said: x\n</answer>');
+    expect(prompt).toContain('<words>\nThat is the wrong page.\n</words>');
+    expect(prompt).toContain('  S1: A lobe is capped.');
+    expect(prompt).toContain("The designer's ruling on their challenge is still to come.");
+    expect(prompt).not.toContain('Move:');
+    const { moves } = await log();
+    expect(moves[0].to).toBeUndefined();
+    expect(moves[1]).toEqual({
+      piece: 'H1',
+      move: 'reply',
+      words: 'That is the wrong page.',
+      conf: null,
+      aim: null,
+      t: '05:42',
+      lines: ['✔ stub reply'],
+      to: '05:41',
+    });
   });
 
   test('the page and its icon; any other path is 404', async () => {
