@@ -55,7 +55,7 @@ export interface ForbiddenTerm {
 }
 
 /** The superseded Chinese renderings, relative to the repo root. */
-export const ZH_FORBIDDEN = 'src/i18n/zh-forbidden.json';
+const ZH_FORBIDDEN = 'src/i18n/zh-forbidden.json';
 
 /** Reads the superseded Chinese renderings from the repo at `root`. */
 export function forbiddenTerms(root = process.cwd()): ForbiddenTerm[] {
