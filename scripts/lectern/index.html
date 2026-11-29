@@ -128,7 +128,16 @@
       .sh-cols .sh-order { margin-top: 0; }
       .sh-cols .sh-skycol { position: sticky; top: 12px; }
       .sh-cols .sh-sky { width: 100%; margin-left: 0; }
-      .sh-cols .sh-sky > svg { max-height: calc(100vh - 190px); }
+      .sh-cols .sh-sky > svg { max-height: calc(100vh - 120px); }
+      .sh-sky { position: relative; }
+      /* No text selection anywhere on the asterisms map, nor anywhere on the page while it pans. */
+      .sh-skycol, body.sh-panning { -webkit-user-select: none; user-select: none; }
+      .sh-zoom { position: absolute; top: 10px; right: 10px; display: flex; gap: 4px; }
+      .sh-zoom button { background: #151631cc; color: #ecebff; border: 1px solid #a09eba66; border-radius: 99px; padding: 2px 11px; font-size: 0.8rem; cursor: pointer; }
+      .sh-zoom button:hover { border-color: #ecebff; }
+      .sh-zoom span { background: #151631ee; color: #ffb3a8; border: 1px solid #ff857866; border-radius: 99px; padding: 2px 11px; font-size: 0.8rem; }
+      @media (min-width: 901px) { .sh-cols .sh-sky > svg { touch-action: none; cursor: grab; } }
+      .sh-sky.dragging > svg { cursor: grabbing; }
       .sh-th.hot { border-color: var(--link); box-shadow: 0 0 0 1px var(--link); }
       .sh-sky.hovering .sh-ast:not(.hot) { opacity: 0.25; }
       .sh-sky.hovering .sh-ast.hot .edge { filter: drop-shadow(0 0 4px var(--ast)); stroke-width: 2.6; }
@@ -143,28 +152,34 @@
       .sh-ast .edge, .sh-key .edge { stroke: var(--ast, #c3c6e8); stroke-width: 1.6; stroke-linecap: round; }
       .sh-ast.promising .edge { stroke-width: 2.4; filter: drop-shadow(0 0 3px #b4adffaa); }
       .sh-ast.mock .edge, .sh-key .edge.mock, .sh-ast.mock .ring { stroke-dasharray: 5 3; }
+      .sh-ast.mock .ring { stroke-dasharray: 5 3; }
       .sh-ast .ring, .sh-key .ring { fill: none; stroke: var(--ast, #c3c6e8); stroke-width: 1.5; }
       .sh-ast .core, .sh-key .core { fill: #fff8ea; }
       .sh-ast .glow { fill: url(#sh-glow); }
       .sh-ast .core.gone, .sh-key .core.gone { fill: #8a87a6; }
       .sh-ast .core.missing, .sh-key .core.missing { fill: #15163188; stroke: #a09eba; stroke-width: 1.2; stroke-dasharray: 2 1.6; }
       .sh-ast .glyph { fill: var(--ast); font-size: 13px; }
-      .sh-ast text.sh-name, .sh-ast text.sh-sub, .sh-link text, .sh-row { paint-order: stroke; stroke: #151631; stroke-width: 4px; stroke-linejoin: round; }
-      .sh-name { font-size: 13px; font-weight: 600; fill: #ecebff; }
-      .sh-ast.promising .sh-name { fill: #d8d4ff; }
-      .sh-sub { font-size: 10.5px; fill: var(--ast); }
+      .sh-ast text.sh-name, .sh-ast text.sh-sub, .sh-link text, .sh-row { paint-order: stroke; stroke: #151631; stroke-width: calc(3px * var(--s, 1)); stroke-linejoin: round; }
+      .sh-name { font-size: calc(11px * var(--s, 1)); font-weight: 500; fill: #cfcde4; }
+      .sh-ast.promising .sh-name { fill: #cbc5f5; }
+      .sh-sub { font-size: calc(9px * var(--s, 1)); fill: var(--ast); opacity: 0.8; }
       .sh-ast[data-viva]:hover .sh-name, .sh-ast[data-viva]:hover .edge { filter: brightness(1.3); text-decoration: underline; }
       .sh-link line, .sh-key .arrow { stroke: #e6e5f2; stroke-opacity: 0.75; stroke-width: 1.4; }
       .sh-link.supersedes line { stroke-width: 2.8; }
       .sh-link.rival line, .sh-key .rival { stroke: #a09eba; stroke-opacity: 0.6; stroke-width: 1.2; stroke-dasharray: 1.5 4; stroke-linecap: round; }
-      .sh-link text { font-size: 10.5px; font-style: italic; fill: #c9c6e6; }
+      .sh-link text { font-size: calc(9px * var(--s, 1)); font-style: italic; fill: #c9c6e6; }
       #sh-arrow path { fill: #e6e5f2; }
       .sh-rule { stroke: #a09eba; stroke-opacity: 0.3; stroke-dasharray: 3 4; }
-      .sh-row { font-size: 11px; fill: #a09eba; }
-      .sh-key { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 0.8rem; color: var(--mute); margin-top: 8px; align-items: center; }
-      .sh-key span { display: inline-flex; gap: 5px; align-items: center; }
-      .sh-key svg { background: #1b1c3e; border-radius: 3px; color-scheme: dark; }
-      .sh-key .hint { flex-basis: 100%; }
+      .sh-row { font-size: calc(10px * var(--s, 1)); fill: #a09eba; }
+      .sh-key { position: absolute; left: 10px; bottom: 10px; font-size: 0.78rem; color: #c9c6e6; }
+      .sh-key summary { list-style: none; cursor: pointer; background: #151631cc; border: 1px solid #a09eba66; border-radius: 99px; padding: 2px 11px; width: max-content; }
+      .sh-key summary::-webkit-details-marker { display: none; }
+      .sh-key summary:hover { border-color: #ecebff; }
+      .sh-key[open] summary { margin-top: 6px; }
+      .sh-key > div { display: grid; grid-template-columns: repeat(2, max-content); gap: 5px 18px; background: #151631ee; border: 1px solid #a09eba44; border-radius: 8px; padding: 10px 12px; }
+      .sh-key[open] { display: flex; flex-direction: column-reverse; }
+      .sh-key span { display: inline-flex; gap: 7px; align-items: center; white-space: nowrap; }
+      .sh-key svg { color-scheme: dark; }
       .sh-rel { font-size: 0.85rem; color: var(--mute); margin-top: 14px; }
       .band button.shelf-btn { background: transparent; color: inherit; border: 1px solid rgba(236,235,255,.4); border-radius: 99px; padding: 1px 10px; font-size: 0.85rem; cursor: pointer; }
 
@@ -973,6 +988,31 @@
       // into one figure, its asterism. Claimed questions missing from the sky, and theories that claim
       // none, sit in a row under it, in order.
       let SKY = null;
+      // The part of the sky in view. It starts round the asterisms (SKY_HOME); the designer pans and
+      // zooms it as on the Astrolabe, with the Astrolabe's own arithmetic (viewbox.js), and it
+      // survives a redraw of the Shelf.
+      let SKY_BOX = null, SKY_HOME = null, SKY_W = 1000, SKY_H = 1000, VB = null;
+      // Only with a server: the tests run this script without one, and fetch unset.
+      // A server older than the page has no viewbox.js: say so on the sky instead of failing silently.
+      let VB_ERROR = null;
+      if (typeof fetch === 'function') import('./viewbox.js')
+        .then((m) => { VB = m; })
+        .catch(() => { VB_ERROR = 'Pan and zoom need a newer server: restart bun run lectern.'; })
+        .finally(() => { if (!param('issue')) render(); });
+      // The part of the sky to show: every lit star, name and off-map node with a margin, at least
+      // three fifths of the sky wide, widened or deepened towards a 16:10 frame, and kept in the sky.
+      function crop(boxes, W, H) {
+        if (!boxes.length) return { x: 0, y: 0, w: W, h: H };
+        const m = 60;
+        const x1 = Math.min(...boxes.map((b) => b.x1)) - m, x2 = Math.max(...boxes.map((b) => b.x2)) + m;
+        const y1 = Math.min(...boxes.map((b) => b.y1)) - m, y2 = Math.max(...boxes.map((b) => b.y2)) + m;
+        let w = Math.max(x2 - x1, W * 0.6), h = y2 - y1;
+        h = Math.max(h, w / 1.6); w = Math.max(w, h * 1.6);
+        w = Math.min(w, W); h = Math.min(h, H);
+        const clamp = (v, lo, hi) => Math.min(Math.max(v, lo), hi);
+        const x = clamp((x1 + x2) / 2 - w / 2, 0, W - w), y = clamp((y1 + y2) / 2 - h / 2, 0, H - h);
+        return { x: f1(x), y: f1(y), w: f1(w), h: f1(h) };
+      }
       const f1 = (v) => Math.round(v * 10) / 10;
       const shortTitle = (t) => { const s = t.title.replace(/^✧\s*/, ''); return s.length > 34 ? s.slice(0, 33) + '…' : s; };
       // A shortest tree through the stars, as the Astrolabe joins a constellation.
@@ -1048,28 +1088,52 @@
           return lines + g.pts.map((p) => lit(g, p)).join('');
         });
 
-        // Names: beside each asterism, where they overlap least with the other names and lit stars.
-        const taken = [], litAt = figs.flatMap((g) => (g.node ? [g.node] : g.pts));
+        // The part of the sky to show: round the lit stars, or the whole sky. Names are then sized to
+        // the view, so they read the same size however far the sky is cropped.
+        const litAt = figs.flatMap((g) => (g.node ? [g.node] : g.pts));
+        SKY_HOME = crop(litAt.map((p) => ({ x1: p.x - 14, y1: p.y - 14, x2: p.x + 14, y2: p.y + 14 })), W, H);
+        SKY_W = W; SKY_H = H;
+        const v = SKY_HOME, view = SKY_BOX ?? SKY_HOME;
+        const s = v.w / W;
+
+        // Names: beside each asterism, where they overlap least with the other names, the lit stars
+        // and the sky's own names (constellations, their facts, the cluster with none). The sky's names
+        // are read from the art at its scale, with a rough width per letter.
+        const taken = [];
+        const k = Number(/scale\(([\d.]+)\)/.exec(sky.art ?? '')?.[1] ?? 1);
+        const textBox = (x, y, text, size) => {
+          const half = text.length * size * 0.28 + 4 * s;
+          return { x1: x * k - half, y1: y * k - size - 4 * s, x2: x * k + half, y2: y * k + size * 0.35 + 4 * s };
+        };
+        const art = sky.art ?? '';
+        const clusterArt = /<g class="al-cluster-names"[^>]*>([\s\S]*?)<\/g>/.exec(art)?.[1] ?? '';
+        const skyNames = [
+          ...[...art.matchAll(/<text class="(al-cname|al-cmeta)" x="([\d.-]+)" y="([\d.-]+)"[^>]*>([^<]*)/g)].map(([, c, x, y, t]) => textBox(+x, +y, t, (c === 'al-cname' ? 16 : 12) * k)),
+          ...[...clusterArt.matchAll(/<text x="([\d.-]+)" y="([\d.-]+)"[^>]*>([^<]*)/g)].map(([, x, y, t]) => textBox(+x, +y, t, 17 * k)),
+        ];
         const hit = (a, b) => Math.max(0, Math.min(a.x2, b.x2) - Math.max(a.x1, b.x1)) * Math.max(0, Math.min(a.y2, b.y2) - Math.max(a.y1, b.y1));
+        const NAME = 11 * s, SUB = 9 * s, GAP = 10 * s + 4;
         const names = figs.map((g) => {
           const head = `${g.t.label} ${shortTitle(g.t)}`, sub = `${STATE_LABEL[g.t.state] ?? g.t.state}${g.t.mock ? ' · mock' : ''}`;
-          const w = Math.max(head.length * 7, sub.length * 5.8) + 6, h = 30;
+          const w = Math.max(head.length * NAME * 0.56, sub.length * SUB * 0.56) + 6 * s, h = NAME + SUB + 6 * s;
           const { x1, y1, x2, y2 } = g.box;
           const spots = [];
-          for (const dy of [0, 16, -16, 32, -32, 48]) {
-            spots.push({ x: g.c.x - w / 2, y: y1 - 14 - h + dy, a: 'middle' }, { x: g.c.x - w / 2, y: y2 + 14 + dy, a: 'middle' },
-              { x: x2 + 14, y: g.c.y - h / 2 + dy, a: 'start' }, { x: x1 - 14 - w, y: g.c.y - h / 2 + dy, a: 'end' });
+          for (const step of [0, 1, -1, 2, -2, 3, -3, 4]) {
+            const dy = step * h * 0.6;
+            spots.push({ x: g.c.x - w / 2, y: y1 - GAP - h - Math.max(0, -dy), a: 'middle' }, { x: g.c.x - w / 2, y: y2 + GAP + Math.max(0, dy), a: 'middle' },
+              { x: x2 + GAP, y: g.c.y - h / 2 + dy, a: 'start' }, { x: x1 - GAP - w, y: g.c.y - h / 2 + dy, a: 'end' });
           }
           let best = null;
-          spots.forEach((s, i) => {
-            const b = { x1: s.x, y1: s.y, x2: s.x + w, y2: s.y + h };
-            const out = Math.max(0, -b.x1) + Math.max(0, b.x2 - W) + Math.max(0, -b.y1) + Math.max(0, b.y2 - H);
-            const cost = taken.reduce((a, o) => a + hit(b, o) * 10, 0) + litAt.reduce((a, p) => a + hit(b, { x1: p.x - 8, y1: p.y - 8, x2: p.x + 8, y2: p.y + 8 }), 0) + out * 400 + i;
-            if (!best || cost < best.cost) best = { ...s, b, cost };
+          spots.forEach((p, i) => {
+            const b = { x1: p.x, y1: p.y, x2: p.x + w, y2: p.y + h };
+            const out = Math.max(0, v.x - b.x1) + Math.max(0, b.x2 - v.x - v.w) + Math.max(0, v.y - b.y1) + Math.max(0, b.y2 - v.y - v.h);
+            const cost = taken.reduce((a, o) => a + hit(b, o) * 10, 0) + litAt.reduce((a, q) => a + hit(b, { x1: q.x - 8, y1: q.y - 8, x2: q.x + 8, y2: q.y + 8 }), 0)
+              + skyNames.reduce((a, o) => a + hit(b, o) * 50, 0) + out * 400 + i * s;
+            if (!best || cost < best.cost) best = { ...p, b, cost };
           });
           taken.push(best.b);
           const tx = f1(best.a === 'middle' ? best.x + w / 2 : best.a === 'start' ? best.x : best.x + w);
-          return `<text class="sh-name" x="${tx}" y="${f1(best.y + 13)}" text-anchor="${best.a}">${esc(head)}</text><text class="sh-sub" x="${tx}" y="${f1(best.y + 26)}" text-anchor="${best.a}">${esc(sub)}</text>`;
+          return `<text class="sh-name" x="${tx}" y="${f1(best.y + NAME)}" text-anchor="${best.a}">${esc(head)}</text><text class="sh-sub" x="${tx}" y="${f1(best.y + NAME + SUB + 3 * s)}" text-anchor="${best.a}">${esc(sub)}</text>`;
         });
 
         const groups = figs.map((g, i) => {
@@ -1077,22 +1141,31 @@
           const open = g.t.ref ? ` data-viva="${esc(g.t.ref)}" role="link"` : '';
           return `<g class="${g.cls}" data-k="${esc(g.t.key)}"${open}><title>${esc(title)}</title>${bodies[i]}${names[i]}</g>`;
         }).join('');
+        // Fade the names of constellations no theory claims a star in.
+        const claimed = [...new Set(list.flatMap(claims).map((n) => at.get(n)?.constellation).filter(Boolean))];
+        const fade = `<style>.sh-sky .al-cgroup .al-cname, .sh-sky .al-cgroup .al-cmeta, .sh-sky .al-cluster-names { opacity: 0.35; }${claimed.map((c) => `.sh-sky .al-cgroup[data-c="${c}"] text`).join(', ')}${claimed.length ? ' { opacity: 1; }' : ''}</style>`;
         const row = off ? `<line class="sh-rule" x1="14" y1="${rowY - 26}" x2="${W - 14}" y2="${rowY - 26}"/><text class="sh-row" x="14" y="${rowY + 4}">Off the map</text>` : '';
         const empty = sky.stars.length ? '' : `<text class="sh-row" x="${W / 2}" y="${Math.max(30, rowY - 60)}" text-anchor="middle">${SKY?.error ? `No sky: ${esc(SKY.error)}` : 'No question cache: run bun run pull to see the questions.'}</text>`;
+        // The key: one short line per mark, folded behind a button on the sky.
         const key = [
-          [`<g transform="translate(8 7) scale(0.6)">${glyphs.frontier ?? ''}</g><g transform="translate(21 7)">${glyphs.blocked ?? ''}</g>`, 'question, as on the Astrolabe (its key reads the marks)'],
-          ['<line class="al-cline" x1="2" y1="11" x2="26" y2="3"/>', 'one constellation'],
-          [`<line class="edge" x1="5" y1="10" x2="23" y2="4"/><g transform="translate(5 10) scale(0.5)">${glyphs.frontier ?? ''}</g><g transform="translate(23 4) scale(0.5)">${glyphs.frontier ?? ''}</g>`, 'asterism: the questions a theory claims'],
-          ['<circle class="ring" cx="14" cy="7" r="3.5"/><circle class="ring" cx="14" cy="7" r="6.3"/>', 'one ring per theory claiming the star'],
-          ['<circle class="core gone" cx="8" cy="7" r="2.8"/><circle class="core missing" cx="20" cy="7" r="3.2"/>', 'claimed but closed; not in the question cache'],
-          ['<line class="arrow" x1="2" y1="7" x2="22" y2="7" marker-end="url(#sh-arrow)"/>', 'builds on, supersedes (thick)'],
-          ['<line class="rival" x1="2" y1="7" x2="26" y2="7"/>', 'rivals sharing no star'],
-          ['<line class="edge mock" x1="2" y1="7" x2="26" y2="7"/>', 'mock fixture theory'],
+          [`<g transform="translate(8 7) scale(0.6)">${glyphs.frontier ?? ''}</g><g transform="translate(21 7)">${glyphs.blocked ?? ''}</g>`, 'question'],
+          ['<line class="al-cline" x1="2" y1="11" x2="26" y2="3"/>', 'constellation'],
+          [`<g class="sh-ast"><line class="edge" x1="5" y1="10" x2="23" y2="4"/></g>`, 'asterism'],
+          [`<g class="sh-ast promising"><line class="edge" x1="5" y1="10" x2="23" y2="4"/></g>`, 'promising'],
+          [`<g class="sh-ast closed"><line class="edge" x1="5" y1="10" x2="23" y2="4"/></g>`, 'closed'],
+          ['<circle class="ring" cx="14" cy="7" r="3.5"/><circle class="ring" cx="14" cy="7" r="6.3"/>', 'a ring per theory'],
+          ['<circle class="core gone" cx="14" cy="7" r="2.8"/>', 'question closed'],
+          ['<circle class="core missing" cx="14" cy="7" r="3.2"/>', 'question not cached'],
+          ['<line class="arrow" x1="2" y1="7" x2="22" y2="7" marker-end="url(#sh-arrow)"/>', 'builds on'],
+          ['<line class="arrow" x1="2" y1="7" x2="22" y2="7" style="stroke-width: 2.8" marker-end="url(#sh-arrow)"/>', 'supersedes'],
+          ['<line class="rival" x1="2" y1="7" x2="26" y2="7"/>', 'rival'],
+          ...(list.some((t) => t.mock) ? [['<line class="edge mock" x1="2" y1="7" x2="26" y2="7"/>', 'mock']] : []),
         ].map(([sw, txt]) => `<span><svg viewBox="0 0 28 14" width="28" height="14" aria-hidden="true">${sw}</svg>${txt}</span>`).join('');
-        return `<div class="sh-sky astrolabe" data-cluster="${sky.by === 'constellations' ? 'constellations' : 'areas'}" data-settled="linked"><svg class="al-view-sky" viewBox="0 0 ${W} ${H}" role="img" aria-label="The theories as asterisms on the Astrolabe's night sky">
-          <defs><radialGradient id="sh-glow"><stop offset="0" stop-color="#fff8ea" stop-opacity="0.35"/><stop offset="1" stop-color="#fff8ea" stop-opacity="0"/></radialGradient><marker id="sh-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z"/></marker></defs>
+        return `<div class="sh-sky astrolabe" data-cluster="${sky.by === 'constellations' ? 'constellations' : 'areas'}" data-settled="linked"><svg class="al-view-sky" viewBox="${view.x} ${view.y} ${view.w} ${view.h}" style="--s: ${view.w / W}" role="img" aria-label="The theories as asterisms on the Astrolabe's night sky">
+          ${fade}<defs><radialGradient id="sh-glow"><stop offset="0" stop-color="#fff8ea" stop-opacity="0.35"/><stop offset="1" stop-color="#fff8ea" stop-opacity="0"/></radialGradient><marker id="sh-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z"/></marker></defs>
           ${sky.art ?? ''}${row}${empty}${links}${groups}</svg>
-          <div class="sh-key">${key}<span class="hint">Lilac and bright: promising. Faded: closed. Click an asterism or its name to open its viva.</span></div></div>`;
+          ${VB_ERROR ? `<div class="sh-zoom"><span>${esc(VB_ERROR)}</span></div>` : sky.stars.length && list.length && VB ? `<div class="sh-zoom"><button data-zoom="in" title="Zoom in">+</button><button data-zoom="out" title="Zoom out">−</button><button data-zoom="home" title="Back to the asterisms">Asterisms</button><button data-zoom="whole" title="The whole sky">Whole sky</button></div>` : ''}
+          <details class="sh-key"><summary>Key</summary><div>${key}</div></details></div>`;
       }
       // Suggested order, by rule: promising theories, those others build on first. Unreviewed ones need your 👍 first.
       function shelfOrder(list) {
@@ -1105,6 +1178,72 @@
           return `<li><b>${esc(t.label)} ${esc(t.title.replace(/^✧\s*/, ''))}</b>${b.length ? `: ${b.map((u) => esc(u.label)).join(', ')} ${b.length === 1 ? 'builds' : 'build'} on it and would fall if it were rejected` : ''}.
             ${rivals.length ? `<br><span class="mute">Rival${rivals.length > 1 ? 's' : ''}: ${rivals.map((u) => `${esc(u.label)} (${esc(u.state)})`).join(', ')}. Viva them back to back while the comparison is fresh.</span>` : ''}</li>`;
         }).join('')}</ol>`;
+      }
+      // Pan and zoom on the Shelf's sky, as on the Astrolabe (src/astrolabe/client.ts): the wheel or a
+      // pinch zooms about the pointer, a drag pans, and a drag never opens a viva. The names keep
+      // their size on screen (--s). The sky is small enough to redraw its viewBox every frame.
+      function setUpSky() {
+        const svg = document.querySelector('.sh-sky > svg');
+        if (!svg || !VB || !SKY_HOME) return;
+        const sky = svg.parentElement;
+        sky.closest('.sh-skycol')?.addEventListener('selectstart', (e) => e.preventDefault());
+        let box = { ...(SKY_BOX ?? SKY_HOME) }, frame = 0, dragged = false;
+        const draw = () => {
+          frame = 0; SKY_BOX = box;
+          svg.setAttribute('viewBox', `${box.x} ${box.y} ${box.w} ${box.h}`);
+          svg.style.setProperty('--s', String(box.w / SKY_W));
+        };
+        const apply = () => { if (!frame) frame = requestAnimationFrame(draw); };
+        const zoomAt = (x, y, f) => { box = VB.zoomBox(box, svg.getBoundingClientRect(), 'meet', x, y, f, SKY_W / 10, SKY_W * 1.2); apply(); };
+        const zoomCentre = (f) => { const r = svg.getBoundingClientRect(); zoomAt(r.left + r.width / 2, r.top + r.height / 2, f); };
+        sky.querySelector('.sh-zoom')?.addEventListener('click', (e) => {
+          const z = e.target.closest('button[data-zoom]')?.dataset.zoom;
+          if (z === 'in') zoomCentre(1.4);
+          else if (z === 'out') zoomCentre(1 / 1.4);
+          // Going home or to the whole sky changes the frame's shape: draw at once.
+          else if (z) { box = z === 'home' ? { ...SKY_HOME } : { x: 0, y: 0, w: SKY_W, h: SKY_H }; draw(); }
+        });
+        svg.addEventListener('wheel', (e) => {
+          e.preventDefault();
+          // A trackpad pinch arrives as a wheel with ctrlKey set and small steps: it needs a larger rate.
+          zoomAt(e.clientX, e.clientY, Math.exp(-e.deltaY * (e.deltaMode === 1 ? 0.05 : e.ctrlKey ? 0.012 : 0.004)));
+        }, { passive: false });
+        const pointers = new Map();
+        let start, pinch;
+        svg.addEventListener('pointerdown', (e) => {
+          // No text selection starts on the sky, nor runs from it into the list while dragging.
+          if (e.pointerType === 'mouse') e.preventDefault();
+          pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+          start = { x: e.clientX, y: e.clientY };
+          dragged = false;
+          if (pointers.size === 2) { const [a, b] = [...pointers.values()]; pinch = Math.hypot(a.x - b.x, a.y - b.y); }
+        });
+        svg.addEventListener('pointermove', (e) => {
+          const last = pointers.get(e.pointerId);
+          if (!last) return;
+          const now = { x: e.clientX, y: e.clientY };
+          if (start && !dragged && Math.hypot(now.x - start.x, now.y - start.y) > 5) {
+            dragged = true; svg.setPointerCapture(e.pointerId); sky.classList.add('dragging');
+            document.body.classList.add('sh-panning'); getSelection()?.removeAllRanges();
+          }
+          pointers.set(e.pointerId, now);
+          if (pointers.size === 2 && pinch) {
+            const [a, b] = [...pointers.values()], d = Math.hypot(a.x - b.x, a.y - b.y);
+            zoomAt((a.x + b.x) / 2, (a.y + b.y) / 2, d / pinch); pinch = d;
+            return;
+          }
+          if (!dragged) return;
+          box = VB.panBox(box, svg.getBoundingClientRect(), 'meet', now.x - last.x, now.y - last.y);
+          apply();
+        });
+        const end = (e) => {
+          pointers.delete(e.pointerId);
+          if (pointers.size < 2) pinch = undefined;
+          if (!pointers.size) { sky.classList.remove('dragging'); document.body.classList.remove('sh-panning'); setTimeout(() => (dragged = false), 0); }
+        };
+        svg.addEventListener('pointerup', end);
+        svg.addEventListener('pointercancel', end);
+        svg.addEventListener('click', (e) => { if (dragged) { e.stopPropagation(); e.preventDefault(); } }, true);
       }
       function shelfView() {
         const band = `<div class="band"><h1>Lectern</h1><span class="tag">Shelf · every theory by state</span><span class="sp"></span><span class="tag">${source() === 'fixtures' ? 'fixtures/shelf.json' : 'GitHub, kind:theory'}</span></div>`;
@@ -1173,6 +1312,7 @@
         const typed = document.getElementById('words')?.value ?? '';
         if (!param('issue')) {
           document.getElementById('app').innerHTML = shelfView();
+          setUpSky();
           document.getElementById('replay').innerHTML = '';
           return;
         }
