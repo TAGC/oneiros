@@ -643,8 +643,11 @@
 
       // ---------- Shared rendering helpers. ----------
       const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-      // Claude's lines are Markdown: escape them, then render `code`, **bold** and *italic*.
+      // Claude's lines are Markdown: escape them, then render links to the hosted wiki (the server
+      // makes them from wiki links and page paths), `code`, **bold** and *italic*. Other links stay text.
+      const WIKI = 'https://tagc.github.io/oneiros/';
       const md = (s) => esc(s)
+        .replace(/\[([^\]]+)\]\((https:\/\/[^\s)]+)\)/g, (all, text, url) => url.startsWith(WIKI) ? `<a href="${url}" target="_blank" rel="noopener">${text}</a>` : all)
         .replace(/`([^`]+)`/g, '<code>$1</code>')
         .replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>')
         .replace(/(^|[^*\w])\*([^*\s][^*]*?)\*(?![*\w])/g, '$1<i>$2</i>');

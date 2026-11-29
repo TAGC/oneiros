@@ -876,6 +876,21 @@ describe('live replies', () => {
     expect(h).not.toContain('**Coherence**');
   });
 
+  test('only links to the hosted wiki render as links', async () => {
+    reply = {
+      lines: [
+        '✔ [Force](https://tagc.github.io/oneiros/wiki/force/) (Tenet), not [this](https://example.com/x)',
+      ],
+    };
+    api.act('ask', 'link ask');
+    await settle();
+    const h = check();
+    expect(h).toContain(
+      '<a href="https://tagc.github.io/oneiros/wiki/force/" target="_blank" rel="noopener">Force</a> (Tenet)',
+    );
+    expect(h).toContain('not [this](https://example.com/x)');
+  });
+
   test('a failed reply applies nothing, and keeps the move to send again', async () => {
     reply = { error: 'boom' };
     api.act('refute', 'No.');
