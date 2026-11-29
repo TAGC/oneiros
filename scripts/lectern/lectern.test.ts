@@ -634,13 +634,15 @@ describe('the Shelf', () => {
     expect(by['✧#903']).toMatch(/class="sh-ast [^"]*\bmap"/);
     expect(by['✧#901']).not.toMatch(/class="sh-ast [^"]*\bmap"/);
     expect(sh).toContain('question map</span>');
-    // Hubs keep their size on screen as the sky zooms, so the hub end of each spoke and link, and
-    // each name, carries data-fit: its place plus an offset that grows with the sky's scale.
+    // Hubs grow at half the zoom's pace and names keep their size on screen, so the hub end of
+    // each spoke and link, and each name, carries data-fit: its place plus offsets that follow
+    // the sky's scale and the hubs'.
     for (const m of sh.matchAll(
       /<line class="spoke" x1="([\d.-]+)" y1="([\d.-]+)"[^>]*data-fit="([^"]+)"/g,
     )) {
-      const [ax, ay, ox, oy] = m[3].split(' ').map(Number);
-      const k = Math.abs(ox) > Math.abs(oy) ? (Number(m[1]) - ax) / ox : (Number(m[2]) - ay) / oy;
+      // The hub end: its place plus an offset per unit of the hubs' scale, which is in (0, 1].
+      const [ax, ay, , , qx, qy] = m[3].split(' ').map(Number);
+      const k = Math.abs(qx) > Math.abs(qy) ? (Number(m[1]) - ax) / qx : (Number(m[2]) - ay) / qy;
       expect(k).toBeGreaterThan(0);
       expect(k).toBeLessThanOrEqual(1);
     }
