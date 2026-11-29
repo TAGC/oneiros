@@ -897,6 +897,7 @@ describe('the desk', () => {
     let h = check();
     expect(h).toContain('<span>after your ruling</span>');
     expect(h).not.toContain('data-offer=');
+    expect(h).not.toMatch(/class="d-offer [^"]*\bnext\b/);
     press('t');
     expect(api.S.slip).toBeNull();
     press('s');

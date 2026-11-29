@@ -1053,7 +1053,7 @@
         // On the current piece it can be taken, though not while a challenge waits for a ruling.
         const live = open && S.view === null && !S.done && cur() === p;
         const ruling = live && S.challenged === p.id;
-        const next = live && offerFor(p) === e;
+        const next = live && !ruling && offerFor(p) === e;
         const act = !live ? '' : ruling ? '<span>after your ruling</span>' : `<span class="take">${next ? kbd('t') : ''}take</span>`;
         return `<div class="d-offer ${open ? '' : 'done'} ${next ? 'next' : ''}" ${live && !ruling ? `data-offer="${S.thread.indexOf(e)}" title="Open it as your reword, still editable"` : ''}><div class="oh"><span>offer · reword S${e.n}</span><span class="mute">${e.t}</span></div>
           <div class="ow">“${esc(e.words)}”</div><div class="of"><span>${foot}</span>${act}</div></div>`;
