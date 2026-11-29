@@ -780,6 +780,7 @@ describe('live replies', () => {
     restarted = Promise.resolve({ ok: true });
     api.setFetch(async (url, init) => {
       posts.push({ url, body: init?.body ? JSON.parse(init.body) : null, headers: init?.headers });
+      if (url.endsWith('/log')) return { json: () => Promise.resolve({ moves: [] }) };
       return { json: () => (url.endsWith('/restart') ? restarted : Promise.resolve(reply)) };
     });
     api.load(issue);
@@ -833,6 +834,25 @@ describe('live replies', () => {
     await settle();
     expect(posts.map((p) => p.url)).toEqual(['api/viva/example/log', 'api/viva/example/restart']);
     expect(q('H1').status).toBe('todo');
+    // A log the server cannot give (an older server: 404, not JSON) restarts nothing.
+    api.setFetch(async (url) => {
+      posts.push({ url, body: null });
+      return url.endsWith('/log')
+        ? {
+            status: 404,
+            statusText: 'Not Found',
+            json: () => Promise.reject(new Error('not JSON')),
+          }
+        : { json: () => Promise.resolve({ ok: true }) };
+    });
+    posts = [];
+    await api.resumeOrRestart();
+    await settle();
+    expect(posts.map((p) => p.url)).toEqual(['api/viva/example/log']);
+    expect(api.S.waiting).toBe(false);
+    expect(api.S.thread.at(-1)!.lines![0]).toBe(
+      'Could not read the sitting log: the server answered 404 Not Found. Nothing was thrown away.',
+    );
   });
 
   test('a log that no longer fits the pieces replays only as far as it fits', () => {

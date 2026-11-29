@@ -1390,11 +1390,18 @@
         const ref = THEORY.ref;
         // No move until the log is read: it decides which conversation the move joins.
         S.waiting = true; render();
-        return fetch(`api/viva/${encodeURIComponent(ref)}/log`).then((r) => r.json()).catch(() => ({}))
+        return fetch(`api/viva/${encodeURIComponent(ref)}/log`)
+          .then((r) => r.json().catch(() => ({ error: `the server answered ${r.status} ${r.statusText}`.trim() })))
+          .catch((e) => ({ error: e.message }))
           .then((d) => {
             if (!THEORY || THEORY.ref !== ref) return;
-            if (!Array.isArray(d.moves) || !d.moves.length) return restart();
-            resume(d.moves);
+            if (Array.isArray(d.moves) && !d.moves.length) return restart();
+            if (Array.isArray(d.moves)) { resume(d.moves); return render(); }
+            // An unread log is not an empty one: restarting would throw it away. Say so instead.
+            reset();
+            S.thread.push({ who: 'claude', kind: 'error', piece: cur()?.id ?? null, t: now(), lines: [
+              `Could not read the sitting log: ${String(d.error ?? 'a bad reply').replace(/\.$/, '')}. Nothing was thrown away.`,
+              'Restart the server (bun run lectern) and reload to resume, or Restart here to begin again.'] });
             render();
           });
       }
