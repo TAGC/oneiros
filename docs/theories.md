@@ -33,7 +33,7 @@ Every new rule and every answer says what it rests on. One line each:
 
 Source lines are the **evidence**: why a piece is true. **How it plays** is the **example**: what the piece means, as one worked moment from the player's side. Every held claim, rule and candidate answer carries one, and a theory has one for the whole account.
 
-- Concrete: a named emotion, a named thing (a bead, a memory, a spell) and numbers wherever the piece turns on an amount. Two or three short sentences.
+- Concrete: a named emotion, a named thing (a bead, a memory, a spell) and numbers wherever the piece turns on an amount. A few steps in order, one short sentence each, as the desk numbers them.
 - Glossary terms only, used as their pages define them. It shows the piece and nothing more: no step the piece and its source lines do not give.
 - It cites nothing, so no quote check covers it. The examiners check it instead: an example that the piece does not give, or whose sums do not add up, is a flaw in the piece and is attacked like one.
 
