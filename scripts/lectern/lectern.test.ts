@@ -602,7 +602,7 @@ describe('the Shelf', () => {
     expect(sh).toMatch(/✧#904 Magic works like pressure[\s\S]*?rejected/);
   });
 
-  test('the asterisms: claimed stars lit and joined, shared stars ringed once per theory', () => {
+  test('the asterisms: claimed stars lit and spoked from a hub, shared stars ringed once per theory', () => {
     location.search = '?source=fixtures';
     api.setShelf(fixtureShelf());
     api.setSky(sky);
@@ -611,16 +611,22 @@ describe('the Shelf', () => {
     // The map claims #53 and opens its viva.
     expect(by['✧']).toContain('data-viva="example"');
     expect(by['✧']).toContain('#53 Question 53?');
-    // #901 claims #182 and the closed #167, joined by one line.
+    // #901 claims #182 and the closed #167: one hub, a spoke to each.
     expect(by['✧#901']).toContain('✧#901 Attention follows manifest force');
-    expect(by['✧#901'].match(/class="edge"/g) ?? []).toHaveLength(1);
+    expect(by['✧#901'].match(/class="hub"/g) ?? []).toHaveLength(1);
+    expect(by['✧#901'].match(/class="spoke"/g) ?? []).toHaveLength(2);
     expect(by['✧#901']).toContain('#167 Question 167? (closed: decided)');
     expect(by['✧#901']).toContain('class="core gone"');
     expect(by['✧#901']).toMatch(/class="sh-ast promising mock"/);
-    // #182 is shared with the rival map #903: each draws its own ring round it.
+    // #182 is shared with the rival map #903, which claims only it: #903's hub sits on the star in
+    // place of a ring, and #901's ring goes round the hub.
     expect(by['✧#901']).toContain('#182 Question 182?. Claimed by ✧#901 and ✧#903');
-    expect(by['✧#901']).toContain('<circle class="ring" r="5.5"/>');
-    expect(by['✧#903']).toContain('<circle class="ring" r="9"/>');
+    expect(by['✧#901']).toContain('<circle class="ring" r="11"/>');
+    expect(by['✧#903']).toMatch(
+      /<g transform="translate\(600 200\)"><title>#182 Question 182\?[^<]*<\/title><g class="hub">/,
+    );
+    expect(by['✧#903']).not.toContain('class="ring"');
+    expect(by['✧#903']).not.toContain('class="spoke"');
     expect(by['✧#904']).toMatch(/class="sh-ast rejected mock closed"/);
     // The sky under them is the Astrolabe's, drawn by the server, in its clustering; the asterisms
     // draw no star of their own over an open claimed one, so its glyph shows its status.
