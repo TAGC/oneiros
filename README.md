@@ -40,7 +40,7 @@ The authoring guide and the rest of the reference, by topic:
 - [Coding standards](CODING_STANDARDS.md): the judgement calls a reviewer makes on code that no check decides.
 - [Pages](docs/pages.md): file names, frontmatter, the contents box, styles and figures.
 - [Wiki links](docs/wiki-links.md): the `[[wiki link]]` syntax and how targets resolve.
-- [Open questions](docs/open-questions.md): question issues and their labels, issue format, links, answers and status, markers, the pull and resolving questions.
+- [Open questions](docs/open-questions.md): question issues and their labels, issue format, writing a question with `bun run question:publish`, links, answers and status, markers, the pull and resolving questions.
 - [Duplicates](docs/duplicates.md): closing a duplicate question issue and replacing its marker.
 - [Constellations](docs/constellations.md): the milestone format, the Size and Energy scales, membership and when one is finished.
 - [Principles](docs/principles.md): the designer's rules of thumb for reasoning about the design, such as the Inception and Neo principles.
