@@ -346,7 +346,8 @@
       .d-aimchip { display: inline-flex; gap: 6px; align-items: baseline; font-size: 0.85rem; background: var(--soft); border: 1px solid var(--line); border-radius: 99px; padding: 2px 4px 2px 10px; margin-top: 8px; max-width: 100%; }
       .d-aimchip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
       .d-aimchip button { border: none; background: transparent; color: var(--mute); padding: 0 6px; }
-      .d-ex { display: grid; gap: 8px; max-height: 46vh; overflow-y: auto; }
+      /* Scrolling the exchange never scrolls the page, even at its ends. */
+      .d-ex { display: grid; gap: 8px; max-height: 46vh; overflow-y: auto; overscroll-behavior: contain; }
       .d-you { border-left: 3px solid var(--link); padding: 4px 10px; }
       .d-you .aim { font-size: 0.8rem; color: var(--mute); }
       .d-claude { border-left: 3px solid var(--line); padding: 4px 10px; font-size: 0.93rem; }
