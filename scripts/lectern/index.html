@@ -322,6 +322,7 @@
       .d-past button { margin-left: auto; border: 1px solid var(--link); background: var(--page); border-radius: 99px; padding: 3px 12px; }
       .d-rw { font: 0.68rem var(--mono); color: var(--link); border: 1px solid var(--link); border-radius: 6px; padding: 0 5px; margin-left: 6px; vertical-align: 0.15em; cursor: help; }
       .d-chip .nd { color: var(--mute); font-size: 0.72rem; margin-left: 4px; }
+      .d-chip .conf { width: 1.5em; height: 1.5em; vertical-align: middle; margin: -0.3em -0.2em -0.3em 4px; }
       .d-main { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 12px; align-items: start; }
       .d-card { background: var(--page); border: 1px solid var(--line); border-radius: 10px; padding: 16px 20px; }
       .d-card + .d-card { margin-top: 12px; }
@@ -1109,18 +1110,20 @@
         objection: '<path d="m13 19 6-6"/><path d="M14.5 17.5 3.586 6.586A2 2 0 013 5.172V3h2.172a2 2 0 011.414.586L17.5 14.5"/><path d="m14.828 6.172 2.586-2.586A2 2 0 0118.828 3H21v2.172a2 2 0 01-.586 1.414l-2.586 2.586"/><path d="m16 16 4 4"/><path d="m19 21 2-2"/><path d="m5 14 4 4"/><path d="m5 21-2-2"/><path d="M7.5 16.5 4 20"/>',
       };
       const icon = (k) => `<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${LUCIDE[k]}</svg>`;
+      // An accepted piece's confidence as the wiki's painted icon for that status, named in its tooltip.
+      const confIcon = (c) => `<img class="conf" src="icons/${esc(c.toLowerCase())}-128.webp" alt="${esc(c)}" title="${esc(c)}">`;
       function dToken(q) {
         const i = S.pieces.indexOf(q);
         const st = !S.done && i === S.cur ? 'now' : q.status;
         // Short tags: the glyph and the stage already say most of it (○ is "to come"; the
         // Accepted stage already says "not recorded, not landed").
         const back = S.afterRound && q.wasStale && !['refuted', 'moot'].includes(q.status) && dStage(q) === 'viva';
-        const tag = back ? 'round done' : { now: '', todo: '', leaned: 'lean', parked: 'parked', refuted: 'struck', moot: 'moot', stale: 'stale', amended: 'amended', accepted: `${q.confidence}` }[st] ?? st;
-        const tip = `${KIND_LABEL[q.kind]}; ${q.status}${q.needs.length ? `; rests on ${q.needs.join(', ')}` : ''}`;
+        const tag = back ? 'round done' : { now: '', todo: '', leaned: 'lean', parked: 'parked', refuted: 'struck', moot: 'moot', stale: 'stale', amended: 'amended', accepted: '' }[st] ?? st;
+        const tip = `${KIND_LABEL[q.kind]}; ${q.status}${q.status === 'accepted' && q.confidence ? ` at ${q.confidence}` : ''}${q.needs.length ? `; rests on ${q.needs.join(', ')}` : ''}`;
         // The icon is the piece's kind, in the issue's own marks; the status is the tag, the border and the stage.
         const mark = icon(q.status === 'accepted' ? ({ reading: 'readingAccepted', held: 'heldAccepted' }[q.kind] ?? 'accepted') : q.kind);
         const open = S.view === i || (S.view === null && st === 'now');
-        return `<span class="d-chip st-${st} ${st === 'now' ? 'now' : ''} ${open ? 'viewing' : ''} ${!back && (q.status === 'stale' || (q.wasStale && st !== 'now')) ? 'stale' : ''} ${['refuted', 'moot'].includes(st) ? 'gone' : ''}" data-view="${i}" role="button" tabindex="0" title="${esc(`${tip}. Click to read it.`)}"><span class="km">${mark}</span> ${esc(q.id)} <span class="nd">${esc(tag)}</span></span>`;
+        return `<span class="d-chip st-${st} ${st === 'now' ? 'now' : ''} ${open ? 'viewing' : ''} ${!back && (q.status === 'stale' || (q.wasStale && st !== 'now')) ? 'stale' : ''} ${['refuted', 'moot'].includes(st) ? 'gone' : ''}" data-view="${i}" role="button" tabindex="0" title="${esc(`${tip}. Click to read it.`)}"><span class="km">${mark}</span> ${esc(q.id)} <span class="nd">${esc(tag)}</span>${st === 'accepted' && q.confidence ? confIcon(q.confidence) : ''}</span>`;
       }
       function dTrack() {
         const at = (s) => S.pieces.filter((q) => dStage(q) === s).map(dToken).join('');

@@ -355,6 +355,15 @@ describe('the issue, read by the server', () => {
     expect(t).not.toMatch(/issues\/(7|8)"/);
   });
 
+  test("an accepted piece's confidence shows as its status icon, named in the tooltip", () => {
+    api.load(issue);
+    api.act('accept', '', 'Tenet');
+    const h = check();
+    expect(h).toMatch(
+      /title="What held; accepted at Tenet[^"]*"[^>]*>.*H1 <span class="nd"><\/span><img class="conf" src="icons\/tenet-128\.webp" alt="Tenet" title="Tenet">/,
+    );
+  });
+
   test('two open objections against one piece: both kept, both drawn', () => {
     const t = theoryWith(
       '- ⚔ **Against R2: a second cost.** *(Occam)* MOCK. Another proof.\n  - *Author, rebutted:* MOCK. No.',

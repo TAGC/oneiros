@@ -3,7 +3,9 @@
 // /                          -> index.html (the Shelf; ?issue=<ref> opens a viva)
 // /favicon.svg               -> the wiki's favicon
 // /astrolabe.css             -> the Astrolabe's styles, for the sky the Shelf draws
-// /viewbox.js                -> the Astrolabe's pan and zoom arithmetic, for the same sky; any other path is 404
+// /viewbox.js                -> the Astrolabe's pan and zoom arithmetic, for the same sky
+// /icons/<status>-128.webp   -> the wiki's painted icon for a page status (Notion, Tenet, Certainty,
+//                               Dogma), for an accepted piece's confidence; any other path is 404
 // /api/issue/<ref>           -> one theory issue: a number from GitHub, or a fixture by name,
 //                               with its pieces read through the theory format module (pieces.ts)
 // /api/theories              -> every kind:theory issue on GitHub, each read the same way
@@ -561,6 +563,12 @@ const server = Bun.serve({
       if (asked) return json(questionCard(Number(asked)));
     } catch (e) {
       return json({ error: (e as Error).message }, 404);
+    }
+    const status = url.pathname.match(/^\/icons\/(notion|tenet|certainty|dogma)-128\.webp$/)?.[1];
+    if (status) {
+      return new Response(Bun.file(new URL(`../../public/icons/${status}-128.webp`, dir)), {
+        headers: { 'content-type': 'image/webp' },
+      });
     }
     if (url.pathname === '/favicon.svg') {
       return new Response(Bun.file(new URL('../../public/favicon.svg', dir)), {
