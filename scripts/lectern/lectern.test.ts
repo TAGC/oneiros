@@ -477,6 +477,28 @@ describe('the viva', () => {
     expect(errs).toEqual([]);
   });
 
+  test('each row of moves says what it acts on; a ruling carries no aim', () => {
+    play(0);
+    let h = check();
+    expect(h).toContain(
+      '<span class="lab">EXAMINE</span><span class="d-to">▸ <span class="d-on">all of H1 ',
+    );
+    expect(h).toContain(
+      '<span class="lab">RULE</span><span class="d-to">▸ <span class="d-on">all of H1</span>',
+    );
+    api.S.aim = { label: 'Statement 1', text: 'Mood capacity caps a lobe.' };
+    h = check();
+    expect(h).toContain(
+      '<span class="lab">EXAMINE</span><span class="d-to">▸ <span class="d-aimchip"><span><b>Statement 1</b>',
+    );
+    expect(h).toContain(
+      '<span class="lab">RULE</span><span class="d-to">▸ <span class="d-on">all of H1</span>',
+    );
+    api.act('amend', 'Say it plainly.');
+    const you = [...api.S.thread].reverse().find((m) => m.who === 'you')!;
+    expect(you.aim).toBeNull();
+  });
+
   test('aiming at one of two lines with one label lights only that one', () => {
     play(0);
     api.S.aim = { label: '✔ from Mood (Tenet)', text: 'x', line: 0 };
