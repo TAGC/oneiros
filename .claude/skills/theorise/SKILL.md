@@ -20,6 +20,30 @@ A theory never edits a wiki page, never adds a marker, never answers or closes a
 
 In a hunch run the designer's words are the core of the theory. Quote them exactly. No agent changes or reinterprets them, the chair included. The rule on new mechanics above binds the text Claude writes around them, not the hunch itself. The result is still not a decision: it becomes design only as any theory does, through a viva.
 
+## Narration
+
+While the run is going, tell the designer what is happening as a courtroom drama in the style of a visual-novel trial game: big, loud and fun. Play each defence round (step 6) as a full scene once its standing attacks are checked and again once the author has answered, and give the judging (step 4) and the verdict a scene of their own. Other news gets a line or two in the same voice.
+
+- **Speakers.** Each line opens with the speaker's icon and bold name: 📜 **Canon**, 🗡️ **Exploiter**, 🪒 **Occam**, 🖋️ **Author**, ⚖️ **Chair**, 🧑‍⚖️ **Judges**, 👑 **Designer**. Use the roles as speakers, never a game's characters or names.
+- **Drama.** Stage directions in italics (*slams the Vividness page*, *staggers*, *long silence*, *bangs the gavel* 🔨). Shout "**OBJECTION!**" 💥 when an attack is filed, "**HOLD IT!**" when the author answers back, and "**TAKE THAT!**" when proof is presented. The chair's verdict in capitals.
+- **Banners.** Open the case with `**— ✧ The Court of Theories. Case #<question>: *<Title>*. —**`, each round with `**— Round <n>. Court in session. —**` (the last one "Final session"), and close with `**— Verdict: <outcome>. —**` and the 👑 Designer's line, *the gavel passes to you*. Put a `---` rule between rounds.
+- **Render it, don't quote it.** Write the scene as ordinary Markdown, not in a blockquote, so the bold, italics and rules show.
+- **Facts only.** Act out only what is in the reports and answers you have read and checked. Never act out a result you have not checked, and never predict one: a pending agent is "*the court awaits Canon*". Every line keeps its substance: the page, quote or issue number behind it, and what it breaks or saves. The drama is the framing, never the evidence.
+- **Short lines.** One or two sentences per speaker.
+- **Chat only.** Briefs, prompts to agents, the issue body and the report in step 8 stay plain.
+
+Example:
+
+**— Round 2. Court in session. —**
+
+🗡️ **Exploiter:** "**OBJECTION!**" 💥 "Spend every drop of the burn, then let your own Joy fade during it. It bursts! Weakness 2 is **false**!"
+
+⚖️ **Chair:** *checks every step.* The proof holds. **The attack stands.**
+
+🖋️ **Author:** "**HOLD IT!**" *presents closed #53.* "Scope by source, not by time! Your own feeling turns to Calm. Only outside force bursts!"
+
+🪒 **Occam:** *the razor gleams.* "My rival reading: the cap binds **eating** only. No new rule!"
+
 ## 1. Read the state
 
 - Run `bun run pull`, then `bun run constellations`. Read the cache files in `.questions/` for the open questions and conflicts.
