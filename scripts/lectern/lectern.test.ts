@@ -2,7 +2,9 @@
 // them (pieces.ts), a viva through every move, free play from every point of it, the Shelf, and
 // the live and canned replies.
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'bun:test';
-import { readFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import type { IssueText } from '../../src/lib/theories/theory-format';
 import { type PageIssue, type PageLine, type PagePiece, readFixture, readIssue } from './pieces';
 
@@ -52,10 +54,14 @@ type Issue = PageIssue & {
   stateReason?: string | null;
   comments?: string[];
 };
-type Fetch = (url: string, init?: { body?: string }) => Promise<{ json(): Promise<unknown> }>;
+type Fetch = (
+  url: string,
+  init?: { body?: string; headers?: Record<string, string> },
+) => Promise<{ json(): Promise<unknown> }>;
 interface Page {
   load(issue: Issue): void;
   reset(): void;
+  restart(): void;
   act(move: string, words?: string, conf?: string | null): void;
   openAcceptD(): void;
   render(): void;
@@ -117,7 +123,7 @@ const stubs = {
 // No server: fetch starts undefined, so the page skips its own loading; the live checks set it.
 const boot = new Function(
   ...Object.keys(stubs),
-  `let fetch;\n${src}\n;return { load, reset, act, openAcceptD, shelfView, render, dStage, vivaComment, parseRecord, mapOrder,
+  `let fetch;\n${src}\n;return { load, reset, restart, act, openAcceptD, shelfView, render, dStage, vivaComment, parseRecord, mapOrder,
     setShelf: (v) => { SHELF = v; }, setFetch: (f) => { fetch = f; }, get S() { return S; } };`,
 );
 const api: Page = boot(...Object.values(stubs));
@@ -551,16 +557,53 @@ describe('the Shelf', () => {
 // Live replies: the page posts each move to the server and shows Claude's lines; a move with no
 // reply applies nothing. ?fake=1 keeps the canned replies even with a server.
 describe('live replies', () => {
-  let posts: { url: string; body: Record<string, unknown> | null }[];
+  let posts: {
+    url: string;
+    body: Record<string, unknown> | null;
+    headers?: Record<string, string>;
+  }[];
   let reply: unknown;
+  // What the server answers a restart with, when it answers.
+  let restarted: Promise<unknown>;
   const settle = () => new Promise((r) => setImmediate(r));
   beforeEach(() => {
     posts = [];
+    restarted = Promise.resolve({ ok: true });
     api.setFetch(async (url, init) => {
-      posts.push({ url, body: init?.body ? JSON.parse(init.body) : null });
-      return { json: async () => reply };
+      posts.push({ url, body: init?.body ? JSON.parse(init.body) : null, headers: init?.headers });
+      return { json: () => (url.endsWith('/restart') ? restarted : Promise.resolve(reply)) };
     });
     api.load(issue);
+  });
+  const moves = () => posts.filter((p) => p.url.endsWith('/move'));
+
+  test('a restart takes no move until the server has forgotten the old conversation', async () => {
+    let answer!: (d: unknown) => void;
+    restarted = new Promise((r) => (answer = r));
+    reply = { lines: ['✔ after the restart'] };
+    api.restart();
+    expect(posts.at(-1)!.url).toBe('api/viva/example/restart');
+    expect(posts.at(-1)!.headers).toEqual({ 'content-type': 'application/json' });
+    expect(api.S.waiting).toBe(true);
+    expect(check()).toContain('Claude is starting again');
+    api.act('ask', 'too soon');
+    expect(moves()).toHaveLength(0);
+    answer({ ok: true });
+    await settle();
+    expect(api.S.waiting).toBe(false);
+    api.act('ask', 'now');
+    await settle();
+    expect(moves()).toHaveLength(1);
+    expect(api.S.thread.at(-1)!.lines).toEqual(['✔ after the restart']);
+  });
+
+  test('a restart the server refused says so', async () => {
+    restarted = Promise.resolve({ error: 'wrong host' });
+    api.restart();
+    await settle();
+    expect(api.S.waiting).toBe(false);
+    expect(api.S.thread.at(-1)!.kind).toBe('error');
+    expect(check()).toContain('The restart did not reach Claude: wrong host.');
   });
 
   test("Claude's lines are the reply", async () => {
@@ -617,14 +660,23 @@ describe('live replies', () => {
   });
 });
 
-// The server itself, started on a spare port.
+// The server itself, started on a spare port, with a stub claude that answers after a pause and
+// its conversations in a folder of its own.
 describe('the server', () => {
   let proc: Bun.Subprocess<'ignore', 'pipe', 'inherit'>;
   let base: string;
+  const tmp = mkdtempSync(join(tmpdir(), 'lectern-'));
+  const sessions = join(tmp, 'sessions');
+  const stub = join(tmp, 'claude');
+  writeFileSync(
+    stub,
+    `#!${process.execPath}\nawait Bun.sleep(300);\nconsole.log(JSON.stringify({ result: '✔ stub reply' }));\n`,
+  );
+  chmodSync(stub, 0o755);
   beforeAll(async () => {
     proc = Bun.spawn(['bun', new URL('./serve.ts', import.meta.url).pathname], {
       // No test ever reaches the real claude.
-      env: { ...process.env, PORT: '0', LECTERN_CLAUDE: 'false' },
+      env: { ...process.env, PORT: '0', LECTERN_CLAUDE: stub, LECTERN_SESSIONS: sessions },
       stdin: 'ignore',
       stdout: 'pipe',
       stderr: 'inherit',
@@ -639,7 +691,37 @@ describe('the server', () => {
     reader.releaseLock();
     base = out.match(/Lectern on (http:\/\/[^/\s]+)/)![1];
   });
-  afterAll(() => proc.kill());
+  afterAll(() => {
+    proc.kill();
+    rmSync(tmp, { recursive: true, force: true });
+  });
+  const viva = (action: string, body: unknown = {}) =>
+    fetch(`${base}/api/viva/example/${action}`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    }).then(async (r) => ({ status: r.status, ...(await r.json()) }));
+  const aMove = { move: 'ask', words: 'Why?', piece: { id: 'H1', kind: 'held' } };
+  const saved = () => existsSync(join(sessions, 'example.json'));
+
+  test('a restart during a move: the move saves nothing, and the next one is taken', async () => {
+    expect(await viva('move', aMove)).toEqual({ status: 200, lines: ['✔ stub reply'] });
+    expect(saved()).toBe(true);
+    expect(await viva('restart')).toEqual({ status: 200, ok: true });
+    expect(saved()).toBe(false);
+    // A first turn, and a restart while it is in hand: before claude spawns, or after.
+    for (const wait of [0, 100]) {
+      const move = viva('move', aMove);
+      await Bun.sleep(wait);
+      const restart = viva('restart');
+      expect(await move).toEqual({ status: 502, error: 'stopped by a restart' });
+      expect(await restart).toEqual({ status: 200, ok: true });
+      expect(saved()).toBe(false);
+    }
+    // A move straight after the restart is not refused as busy.
+    expect((await viva('move', aMove)).status).toBe(200);
+    expect(saved()).toBe(true);
+  });
 
   test('the page and its icon; any other path is 404', async () => {
     const page = await fetch(`${base}/?issue=example`);

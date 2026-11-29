@@ -8,17 +8,21 @@
 // /api/theories?source=fixtures -> fixtures/shelf.json instead
 // POST /api/viva/<ref>/move  -> Claude's reply to one move, from headless Claude Code: { lines } or { error }
 // POST /api/viva/<ref>/restart -> forget the viva's Claude conversation; the next move starts a new one
-// $LECTERN_CLAUDE names another claude binary (a stub, for testing).
+// $LECTERN_CLAUDE names another claude binary (a stub, for testing), and $LECTERN_SESSIONS
+// another folder for the conversations.
 // Fixtures live in fixtures/: <name>.md is a theory issue body, its title in a first-line
 // comment "<!-- … title: ✧ Title -->"; <name>.json is an issue with a history (state and
 // comments), its body taken from the .md named by "bodyFrom".
 import { mkdir, rm } from 'node:fs/promises';
+import { pathToFileURL } from 'node:url';
 import { readFixture, readIssue } from './pieces';
 
 const dir = new URL('./', import.meta.url);
 const fixtures = new URL('fixtures/', dir);
 const repo = new URL('../../', dir).pathname;
-const sessions = new URL('.sessions/', dir);
+const sessions = process.env.LECTERN_SESSIONS
+  ? pathToFileURL(`${process.env.LECTERN_SESSIONS}/`)
+  : new URL('.sessions/', dir);
 
 const json = (data: unknown, status = 200) =>
   new Response(JSON.stringify(data), {
@@ -172,9 +176,25 @@ const DENIED =
   'Bash,Edit,Write,NotebookEdit,WebFetch,WebSearch,Agent,Read(./.chats/**),Grep(./.chats/**),Glob(./.chats/**)';
 const TIMEOUT_MS = 180_000;
 // One move at a time per viva: the refs with a move in hand, and the claude process answering it.
-const busy = new Set<string>();
+// A ref's entry settles when its move ends.
+const busy = new Map<string, Promise<void>>();
 const procs = new Map<string, Bun.Subprocess>();
 const stopped = new WeakSet<Bun.Subprocess>();
+// A restart bumps its viva's generation. A move begun before it spawns nothing and saves nothing,
+// so it cannot bring back the conversation the restart forgot.
+const generations = new Map<string, number>();
+const generation = (ref: string) => generations.get(ref) ?? 0;
+
+async function hold<T>(ref: string, f: () => Promise<T>): Promise<T> {
+  let settle!: () => void;
+  busy.set(ref, new Promise<void>((r) => (settle = r)));
+  try {
+    return await f();
+  } finally {
+    busy.delete(ref);
+    settle();
+  }
+}
 
 const SYSTEM = (
   ref: string,
@@ -271,7 +291,10 @@ async function claude(ref: string, args: string[], prompt: string) {
   }
 }
 
-async function vivaMove(ref: string, m: Move) {
+async function vivaMove(ref: string, m: Move, gen: number) {
+  const current = () => {
+    if (generation(ref) !== gen) throw new Error('stopped by a restart');
+  };
   const flags = [
     '--output-format',
     'json',
@@ -297,6 +320,7 @@ async function vivaMove(ref: string, m: Move) {
   } else {
     // A first turn that failed may have left a half-made conversation: start a new one.
     s = { id: crypto.randomUUID(), turns: 0 };
+    current();
     await saveSession(ref, s);
     const i = await issue(ref);
     flags.push('--session-id', s.id, '--append-system-prompt', SYSTEM(ref));
@@ -312,7 +336,9 @@ async function vivaMove(ref: string, m: Move) {
       moveText(m),
     ].join('\n\n');
   }
+  current();
   const text = await claude(ref, flags, prompt);
+  current();
   await saveSession(ref, { ...s, turns: s.turns + 1 });
   return text
     .split('\n')
@@ -324,25 +350,29 @@ async function viva(ref: string, action: string, req: Request) {
   if (!/^\d+$/.test(ref) && !/^[a-z0-9-]+$/.test(ref))
     return json({ error: `bad ref: ${ref}` }, 400);
   if (action === 'restart') {
+    generations.set(ref, generation(ref) + 1);
     const proc = procs.get(ref);
     if (proc) {
       stopped.add(proc);
       proc.kill();
     }
-    await rm(new URL(`${ref}.json`, sessions), { force: true });
+    // The move in hand stops at its next step; only then is the conversation forgotten, so it
+    // cannot save it again.
+    while (busy.has(ref)) await busy.get(ref);
+    await hold(ref, () => rm(new URL(`${ref}.json`, sessions), { force: true }));
     return json({ ok: true });
   }
   if (busy.has(ref)) return json({ error: 'Claude is still answering the last move' }, 409);
-  busy.add(ref);
-  try {
-    const m = (await req.json()) as Move;
-    if (!m?.move || !m.piece?.id) return json({ error: 'a move needs a move and a piece' }, 400);
-    return json({ lines: await vivaMove(ref, m) });
-  } catch (e) {
-    return json({ error: (e as Error).message }, 502);
-  } finally {
-    busy.delete(ref);
-  }
+  const gen = generation(ref);
+  return hold(ref, async () => {
+    try {
+      const m = (await req.json()) as Move;
+      if (!m?.move || !m.piece?.id) return json({ error: 'a move needs a move and a piece' }, 400);
+      return json({ lines: await vivaMove(ref, m, gen) });
+    } catch (e) {
+      return json({ error: (e as Error).message }, 502);
+    }
+  });
 }
 
 // Only the page this server serves may use it. Another site's page could post a move (a form

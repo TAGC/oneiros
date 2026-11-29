@@ -507,6 +507,7 @@
       const live = () => typeof fetch === 'function' && param('fake') !== '1';
       // A move from the keys. "Claude is reading" while the reply comes; the move applies with it.
       function act(move, words = '', conf = null) {
+        if (S.waiting) return;
         const p = cur();
         if (!allowed(p).includes(move)) return;
         if (move === 'accept' && !canAccept(p)) return;
@@ -575,7 +576,7 @@
       }
       function band() {
         const n = S.done ? S.pieces.length : S.cur + 1;
-        return `<div class="band"><h1>Lectern</h1><button class="shelf-btn" data-shelf="1" title="Every theory, and which to viva next">← Shelf</button><span class="tag">Viva · ${THEORY.number ? `✧#${THEORY.number} ` : ''}${esc(THEORY.title)}${THEORY.maps ? ` · maps ${THEORY.maps}` : ''} · ${esc(THEORY.verdict)}${THEORY.fixture ? ' · fixture' : ''}</span><span class="sp"></span><span class="tag">${S.done ? 'close' : `piece ${n} of ${S.pieces.length}`}</span><span class="listening ${S.waiting ? 'busy' : ''}"><span class="dot"></span>${S.waiting ? 'Claude is reading…' : 'Claude is listening'}</span></div>`;
+        return `<div class="band"><h1>Lectern</h1><button class="shelf-btn" data-shelf="1" title="Every theory, and which to viva next">← Shelf</button><span class="tag">Viva · ${THEORY.number ? `✧#${THEORY.number} ` : ''}${esc(THEORY.title)}${THEORY.maps ? ` · maps ${THEORY.maps}` : ''} · ${esc(THEORY.verdict)}${THEORY.fixture ? ' · fixture' : ''}</span><span class="sp"></span><span class="tag">${S.done ? 'close' : `piece ${n} of ${S.pieces.length}`}</span><span class="listening ${S.waiting ? 'busy' : ''}"><span class="dot"></span>${S.restarting ? 'Claude is starting again…' : S.waiting ? 'Claude is reading…' : 'Claude is listening'}</span></div>`;
       }
       // The viva comment, as it would be posted on the theory's issue (viva skill, step 5):
       // each piece with its moves, named as the issue names it; the rulings quoted bare, Claude's
@@ -1036,6 +1037,23 @@
         if (msgs) msgs.scrollTop = msgs.scrollHeight;
         document.getElementById('drawer').textContent = JSON.stringify({ issue: THEORY.ref, current: S.done ? 'close' : cur().id, challenged: S.challenged, pieces: Object.fromEntries(S.pieces.map((p) => [p.id, p.status + (p.confidence ? ` (${p.confidence})` : '')])), log: S.log }, null, 2);
       }
+      // Start the viva again. Live, Claude's conversation starts again too: no move is taken until
+      // the server has forgotten the old one, so a quick move cannot race it.
+      function restart() {
+        reset();
+        if (!live()) return render();
+        const session = S;
+        S.waiting = true; S.restarting = true;
+        render();
+        return fetch(`api/viva/${encodeURIComponent(THEORY.ref)}/restart`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' })
+          .then((r) => r.json()).catch((e) => ({ error: e.message }))
+          .then((d) => {
+            if (S !== session) return;
+            S.waiting = false; S.restarting = false;
+            if (!d.ok) S.thread.push({ who: 'claude', kind: 'error', piece: cur()?.id ?? null, t: now(), lines: [`The restart did not reach Claude: ${String(d.error ?? 'no reply').replace(/\.$/, '')}.`, 'Claude may still hold the old viva. Restart again.'] });
+            render();
+          });
+      }
       function chooseMove(id) {
         const p = cur();
         if (S.done || S.waiting || !allowed(p).includes(id)) return;
@@ -1058,11 +1076,7 @@
         else if (t.hasAttribute('data-send')) send();
         else if (t.hasAttribute('data-cancel')) closeModal();
         else if (t.hasAttribute('data-confirm')) { const c = document.querySelector('input[name=conf]:checked').value; closeModal(); act('accept', '', c); }
-        else if (t.hasAttribute('data-restart')) {
-          // A restart also starts a new Claude conversation for this viva.
-          if (live()) fetch(`api/viva/${encodeURIComponent(THEORY.ref)}/restart`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' }).catch(() => {});
-          reset(); render();
-        }
+        else if (t.hasAttribute('data-restart')) restart();
         else if (t.hasAttribute('data-shelf') || t.hasAttribute('data-reload')) go(null);
         else if (t.dataset.viva) go(t.dataset.viva);
         else if (t.hasAttribute('data-round')) { S.afterRound = !S.afterRound; render(); }
