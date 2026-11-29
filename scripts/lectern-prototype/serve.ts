@@ -1,14 +1,21 @@
-// PROTOTYPE, throwaway. Serves the Lectern UI prototype on 127.0.0.1:4400.
+// PROTOTYPE, throwaway. Serves the Lectern UI prototype on 127.0.0.1:4400 (or $PORT).
 // Run: bun scripts/lectern-prototype/serve.ts
 // /                          -> index.html (the Shelf; ?issue=<ref> opens a viva)
 // /api/issue/<ref>           -> one theory issue: a number from GitHub, or a fixture by name
 // /api/theories              -> every kind:theory issue on GitHub
 // /api/theories?source=fixtures -> fixtures/shelf.json instead
+// POST /api/viva/<ref>/move  -> Claude's reply to one move, from headless Claude Code: { lines } or { error }
+// POST /api/viva/<ref>/restart -> forget the viva's Claude conversation; the next move starts a new one
+// $LECTERN_CLAUDE names another claude binary (a stub, for testing).
 // Fixtures live in fixtures/: <name>.md is a theory issue body, its title in a first-line
 // comment "<!-- … title: ✧ Title -->"; <name>.json is an issue with a history (state and
 // comments), its body taken from the .md named by "bodyFrom".
+import { mkdir, rm } from 'node:fs/promises';
+
 const dir = new URL('./', import.meta.url);
 const fixtures = new URL('fixtures/', dir);
+const repo = new URL('../../', dir).pathname;
+const sessions = new URL('.sessions/', dir);
 
 const json = (data: unknown, status = 200) =>
   new Response(JSON.stringify(data), {
@@ -133,11 +140,212 @@ async function theories(source: string | null) {
   );
 }
 
-Bun.serve({
+// ---------- The viva: Claude's replies from headless Claude Code. ----------
+// One Claude conversation per viva, its id kept in .sessions/<ref>.json (gitignored). Claude may
+// only read the repo: no shell, no edits, no web, no MCP, and nothing that would ask permission.
+type Move = {
+  piece: {
+    id: string;
+    kind: string;
+    title?: string | null;
+    says?: string;
+    status?: string;
+    lines?: { word: string; ref?: string; text?: string }[];
+  };
+  move: string;
+  words?: string;
+  conf?: string | null;
+  aim?: { label: string; text: string } | null;
+  challenged?: boolean;
+  reach?: Record<string, string[]>;
+  states?: Record<string, string>;
+};
+
+const READ_TOOLS = 'Read,Grep,Glob';
+const DENIED =
+  'Bash,Edit,Write,NotebookEdit,WebFetch,WebSearch,Agent,Read(./.chats/**),Grep(./.chats/**),Glob(./.chats/**)';
+const TIMEOUT_MS = 180_000;
+// One move at a time per viva: the refs with a move in hand, and the claude process answering it.
+const busy = new Set<string>();
+const procs = new Map<string, Bun.Subprocess>();
+const stopped = new WeakSet<Bun.Subprocess>();
+
+const SYSTEM = (
+  ref: string,
+) => `You are answering for a theory in a viva, run from Lectern, a local page. The designer sits as the final examiner; the page shows them the theory one piece at a time and sends you each move they make. Follow .claude/skills/viva/SKILL.md and docs/theories.md, with these limits:
+- The theory is ${/^\d+$/.test(ref) ? `GitHub issue #${ref}` : `the fixture "${ref}" (not posted)`}; its body is in the first message. Do not run bun run pull or gh: you cannot, and need not.
+- You may read the repo (the wiki pages in src/content/wiki/, src/data/, docs/, .questions/ if present) to check what the pages say. Never read .chats/.
+- You record nothing, post nothing and change no file. The page tracks the pieces and their states and presents the next piece itself: reply only to the move.
+- The designer's words are a ruling on the theory: quote them exactly and bare, never paraphrased.
+- Reply in a few short lines (at most eight), plain text, no headings or tables. Start each line with its mark: ✔ from, ✘ clash, ⚠ stretch, ❓ not said, ➡️ pick. Every ✔ line carries an exact quote and its file.`;
+
+function moveText(m: Move) {
+  const p = m.piece;
+  const lines = (p.lines ?? []).map((l) =>
+    `  - ${l.word} ${l.ref ?? ''}${l.text ? `: ${l.text}` : ''}`.trimEnd(),
+  );
+  const reach = Object.entries(m.reach ?? {}).filter(([, ids]) => ids.length);
+  return [
+    `Move: ${m.move}${m.challenged ? " (the designer's ruling after your reply to their challenge)" : ''}`,
+    `Piece: ${p.id} (${p.kind}${p.status ? `, ${p.status}` : ''})${p.title ? `: ${p.title}` : ''}`,
+    ...(p.says ? [`It says: ${p.says}`] : []),
+    ...(lines.length ? ['Its source lines:', ...lines] : []),
+    ...(m.aim ? [`Aimed at: ${m.aim.label}: ${m.aim.text}`] : []),
+    ...(m.conf ? [`Confidence: ${m.conf}`] : []),
+    m.words?.trim()
+      ? `The designer's words, exactly:\n<words>\n${m.words}\n</words>`
+      : 'The designer gave no words.',
+    ...(reach.length
+      ? [
+          `What the page does with this move: ${reach.map(([k, ids]) => `${k} ${ids.join(', ')}`).join('; ')}.`,
+        ]
+      : []),
+    ...(m.states
+      ? [
+          `Piece states on the page: ${Object.entries(m.states)
+            .map(([id, s]) => `${id} ${s}`)
+            .join(', ')}.`,
+        ]
+      : []),
+  ].join('\n');
+}
+
+const sessionFile = (ref: string) => Bun.file(new URL(`${ref}.json`, sessions));
+type Session = { id: string; turns: number };
+async function session(ref: string): Promise<Session | null> {
+  const f = sessionFile(ref);
+  return (await f.exists()) ? f.json() : null;
+}
+async function saveSession(ref: string, s: Session) {
+  await mkdir(sessions, { recursive: true });
+  await Bun.write(sessionFile(ref), JSON.stringify(s, null, 2) + '\n');
+}
+
+// The server may have been started from inside a Claude Code session: run claude as a fresh
+// top-level CLI, not as that session's child.
+function cleanEnv() {
+  const env = { ...process.env };
+  for (const k of Object.keys(env)) {
+    if (k === 'CLAUDE_CODE_OAUTH_TOKEN') continue;
+    if (/^(CLAUDECODE|CLAUDE_PID|CLAUDE_CODE_|CLAUDE_AGENT_SDK_)/.test(k)) delete env[k];
+  }
+  return env;
+}
+
+async function claude(ref: string, args: string[], prompt: string) {
+  const proc = Bun.spawn([process.env.LECTERN_CLAUDE ?? 'claude', '-p', prompt, ...args], {
+    cwd: repo,
+    env: cleanEnv(),
+    stdin: 'ignore',
+    stdout: 'pipe',
+    stderr: 'pipe',
+  });
+  procs.set(ref, proc);
+  const timer = setTimeout(() => proc.kill(), TIMEOUT_MS);
+  try {
+    const [out, err, code] = await Promise.all([
+      new Response(proc.stdout).text(),
+      new Response(proc.stderr).text(),
+      proc.exited,
+    ]);
+    if (stopped.has(proc)) throw new Error('stopped by a restart');
+    if (proc.signalCode) throw new Error(`Claude took longer than ${TIMEOUT_MS / 60000} minutes`);
+    let r: { is_error?: boolean; result?: string };
+    try {
+      r = JSON.parse(out);
+    } catch {
+      throw new Error(err.trim() || out.trim() || `claude exited ${code}`);
+    }
+    if (r.is_error || code !== 0)
+      throw new Error(r.result || err.trim() || `claude exited ${code}`);
+    return r.result ?? '';
+  } finally {
+    clearTimeout(timer);
+    if (procs.get(ref) === proc) procs.delete(ref);
+  }
+}
+
+async function vivaMove(ref: string, m: Move) {
+  const flags = [
+    '--output-format',
+    'json',
+    '--tools',
+    READ_TOOLS,
+    '--allowedTools',
+    READ_TOOLS,
+    '--disallowedTools',
+    DENIED,
+    '--permission-mode',
+    'dontAsk',
+    '--permission-prompts',
+    'none',
+    '--strict-mcp-config',
+  ];
+  const old = await session(ref);
+  let s: Session;
+  let prompt: string;
+  if (old && old.turns > 0) {
+    s = old;
+    flags.push('--resume', s.id);
+    prompt = moveText(m);
+  } else {
+    // A first turn that failed may have left a half-made conversation: start a new one.
+    s = { id: crypto.randomUUID(), turns: 0 };
+    await saveSession(ref, s);
+    const i = await issue(ref);
+    flags.push('--session-id', s.id, '--append-system-prompt', SYSTEM(ref));
+    prompt = [
+      `The theory: ${i.title}`,
+      `<theory>\n${i.body}\n</theory>`,
+      ...(i.comments.length
+        ? [
+            `Its comments, oldest first:\n${i.comments.map((c) => `<comment>\n${c}\n</comment>`).join('\n')}`,
+          ]
+        : []),
+      'The viva is open and the first move follows.',
+      moveText(m),
+    ].join('\n\n');
+  }
+  const text = await claude(ref, flags, prompt);
+  await saveSession(ref, { ...s, turns: s.turns + 1 });
+  return text
+    .split('\n')
+    .map((l) => l.trim())
+    .filter(Boolean);
+}
+
+async function viva(ref: string, action: string, req: Request) {
+  if (!/^\d+$/.test(ref) && !/^[a-z0-9-]+$/.test(ref))
+    return json({ error: `bad ref: ${ref}` }, 400);
+  if (action === 'restart') {
+    const proc = procs.get(ref);
+    if (proc) {
+      stopped.add(proc);
+      proc.kill();
+    }
+    await rm(new URL(`${ref}.json`, sessions), { force: true });
+    return json({ ok: true });
+  }
+  if (busy.has(ref)) return json({ error: 'Claude is still answering the last move' }, 409);
+  busy.add(ref);
+  try {
+    const m = (await req.json()) as Move;
+    if (!m?.move || !m.piece?.id) return json({ error: 'a move needs a move and a piece' }, 400);
+    return json({ lines: await vivaMove(ref, m) });
+  } catch (e) {
+    return json({ error: (e as Error).message }, 502);
+  } finally {
+    busy.delete(ref);
+  }
+}
+
+const server = Bun.serve({
   hostname: '127.0.0.1',
-  port: 4400,
+  port: Number(process.env.PORT ?? 4400),
   async fetch(req) {
     const url = new URL(req.url);
+    const move = url.pathname.match(/^\/api\/viva\/([^/]+)\/(move|restart)$/);
+    if (move && req.method === 'POST') return viva(decodeURIComponent(move[1]), move[2], req);
     try {
       const ref = url.pathname.match(/^\/api\/issue\/([^/]+)$/)?.[1];
       if (ref) return json(await issue(decodeURIComponent(ref)));
@@ -153,4 +361,4 @@ Bun.serve({
   },
 });
 
-console.log('Lectern prototype on http://127.0.0.1:4400/?source=fixtures');
+console.log(`Lectern prototype on http://127.0.0.1:${server.port}/?source=fixtures`);
