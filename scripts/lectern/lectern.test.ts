@@ -180,6 +180,15 @@ describe('the issue, read by the server', () => {
     expect(issue.links).toEqual([]);
   });
 
+  test('needs come from citations and needs lines, not from quotes', () => {
+    const body = example.body
+      .replace('"the part of the circle not pinched towards any emotion"', '"as R2 and H2 say"')
+      .replace('caps a lobe only (H1).', 'caps a lobe only (H1), unlike R3.');
+    const by = pieceIn(readIssue({ title: example.title, body }).pieces);
+    expect(by('R1').lines.some((l) => l.text.includes('R2'))).toBe(true);
+    expect(by('R1').needs).toEqual(['H1']);
+  });
+
   test('issue #189, the first posted map', () => {
     const m189 = readIssue({
       title: '✧ The fallen cap',

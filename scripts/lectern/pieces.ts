@@ -58,6 +58,8 @@ const plain = (t: string) =>
     .replace(/\*\*|\*/g, '')
     .trim();
 const idsIn = (t: string) => [...t.matchAll(/\b([HR]\d+)\b/g)].map((m) => m[1]);
+/** The "(H1)" a claim cites its pieces by. */
+const citesIn = (t: string) => [...t.matchAll(/\(([HR]\d+)\)/g)].map((m) => m[1]);
 const unique = (ids: string[]) => [...new Set(ids)];
 /** The "(H1)" a claim cites its pieces by, dropped from what it says. */
 const uncite = (t: string) => plain(t).replace(/\s*\([HR]\d+\)/g, '');
@@ -68,16 +70,13 @@ const line = (s: SourceLine): PageLine => ({
   text: plain(s.text ?? ''),
 });
 
-/** A claim or rule rests on the pieces its text and its source lines name. */
-function cited(id: string, text: string, lines: PageLine[]): string[] {
-  const named = [...idsIn(text), ...lines.flatMap((l) => idsIn(`${l.ref} ${l.text}`))];
-  return unique(named).filter((x) => x !== id);
-}
-
-/** A term or answer rests on the pieces its text names, and on its *needs* lines. */
-function needsOf(text: string, lines: PageLine[]): string[] {
+/**
+ * A piece rests on the pieces its own text cites, "(H1)", and on its *needs* lines. A quote in a
+ * source line is a page's words, not the theory's, so an id there is no need.
+ */
+function needsOf(id: string, text: string, lines: PageLine[]): string[] {
   const needed = lines.filter((l) => l.word === 'needs').flatMap((l) => idsIn(l.ref));
-  return unique([...idsIn(text), ...needed]);
+  return unique([...citesIn(text), ...needed]).filter((x) => x !== id);
 }
 
 const LINK_KIND = { rivals: 'rival', buildsOn: 'builds', supersedes: 'supersedes' } as const;
@@ -93,7 +92,7 @@ function pieces(doc: TheoryDoc): PagePiece[] {
         kind: 'held',
         says: uncite(h.claim),
         lines,
-        needs: cited(id, h.claim, lines),
+        needs: needsOf(id, h.claim, lines),
       });
     });
   }
@@ -104,14 +103,14 @@ function pieces(doc: TheoryDoc): PagePiece[] {
       title: t.term,
       says: plain(t.definition),
       lines: [],
-      needs: needsOf(t.definition, []),
+      needs: needsOf(t.term, t.definition, []),
       ...(t.why && { note: `Why no existing term fits: ${plain(t.why)}` }),
     });
   }
   (doc.rules ?? []).forEach((r, i) => {
     const id = `R${i + 1}`;
     const lines = r.sources.map(line);
-    out.push({ id, kind: 'rule', says: uncite(r.rule), lines, needs: cited(id, r.rule, lines) });
+    out.push({ id, kind: 'rule', says: uncite(r.rule), lines, needs: needsOf(id, r.rule, lines) });
   });
   if (doc.kind === 'theory') {
     for (const a of doc.answers ?? []) {
@@ -122,7 +121,7 @@ function pieces(doc: TheoryDoc): PagePiece[] {
         title: plain(a.title),
         says: uncite(a.answer),
         lines,
-        needs: needsOf(a.answer, lines),
+        needs: needsOf(`#${a.issue}`, a.answer, lines),
       });
     }
   } else {
