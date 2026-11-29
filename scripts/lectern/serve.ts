@@ -1,6 +1,7 @@
 // Lectern: the viva desk. Serves the page on 127.0.0.1:4400 (or $PORT).
 // Run: bun run lectern
 // /                          -> index.html (the Shelf; ?issue=<ref> opens a viva)
+// /favicon.svg               -> the wiki's favicon; any other path is 404
 // /api/issue/<ref>           -> one theory issue: a number from GitHub, or a fixture by name,
 //                               with its pieces read through the theory format module (pieces.ts)
 // /api/theories              -> every kind:theory issue on GitHub, each read the same way
@@ -363,6 +364,12 @@ const server = Bun.serve({
     } catch (e) {
       return json({ error: (e as Error).message }, 404);
     }
+    if (url.pathname === '/favicon.svg') {
+      return new Response(Bun.file(new URL('../../public/favicon.svg', dir)), {
+        headers: { 'content-type': 'image/svg+xml' },
+      });
+    }
+    if (url.pathname !== '/') return new Response('Not found', { status: 404 });
     return new Response(Bun.file(new URL('index.html', dir)), {
       headers: { 'content-type': 'text/html; charset=utf-8' },
     });

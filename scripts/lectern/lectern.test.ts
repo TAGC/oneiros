@@ -1,7 +1,7 @@
 // Runs the page script under a minimal DOM stub, with no server: the pieces as the server reads
 // them (pieces.ts), a viva through every move, free play from every point of it, the Shelf, and
 // the live and canned replies.
-import { beforeEach, describe, expect, test } from 'bun:test';
+import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import type { IssueText } from '../../src/lib/theories/theory-format';
 import { type PageIssue, type PageLine, type PagePiece, readFixture, readIssue } from './pieces';
@@ -614,5 +614,41 @@ describe('live replies', () => {
     expect(api.S.thread.at(-1)!.lines!.join()).toMatch(/canned/);
     check();
     expect(el('replay').innerHTML).toMatch(/Rehearsal/);
+  });
+});
+
+// The server itself, started on a spare port.
+describe('the server', () => {
+  let proc: Bun.Subprocess<'ignore', 'pipe', 'inherit'>;
+  let base: string;
+  beforeAll(async () => {
+    proc = Bun.spawn(['bun', new URL('./serve.ts', import.meta.url).pathname], {
+      env: { ...process.env, PORT: '0' },
+      stdin: 'ignore',
+      stdout: 'pipe',
+      stderr: 'inherit',
+    });
+    const reader = proc.stdout.getReader();
+    let out = '';
+    while (!/Lectern on \S+/.test(out)) {
+      const { value, done } = await reader.read();
+      if (done) throw new Error(`the server did not start: ${out}`);
+      out += new TextDecoder().decode(value);
+    }
+    reader.releaseLock();
+    base = out.match(/Lectern on (http:\/\/[^/\s]+)/)![1];
+  });
+  afterAll(() => proc.kill());
+
+  test('the page and its icon; any other path is 404', async () => {
+    const page = await fetch(`${base}/?issue=example`);
+    expect(page.status).toBe(200);
+    expect(await page.text()).toContain('<link rel="icon" href="favicon.svg"');
+    const icon = await fetch(`${base}/favicon.svg`);
+    expect(icon.status).toBe(200);
+    expect(icon.headers.get('content-type')).toBe('image/svg+xml');
+    expect(await icon.text()).toStartWith('<svg');
+    for (const path of ['/favicon.ico', '/index.html', '/api/nothing'])
+      expect((await fetch(`${base}${path}`)).status).toBe(404);
   });
 });
