@@ -167,6 +167,8 @@ type Move = {
     kind: string;
     title?: string | null;
     says?: string;
+    /** Its text split into statements as the page splits and numbers them, from S1. */
+    statements?: string[];
     status?: string;
     lines?: { word: string; ref?: string; text?: string }[];
   };
@@ -213,6 +215,7 @@ const SYSTEM = (
 - You may read the repo (the wiki pages in src/content/wiki/, src/data/, docs/, .questions/ if present) to check what the pages say. Never read .chats/.
 - You record nothing, post nothing and change no file. The page tracks the pieces and their states and presents the next piece itself: reply only to the move.
 - The designer's words are a ruling on the theory: quote them exactly and bare, never paraphrased.
+- When you propose new wording for one statement of the current piece, write it on a line of its own, exactly: Offer S<n>: "<the words>". n is the statement's number as the move lists it (S1, S2…). At most one offer per statement in a reply. The page shows it as an offer the designer may take; the words become the designer's only if they send them.
 - Reply in a few short lines (at most eight), plain text, no headings or tables. Start each line with its mark: ✔ from, ✘ clash, ⚠ stretch, ❓ not said, ➡️ pick. Every ✔ line carries an exact quote and its page, written as the page's wiki link and status, a colon, then the quote: [[Force]] (Tenet): "A will's total force is capped…". Never a file path. The page links the source to the hosted wiki and sets it under the quote.`;
 
 function moveText(m: Move) {
@@ -224,7 +227,12 @@ function moveText(m: Move) {
   return [
     `Move: ${m.move}${m.challenged ? " (the designer's ruling after your reply to their challenge)" : ''}`,
     `Piece: ${p.id} (${p.kind}${p.status ? `, ${p.status}` : ''})${p.title ? `: ${p.title}` : ''}`,
-    ...(p.says ? [`It says: ${p.says}`] : []),
+    // Numbered as the page numbers them, so an offer's S<n> names the statement the page shows.
+    ...(p.statements?.length
+      ? ['It says, statement by statement:', ...p.statements.map((s, i) => `  S${i + 1}: ${s}`)]
+      : p.says
+        ? [`It says: ${p.says}`]
+        : []),
     ...(lines.length ? ['Its source lines:', ...lines] : []),
     ...(m.aim ? [`Aimed at: ${m.aim.label}: ${m.aim.text}`] : []),
     ...(m.conf ? [`Confidence: ${m.conf}`] : []),

@@ -675,7 +675,7 @@
         }
         const session = S;
         const body = {
-          piece: { id: p.id, kind: p.kind, title: p.title ?? null, says: p.says, status: p.status, lines: p.lines.map(({ word, ref, text }) => ({ word, ref, text })) },
+          piece: { id: p.id, kind: p.kind, title: p.title ?? null, says: p.says, statements: statements(p), status: p.status, lines: p.lines.map(({ word, ref, text }) => ({ word, ref, text })) },
           move, words, conf, t: pending.t, aim: S.aim ? { label: S.aim.label, text: S.aim.text, ...(S.aim.line != null ? { line: S.aim.line } : {}) } : null,
           challenged: S.challenged === p.id, reach: reach(p, move, S.aim),
           states: Object.fromEntries(S.pieces.map((q) => [q.id, q.status])),

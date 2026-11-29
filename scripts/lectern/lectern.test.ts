@@ -951,6 +951,25 @@ describe('live replies', () => {
     expect(moves()[0].body).toMatchObject({ move: 'ask', t: expect.stringMatching(/^\d\d:\d\d$/) });
   });
 
+  test("a move sends the piece's statements as the page numbers them, for Claude's offers", async () => {
+    reply = { lines: ['✔ ok'] };
+    api.act('accept', '', 'Notion');
+    await settle();
+    api.act('accept', '', 'Notion');
+    await settle();
+    api.act('ask', 'numbered');
+    await settle();
+    expect(moves()[2].body).toMatchObject({
+      piece: {
+        id: 'R1',
+        statements: [
+          'Mood capacity caps a lobe only.',
+          "Force from a spell that lands past the emotion's mood capacity joins the mood as Calm.",
+        ],
+      },
+    });
+  });
+
   test('a restart takes no move until the server has forgotten the old conversation', async () => {
     let answer!: (d: unknown) => void;
     restarted = new Promise((r) => (answer = r));
