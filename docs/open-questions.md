@@ -79,6 +79,8 @@ The warnings, which do not stop a plan: no Page row (fine for a decision issue),
 
 A Claude Code hook (`scripts/hooks/question-body.ts`) refuses a `gh` command that writes a question body: `gh issue create` with a `kind:open` or `kind:conflict` label, and `gh issue edit` or `gh api` sending the body of a question issue. Answer comments, titles and labels are still written with `gh`.
 
+A body edited another way, such as on GitHub's own pages, fails `bun run check` ("Question format") once per departure, with the commands that put it back in the format.
+
 ## Links between questions
 
 One question blocks another through GitHub's own "blocked by" link (the issue's Relationships menu), not a property row. From the command line, `gh api -X POST repos/TAGC/oneiros/issues/<blocked>/dependencies/blocked_by -F issue_id=<id>` takes the blocking issue's `id` from `gh api repos/TAGC/oneiros/issues/<number> --jq .id`, not its number.
@@ -153,7 +155,7 @@ Inline `[!OPEN]` and `[!CONFLICT]` callouts are the old form, and `bun run check
 
 ## The pull
 
-`bun run pull` fetches every issue labelled `kind:open` or `kind:conflict`, open and closed, with their blocked-by links and answer comments, each duplicate's canonical issue, and every milestone. It wipes `.questions/` and writes one Markdown file per issue: the structured facts in frontmatter, the text below. Each milestone goes to `.questions/milestones/<number>.md`, with the question issues in it in frontmatter and its description below. The cache is gitignored. The deploy pulls before every build. Editing, labelling, linking or closing an issue, setting or removing its milestone, and creating, editing, closing, reopening or deleting a milestone all redeploy the site. Locally, pull again after changing issues or milestones by hand. The `--live` runs of `bun run links`, `bun run constellations:apply` and `bun run duplicate:close` end by pulling, so the cache never lags behind them. The pull fetches the issues with one paginated GraphQL query.
+`bun run pull` fetches every issue labelled `kind:open` or `kind:conflict`, open and closed, with their blocked-by links and answer comments, each duplicate's canonical issue, and every milestone. It wipes `.questions/` and writes one Markdown file per issue: the structured facts in frontmatter, with the issue body exactly as GitHub holds it, and the text below. Each milestone goes to `.questions/milestones/<number>.md`, with the question issues in it in frontmatter and its description below. The cache is gitignored. The deploy pulls before every build. Editing, labelling, linking or closing an issue, setting or removing its milestone, and creating, editing, closing, reopening or deleting a milestone all redeploy the site. Locally, pull again after changing issues or milestones by hand. The `--live` runs of `bun run links`, `bun run constellations:apply` and `bun run duplicate:close` end by pulling, so the cache never lags behind them. The pull fetches the issues with one paginated GraphQL query.
 
 ## Resolving questions
 

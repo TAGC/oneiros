@@ -17,6 +17,7 @@ const { readMarkers } = await import('../src/lib/questions/markers');
 const { getQuestions } = await import('../src/lib/questions');
 const { cycleProblems, issueProblems, markerProblems } =
   await import('../src/lib/questions/problems');
+const { formatProblems } = await import('../src/lib/questions/question-format');
 const { constellationProblems, getConstellations } =
   await import('../src/lib/questions/constellations');
 const { wikiLinkNode } = await import('../src/lib/remark-wiki');
@@ -552,6 +553,7 @@ const CHECKS: [string, () => Problem[] | Promise<Problem[]>][] = [
   ['Page status', checkStatus],
   ['Question markers', () => markerProblems(getQuestions(), markedPages())],
   ['Question issues', () => issueProblems(getQuestions())],
+  ['Question format', () => formatProblems(getQuestions())],
   ['Question cycles', () => cycleProblems(getQuestions())],
   ['Constellations', () => constellationProblems(getConstellations())],
 ];

@@ -1,11 +1,10 @@
 import { describe, expect, test } from 'bun:test';
-import { readdirSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { splitFrontmatter } from '../frontmatter';
 import { forbiddenTerms } from '../text-rules';
-import { loadQuestions, QUESTION_CACHE, questionFrom, type Questions, splitSections } from '.';
+import { type IssueText, loadQuestions, QUESTION_CACHE, questionFrom, type Questions } from '.';
 import {
-  type IssueText,
+  formatProblems,
   type QuestionPlan,
   readQuestion,
   renderQuestion,
@@ -318,58 +317,56 @@ describe('validation', () => {
   });
 });
 
-/**
- * Cached issues whose bodies depart from the format, each with why. The cache keeps only the
- * property rows and sections, so text before the table (such as a migration comment) is not
- * seen here.
- */
-const KNOWN_DEPARTURES: Record<number, string> = {
-  132: 'its Page row links /oneiros/casting/, not /oneiros/wiki/casting/',
-};
+describe('the format check', () => {
+  const pulled = (number: number, issue: IssueText) =>
+    questionFrom({ ...issue, number, state: 'open', html_url: `u/${number}` });
+  const list = (...qs: ReturnType<typeof pulled>[]): Questions => ({
+    all: () => qs,
+    get: (n) => qs.find((q) => q.number === n),
+  });
 
-/** A cached question's issue text, rebuilt from the rows and sections the cache keeps. */
-function cachedIssue(raw: string): { number: number; issue: IssueText } {
-  const { data, body } = splitFrontmatter<{
-    number: number;
-    title: string;
-    labels: string[];
-    properties?: Record<string, string>;
-  }>(raw);
-  const rows = Object.entries(data.properties ?? {}).map(([k, v]) => `| ${k} | ${v} |`);
-  const table = rows.length ? ['| Property | Value |', '|---|---|', ...rows].join('\n') : '';
-  const { sections } = splitSections(body, 2, ['Context', 'en', 'zh', 'Answer']);
-  const parts = ['Context', 'en', 'zh']
-    .filter((name) => sections[name] !== undefined)
-    .map((name) => `## ${name}\n\n${sections[name]}`);
-  const text = [table, ...parts].filter(Boolean).join('\n\n');
-  return { number: data.number, issue: { title: data.title, body: text, labels: data.labels } };
-}
+  test('a question in the format passes, and one out of it fails once per departure', () => {
+    const good = pulled(1, renderQuestion(conflict));
+    const text = renderQuestion(conflict);
+    const bad = pulled(2, { ...text, body: `<!-- migrated -->\n\n${text.body}` });
+    const problems = formatProblems(list(good, bad));
+    expect(problems.map((p) => p.where)).toEqual(['u/2']);
+    expect(problems[0].message).toStartWith(
+      'the body differs from the format:\n  - <!-- migrated -->',
+    );
+    expect(problems[0].message).toEndWith(
+      'Put it in the format: `bun run question:read 2`, then `bun run question:publish <plan.yaml> --issue 2 --live`.',
+    );
+  });
+
+  test('a question pulled without its issue is skipped', () => {
+    const { issue: _, ...bare } = pulled(1, { ...renderQuestion(conflict), body: 'junk' });
+    expect(formatProblems(list(bare))).toEqual([]);
+  });
+});
 
 describe('the question cache', () => {
   const dir = join(process.cwd(), QUESTION_CACHE);
-  let files: string[] = [];
-  try {
-    files = readdirSync(dir).filter((f) => f.endsWith('.md'));
-  } catch {
-    files = [];
-  }
   const questions = loadQuestions(dir);
+  const pulled = questions.all().filter((q) => q.issue);
   const redlinks = new Set(
     Object.keys(JSON.parse(readFileSync('src/data/redlinks.json', 'utf8')) as object),
   );
   const forbidden = forbiddenTerms();
 
-  test.skipIf(!files.length)('every cached question reads back without problems', () => {
+  // Departures are `bun run check`'s to report; here every issue must read as a sound plan.
+  test.skipIf(!pulled.length)('every cached question reads as a plan without problems', () => {
     const found: string[] = [];
-    for (const file of files) {
-      const { number, issue } = cachedIssue(readFileSync(join(dir, file), 'utf8'));
-      const { plan, departures } = readQuestion(issue);
-      if (!(number in KNOWN_DEPARTURES))
-        found.push(...departures.map((d) => `#${number} departs: ${d}`));
-      const { problems } = validateQuestion(plan, { questions, number, redlinks, forbidden });
-      found.push(...problems.map((p) => `#${number}: ${p}`));
-      const back = readQuestion(renderQuestion(plan));
-      expect(back).toEqual({ plan, departures: [] });
+    for (const q of pulled) {
+      const { plan } = readQuestion(q.issue!);
+      const { problems } = validateQuestion(plan, {
+        questions,
+        number: q.number,
+        redlinks,
+        forbidden,
+      });
+      found.push(...problems.map((p) => `#${q.number}: ${p}`));
+      expect(readQuestion(renderQuestion(plan))).toEqual({ plan, departures: [] });
     }
     expect(found).toEqual([]);
   });

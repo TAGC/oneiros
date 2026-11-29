@@ -13,6 +13,7 @@ import { dashHits, editHistoryHits, type ForbiddenTerm, forbiddenHits } from '..
 import { type CalloutKind, parseWikiLink, resolve, sourceBySlug, WIKI_LINK } from '../wiki';
 import {
   type Area,
+  type IssueText,
   type PulledIssue,
   type Question,
   type Questions,
@@ -20,7 +21,7 @@ import {
   splitSections,
   tableRows,
 } from '.';
-import { issueProblems } from './problems';
+import { issueProblems, type Problem } from './problems';
 
 /** A question as a plan: what the publish helper reads from YAML and renders into an issue. */
 export interface QuestionPlan {
@@ -49,13 +50,6 @@ export interface PlanProperties {
   raised?: string;
   related?: number[];
   underminedBy?: number[];
-}
-
-/** An issue's title, body and label names. */
-export interface IssueText {
-  title: string;
-  body: string;
-  labels: string[];
 }
 
 /** The property rows, in the order the table holds them, with each one's name in the plan. */
@@ -206,6 +200,21 @@ export function readQuestion(issue: IssueText): ReadResult {
   if (diff.length) departures.push(['the body differs from the format:', ...diff].join('\n  '));
   if (issue.title !== issue.title.trim()) departures.push('the title has space around it');
   return { plan, departures };
+}
+
+/**
+ * Every question whose issue departs from the format, once per departure, for
+ * `bun run check`. A question pulled without its issue body is skipped.
+ */
+export function formatProblems(questions: Questions): Problem[] {
+  return questions.all().flatMap((q) =>
+    q.issue
+      ? readQuestion(q.issue).departures.map((message) => ({
+          where: q.url,
+          message: `${message}\n  Put it in the format: \`bun run question:read ${q.number}\`, then \`bun run question:publish <plan.yaml> --issue ${q.number} --live\`.`,
+        }))
+      : [],
+  );
 }
 
 // ---------------------------------------------------------------- validation
