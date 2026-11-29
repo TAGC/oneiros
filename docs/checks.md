@@ -21,7 +21,7 @@ Git hooks run the same checks earlier. Set them up once per clone with `pre-comm
   - No page spells a marker any other way than `> [!ISSUE N]` alone in a top-level quote, such as `> [!issue #12]` or a marker in a nested quote; the failure shows the right spelling. Code blocks are skipped.
   - An issue's Page row matches the page that holds its marker.
   - Every issue has a section for each site locale, and its `## zh` section has the Chinese title.
-  - Every issue body is in the format `bun run question:publish` writes: nothing before the property table, known rows in order, the Page row linking its page's `/wiki/` address, then Context, `## en` and `## zh`, and one `kind:` and one `area:` label. Each departure fails once, with the commands that fix it.
+  - Every issue body is in the format `bun run question:publish` writes: nothing before the property table, known rows in order, the Page row linking its page's `/wiki/` address (whatever title the link shows, so retitling a page fails nothing), then Context, `## en` and `## zh`, and one `kind:` and one `area:` label. Each departure fails once, with the commands that fix it.
   - Every Undermined by row names a question issue, and so does every blocked-by link: an issue with neither `kind:` label is not a question.
   - No blocked-by links form a cycle, whatever the state of its questions; the failure names every question in the cycle.
   - A conflict's Source row names at least two sources, each a wiki link or a listed non-page source.

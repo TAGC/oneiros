@@ -155,6 +155,14 @@ describe('reading', () => {
     ]);
   });
 
+  test('a Page row showing an old title is in the format, as long as it links the page', () => {
+    const body = `| Property | Value |\n|---|---|\n| Page | [Memories](https://tagc.github.io/oneiros/wiki/memory/) |\n\n${sections}`;
+    expect(readQuestion(issue(body))).toMatchObject({
+      plan: { properties: { page: 'memory' } },
+      departures: [],
+    });
+  });
+
   test('missing or extra labels are departures', () => {
     expect(readQuestion(issue(sections, ['kind:open', 'area:dreamy'])).departures).toEqual([
       'labels: needs one area label naming an area, has area:dreamy',

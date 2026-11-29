@@ -126,22 +126,30 @@ function planOf(question: Question, kind: CalloutKind, area: Area | undefined): 
   return plan;
 }
 
-/** The lines of `after` that `before` lacks and the other way round, as `-` and `+` lines. */
-function lineDiff(before: string[], after: string[], max = 8): string[] {
+/**
+ * The lines of `after` that `before` lacks and the other way round, as `-` and `+` lines.
+ * Lines count as the same when their `key` is.
+ */
+function lineDiff(
+  before: string[],
+  after: string[],
+  key: (line: string) => string,
+  max = 8,
+): string[] {
+  const a = before.map(key);
+  const b = after.map(key);
   const n = before.length;
   const m = after.length;
   const common: number[][] = Array.from({ length: n + 1 }, () => new Array<number>(m + 1).fill(0));
   for (let i = n - 1; i >= 0; i--)
     for (let j = m - 1; j >= 0; j--)
       common[i][j] =
-        before[i] === after[j]
-          ? common[i + 1][j + 1] + 1
-          : Math.max(common[i + 1][j], common[i][j + 1]);
+        a[i] === b[j] ? common[i + 1][j + 1] + 1 : Math.max(common[i + 1][j], common[i][j + 1]);
   const out: string[] = [];
   let i = 0;
   let j = 0;
   while (i < n || j < m) {
-    if (i < n && j < m && before[i] === after[j]) {
+    if (i < n && j < m && a[i] === b[j]) {
       i++;
       j++;
     } else if (j < m && (i === n || common[i][j + 1] >= common[i + 1][j])) {
@@ -154,6 +162,13 @@ function lineDiff(before: string[], after: string[], max = 8): string[] {
 }
 
 const lines = (text: string) => text.replace(/\r\n?/g, '\n').trim().split('\n');
+
+/**
+ * A Page row with its link text left out: the row is in the format when it links the right
+ * address, whatever title it shows, so retitling a page leaves its questions in the format.
+ */
+const PAGE_ROW = /^\| Page \| \[[^\]]*\](\([^)]*\)) \|$/;
+const withoutPageTitle = (line: string) => line.replace(PAGE_ROW, '| Page | []$1 |');
 
 /** Level-2 headings in a section's text, outside code fences: they would split the body. */
 function strayHeadings(text: string): string[] {
@@ -196,7 +211,7 @@ export function readQuestion(issue: IssueText): ReadResult {
   }
 
   const plan = planOf(modelOf(issue), kinds[0] ?? 'open', area);
-  const diff = lineDiff(lines(issue.body), lines(renderQuestion(plan).body));
+  const diff = lineDiff(lines(issue.body), lines(renderQuestion(plan).body), withoutPageTitle);
   if (diff.length) departures.push(['the body differs from the format:', ...diff].join('\n  '));
   if (issue.title !== issue.title.trim()) departures.push('the title has space around it');
   return { plan, departures };
