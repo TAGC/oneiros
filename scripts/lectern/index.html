@@ -121,6 +121,18 @@
       .sh-sky { width: min(1240px, calc(100vw - 40px)); margin-left: calc((100% - min(1240px, 100vw - 40px)) / 2); }
       /* The sky is the Astrolabe's own (astrolabe.css); .al-view-sky gives its colours, not its dragging. */
       .sh-sky > svg { display: block; width: 100%; height: auto; border-radius: 10px; cursor: auto; touch-action: auto; }
+      /* Two columns: the list on the left, the sky on the right, staying in view. */
+      .shelf.cols { max-width: none; }
+      .sh-cols { display: grid; grid-template-columns: 420px minmax(0, 1fr); gap: 28px; align-items: start; }
+      .sh-cols > div > h2:first-child { margin-top: 0; }
+      .sh-cols .sh-order { margin-top: 0; }
+      .sh-cols .sh-skycol { position: sticky; top: 12px; }
+      .sh-cols .sh-sky { width: 100%; margin-left: 0; }
+      .sh-cols .sh-sky > svg { max-height: calc(100vh - 190px); }
+      .sh-th.hot { border-color: var(--link); box-shadow: 0 0 0 1px var(--link); }
+      .sh-sky.hovering .sh-ast:not(.hot) { opacity: 0.25; }
+      .sh-sky.hovering .sh-ast.hot .edge { filter: drop-shadow(0 0 4px var(--ast)); stroke-width: 2.6; }
+      @media (max-width: 900px) { .sh-cols { grid-template-columns: 1fr; } .sh-cols .sh-skycol { position: static; } }
       .sh-sky text.sh-name, .sh-sky text.sh-sub, .sh-sky .sh-link text, .sh-sky text.sh-row { font-family: var(--sans); }
       .sh-ast { --ast: #c3c6e8; }
       .sh-ast.promising { --ast: #b4adff; }
@@ -1063,7 +1075,7 @@
         const groups = figs.map((g, i) => {
           const title = `${g.t.label} ${g.t.title.replace(/^✧\s*/, '')}${g.t.ref ? '. Click to open the viva.' : '. A mock: no viva.'}`;
           const open = g.t.ref ? ` data-viva="${esc(g.t.ref)}" role="link"` : '';
-          return `<g class="${g.cls}"${open}><title>${esc(title)}</title>${bodies[i]}${names[i]}</g>`;
+          return `<g class="${g.cls}" data-k="${esc(g.t.key)}"${open}><title>${esc(title)}</title>${bodies[i]}${names[i]}</g>`;
         }).join('');
         const row = off ? `<line class="sh-rule" x1="14" y1="${rowY - 26}" x2="${W - 14}" y2="${rowY - 26}"/><text class="sh-row" x="14" y="${rowY + 4}">Off the map</text>` : '';
         const empty = sky.stars.length ? '' : `<text class="sh-row" x="${W / 2}" y="${Math.max(30, rowY - 60)}" text-anchor="middle">${SKY?.error ? `No sky: ${esc(SKY.error)}` : 'No question cache: run bun run pull to see the questions.'}</text>`;
@@ -1102,7 +1114,7 @@
           <pre>${esc(SHELF.error)}</pre><button data-reload>${icon('refresh')} Try again</button></div></div>`;
         const list = SHELF.map(shelfEntry);
         const REL = { rival: '⇄ rival of', builds: '↑ builds on', supersedes: '⤴ supersedes' };
-        const th = (t) => `<div id="sh-${esc(t.key)}" class="sh-th ${t.mock ? 'fixture' : ''} ${t.open ? '' : 'closed'}">
+        const th = (t) => `<div id="sh-${esc(t.key)}" data-k="${esc(t.key)}" class="sh-th ${t.mock ? 'fixture' : ''} ${t.open ? '' : 'closed'}">
           <div class="t"><span>${esc(t.title.replace(/^✧\s*/, ''))}</span>${t.number ? `<span class="num">✧#${t.number}</span>` : ''}</div>
           ${t.meta.map((m) => `<div class="meta">${esc(m)}</div>`).join('')}
           ${t.links.length ? `<div class="rels">${t.links.map((l) => `<span class="rel">${REL[l.kind]} ✧#${l.to}</span>`).join('')}</div>` : ''}
@@ -1114,13 +1126,16 @@
           <h2>The shelf is empty</h2><p>No theories yet. A theory lands here when <span class="mono">/theorise</span> posts it as an issue labelled <span class="mono">kind:theory</span>.</p>
           <ol class="path" aria-label="How a theory comes to a viva"><li>posted, unreviewed</li><li>your 👍: promising</li><li>viva</li></ol>
           <button data-reload>${icon('refresh')} Check again</button></div></div>`;
-        return band + `<div class="shelf">
-            <div class="sh-order"><b>➡️ Suggested viva order</b> <span class="mute">A suggestion, not a decision. You pick.</span>${shelfOrder(list)}</div>
-            <h2>Asterisms</h2>${shelfSky(list)}
-            <h2>Open</h2>${open.map(th).join('') || '<p class="mute">None.</p>'}
-            <h2>Closed</h2>${closed.map(th).join('') || '<p class="mute">None.</p>'}
-            ${list.some((t) => t.mock) ? '<div class="sh-rel">Dashed: mock theories in the fixture; they propose nothing.</div>' : ''}
-          </div>`;
+        return band + `<div class="shelf cols"><div class="sh-cols">
+            <div class="sh-list">
+              <h2>Suggested viva order</h2>
+              <div class="sh-order"><span class="mute">A suggestion, not a decision. You pick.</span>${shelfOrder(list)}</div>
+              <h2>Open</h2>${open.map(th).join('') || '<p class="mute">None.</p>'}
+              <h2>Closed</h2>${closed.map(th).join('') || '<p class="mute">None.</p>'}
+              ${list.some((t) => t.mock) ? '<div class="sh-rel">Dashed: mock theories in the fixture; they propose nothing.</div>' : ''}
+            </div>
+            <div class="sh-skycol"><h2>Asterisms</h2>${shelfSky(list)}</div>
+          </div></div>`;
       }
       function loadShelf() {
         SHELF = null; render();
@@ -1203,6 +1218,13 @@
         if (ta && (words.trim() || S.move === 'lean')) ta.value = '';
         act(S.move, words);
       }
+
+      // Hovering a card lights its asterism, and hovering an asterism lights its card.
+      document.addEventListener('mouseover', (e) => {
+        const k = e.target.closest?.('[data-k]')?.dataset.k ?? null;
+        document.querySelector('.sh-sky')?.classList.toggle('hovering', !!k);
+        document.querySelectorAll('[data-k]').forEach((el) => el.classList.toggle('hot', el.dataset.k === k));
+      });
 
       document.addEventListener('click', (e) => {
         const t = e.target.closest('[data-move],[data-send],[data-cancel],[data-confirm],[data-restart],[data-round],[data-shelf],[data-viva],[data-reload]');
