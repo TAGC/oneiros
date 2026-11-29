@@ -12,7 +12,6 @@ Git hooks run the same checks earlier. Set them up once per clone with `pre-comm
 - **Section links:** every internal link in `dist/` must reach an existing page, and its `#fragment` an existing `id` on that page.
 - **Red links:** a link to a missing page fails unless its slug is in `src/data/redlinks.json`. Both languages share the list. The check also fails when a listed page has been written or nothing links to it any more.
 - **English style:** no em dashes, and no spaced en dashes used as dashes, in the English pages, sheet data, README or `docs/`.
-- **Edit history:** no page or sheet data, in either language, reports an edit, such as "is dropped", "was removed" or "已删去". Pages state the current design; what changed goes in the commit message and the issue's answer comment.
 - **Chinese parity:** every English page has a Chinese page with the same extension, `kind`, `area` and `navbox`, and the same `[!ISSUE N]` markers. Every tab in `src/data/sheet-zh/` has the same block types, header lengths, row counts and row lengths as its English tab.
 - **Questions:** checked against the question cache.
   - Every `[!ISSUE N]` marker names an open question issue.
