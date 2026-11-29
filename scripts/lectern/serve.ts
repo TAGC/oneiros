@@ -176,6 +176,8 @@ type Move = {
     says?: string;
     /** Its text split into statements as the page splits and numbers them, from S1. */
     statements?: string[];
+    /** Its worked case, "How it plays", when it has one. */
+    play?: string;
     status?: string;
     lines?: { word: string; ref?: string; text?: string }[];
   };
@@ -259,6 +261,7 @@ function moveText(m: Move) {
       : p.says
         ? [`It says: ${p.says}`]
         : []),
+    ...(p.play ? [`How it plays: ${p.play}`] : []),
     ...(lines.length ? ['Its source lines:', ...lines] : []),
     ...(m.aim ? [`Aimed at: ${m.aim.label}: ${m.aim.text}`] : []),
     ...(m.conf ? [`Confidence: ${m.conf}`] : []),

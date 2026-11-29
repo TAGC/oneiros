@@ -14,12 +14,14 @@ A **question map** for #53, Claude's suggestion and not a decision: the settled 
   - ✔ *from* Mood (Tenet): casting shrinks "the pinch and your total both".
   - ⚠ *stretches* Mood capacity (Tenet): the term and its formula are for "you", not things or creatures.
 - **H2.** When a mood capacity falls (a [memory](https://tagc.github.io/oneiros/wiki/memory/) recounted into a [bead](https://tagc.github.io/oneiros/wiki/bead/), a [scar](https://tagc.github.io/oneiros/wiki/scar/)), that feeling falls with it, without spending.
+  - *How it plays:* your Joy is 30, at a Joy mood capacity of 30. You [recount](https://tagc.github.io/oneiros/wiki/recounting/) a Joy memory into a bead, and the capacity drops to 20. Your Joy drops to 20 with it, and you spend nothing.
   - ✔ *from* Bead (Tenet): a memory's "mood capacity and share of Coherence leave with it".
   - ✔ *from* Mood (Tenet): "Your mood is capped per emotion by its mood capacity."
 
 ## Rules
 
 - **R1.** [Mood capacity](https://tagc.github.io/oneiros/wiki/mood-capacity/) caps a lobe only (H1). [Force](https://tagc.github.io/oneiros/wiki/force/) from a spell that lands past the emotion's mood capacity joins the [mood](https://tagc.github.io/oneiros/wiki/mood/) as [Calm](https://tagc.github.io/oneiros/wiki/calm/).
+  - *How it plays:* your Joy is at its mood capacity of 30. An ally's Joy spell lands 10 force on you. Your circle grows by 10, all of it Calm, and your Joy stays at 30.
   - ✔ *from* Raw magic (Tenet): a Raw spell that lands "grows the target's circle and pinches it its way".
   - ✔ *from* Calm (Notion): "the part of the circle not pinched towards any emotion".
   - ⚠ *stretches* Held and manifest (Tenet): landed force is "the target's to spend freely", but no page lets a will spend Calm.

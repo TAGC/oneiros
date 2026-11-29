@@ -107,6 +107,7 @@ function pieces(doc: TheoryDoc): PagePiece[] {
         says: uncite(h.claim),
         lines,
         needs: needsOf(id, h.claim, lines),
+        ...(h.play && { play: plain(h.play) }),
       });
     });
   }
@@ -124,7 +125,14 @@ function pieces(doc: TheoryDoc): PagePiece[] {
   (doc.rules ?? []).forEach((r, i) => {
     const id = `R${i + 1}`;
     const lines = r.sources.map(line);
-    out.push({ id, kind: 'rule', says: uncite(r.rule), lines, needs: needsOf(id, r.rule, lines) });
+    out.push({
+      id,
+      kind: 'rule',
+      says: uncite(r.rule),
+      lines,
+      needs: needsOf(id, r.rule, lines),
+      ...(r.play && { play: plain(r.play) }),
+    });
   });
   if (doc.kind === 'theory') {
     for (const a of doc.answers ?? []) {

@@ -795,7 +795,7 @@
       }
       // Live: Claude replies through the server. Canned: no server (the tests).
       const live = () => typeof fetch === 'function';
-      const pieceInfo = (p) => ({ id: p.id, kind: p.kind, title: p.title ?? null, says: p.says, statements: statements(p), status: p.status, lines: p.lines.map(({ word, ref, text }) => ({ word, ref, text })) });
+      const pieceInfo = (p) => ({ id: p.id, kind: p.kind, title: p.title ?? null, says: p.says, statements: statements(p), play: p.play, status: p.status, lines: p.lines.map(({ word, ref, text }) => ({ word, ref, text })) });
       const postMove = (body) => fetch(`api/viva/${encodeURIComponent(THEORY.ref)}/move`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
         .then((r) => r.json()).catch((e) => ({ error: e.message }));
       // A move from the keys. "Claude is reading" while the reply comes; the move applies with it.

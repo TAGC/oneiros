@@ -277,6 +277,10 @@ describe('the issue, read by the server', () => {
     expect(by('A1').needs).toEqual(['R1']);
     expect(by('H2').lines.some((l) => l.ref === 'Bead (Tenet)')).toBe(true);
     expect(by('A1').play).toBeTruthy();
+    // A held claim or a rule carries its worked case too, as plain text; H1 has none.
+    expect(by('H2').play).toMatch(/^your Joy is 30, at a Joy mood capacity of 30\. You recount/);
+    expect(by('R1').play).toMatch(/^your Joy is at its mood capacity/);
+    expect(by('H1').play).toBeUndefined();
     expect(by('A1').by).toMatch(/Occam/);
     expect(by('A2').bill).toMatch(/^Costs in play: /);
     for (const p of parsed) for (const l of p.lines) expect(l.ref + l.text).not.toMatch(/\]\(|\*/);
@@ -2224,6 +2228,22 @@ describe('the server', () => {
       expect(card.context).toHaveLength(1);
       expect(card.context[0]).toMatch(/^Casting's lead, its infobox/);
     }
+  });
+
+  test("a move's prompt gives the piece's worked case before its source lines", async () => {
+    await viva('restart');
+    const piece = {
+      id: 'H2',
+      kind: 'held',
+      says: 'X.',
+      play: 'Joy 30; it fades to 20.',
+      lines: [{ word: 'from', ref: 'Mood (Tenet)' }],
+    };
+    expect((await viva('move', { ...aMove, piece })).status).toBe(200);
+    expect(lastPrompt()).toContain('How it plays: Joy 30; it fades to 20.\nIts source lines:');
+    expect((await viva('move', aMove)).status).toBe(200);
+    expect(lastPrompt()).not.toContain('How it plays');
+    await viva('restart');
   });
 
   test("a reply to Claude: its prompt quotes the answer, and the log keeps the answer's time", async () => {
