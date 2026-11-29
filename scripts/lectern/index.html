@@ -273,8 +273,11 @@
       .replay { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; background: var(--page); color: var(--mute); border-top: 1px solid var(--line); padding: 6px 20px; font-size: 0.82rem; }
       .replay:empty { display: none; }
       body:has(#replay:not(:empty)) { padding-bottom: 40px; }
-      .replay .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
-      .replay .row b { color: var(--ink); font-weight: 600; }
+      /* One line always: the words give way first, cut short with the full text as a tooltip. */
+      .replay .row { display: flex; gap: 10px; align-items: center; }
+      .replay .row b { color: var(--ink); font-weight: 600; white-space: nowrap; flex: none; }
+      .replay .row .say { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .replay .row button { flex: none; white-space: nowrap; }
       .replay button { background: transparent; color: var(--ink); border: 1px solid var(--line); border-radius: 99px; padding: 1px 10px; font: inherit; }
       .replay button:hover { border-color: var(--link); }
       .replay .warn { color: var(--red); margin-bottom: 4px; }
@@ -1025,7 +1028,7 @@
       function sourceBar() {
         const from = THEORY.fixture ? `fixture ${THEORY.ref}` : `issue #${THEORY.number}, from GitHub`;
         return `${THEORY.problems.length ? `<div class="warn">The body departs from the format: ${esc(THEORY.problems.join('; '))}. Pieces may be missing or misread.</div>` : ''}
-          <div class="row"><b>${esc(from)}</b><span>${live() ? 'Live: Claude replies from headless Claude Code, read-only.' : 'Rehearsal: Claude’s replies are canned placeholders.'} Nothing is posted or recorded. Your word is law on the theory; on the settled design it changes nothing until you ask to record it.</span><span style="flex:1"></span><button data-restart title="Start the viva again">⟲ restart</button></div>`;
+          <div class="row"><b>${esc(from)}</b>${((say) => `<span class="say" title="${esc(say)}">${esc(say)}</span>`)(`${live() ? 'Live: Claude replies from headless Claude Code, read-only.' : 'Rehearsal: Claude’s replies are canned placeholders.'} Nothing is posted or recorded. Your word is law on the theory; on the settled design it changes nothing until you ask to record it.`)}<span style="flex:1"></span><button data-restart title="Start the viva again">⟲ restart</button></div>`;
       }
 
       // ---------- Shelf: every theory issue by state. ----------
