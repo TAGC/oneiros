@@ -2201,7 +2201,7 @@ describe('the server', () => {
     const n = existsSync('.questions/71.md') ? 71 : null;
     if (n) {
       const card = await get(n);
-      expect(q).toMatchObject({
+      expect(card).toMatchObject({
         status: expect.any(String),
         number: 71,
         kind: 'open',
