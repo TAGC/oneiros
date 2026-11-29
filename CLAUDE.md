@@ -30,15 +30,15 @@ This repo is the design's wiki and the **single source of truth** for settled de
 - British English, no em dashes, plain short sentences.
 - Pages state the current design, never the wiki's edit history ("X is dropped", "was removed"). What changed goes in the commit and the issue's answer comment.
 - Settled design never names the designer: state the rule itself. Name the designer only where something is open.
+- The Dream seeds (the designer's real dreams) are private: never commit or publish them.
 
 ## Rules and what enforces them
 
 | Rule | Enforced by |
 |---|---|
 | No edit history on pages or sheet data | `Edit history` in `bun run check` |
-| Settled design never names the designer; only open sections (with an `[!ISSUE N]` marker) and open pages do | `Designer mentions` in `bun run check` |
+| Settled design never names the designer; only a paragraph next to an `[!ISSUE N]` marker, or an open page, may | `Designer mentions` in `bun run check` |
 | No em dashes in English | `English style` in `bun run check` |
-- The Dream seeds (the designer's real dreams) are private: never commit or publish them.
 
 ## Ubiquitous language
 
