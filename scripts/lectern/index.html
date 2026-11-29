@@ -643,6 +643,11 @@
 
       // ---------- Shared rendering helpers. ----------
       const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+      // Claude's lines are Markdown: escape them, then render `code`, **bold** and *italic*.
+      const md = (s) => esc(s)
+        .replace(/`([^`]+)`/g, '<code>$1</code>')
+        .replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>')
+        .replace(/(^|[^*\w])\*([^*\s][^*]*?)\*(?![*\w])/g, '$1<i>$2</i>');
       const WORD = { from: 'from', stretches: 'stretches', needs: 'needs', overturns: 'overturns', open: 'not said', attack: 'attack' };
       const lineHtml = (l) => `<div class="ln"><span class="mk">${MARK[l.word]}</span><span class="wd">${WORD[l.word]}</span><span>${l.ref ? `<span class="ref">${esc(l.ref)}</span>` : ''}<span class="q">${esc(l.text)}</span></span></div>`;
       function sortedLines(p) {
@@ -663,7 +668,7 @@
       const moveLabel = (m) => MOVES.find((x) => x.id === m.move).label;
       function entryHtml(m) {
         if (m.who === 'you') return `<div class="you">▸ <b>you, ${moveLabel(m)}${m.conf ? ` at ${m.conf}` : ''}</b><span class="time">${m.t}</span>${m.words ? ` “${esc(m.words)}”` : ''}${m.kind === 'pending' ? ' <span class="mute">…</span>' : ''}</div>`;
-        return m.lines.map((l) => `<div>${esc(l)}</div>`).join('');
+        return m.lines.map((l) => `<div>${md(l)}</div>`).join('');
       }
       function band() {
         const n = S.done ? S.pieces.length : S.cur + 1;
@@ -891,15 +896,15 @@
           const name = `${moveLabel(e)}${D_GAME[e.move] ? ` · ${D_GAME[e.move]}` : ''}${e.conf ? ` at ${e.conf}` : ''}`;
           return `<div class="d-you"><span class="d-who">YOU · ${esc(name.toUpperCase())} · ${e.t}</span>${e.aim ? `<div class="aim">aimed at ${esc(e.aim.label)}: ${esc(e.aim.text)}</div>` : ''}${e.words ? `<span class="ruling">“${esc(e.words)}”</span>` : ''}${e.kind === 'pending' ? ' <span class="mute">…</span>' : ''}${e.kind === 'unsent' ? ' <span class="mute">(not applied)</span>' : ''}</div>`;
         }
-        if (e.kind === 'error') return `<div class="d-claude" style="border-color:var(--red)"><span class="d-who">NO REPLY · ${e.t}</span>${e.lines.map((l) => `<div>${esc(l)}</div>`).join('')}</div>`;
-        return `<div class="d-claude"><span class="d-who">CLAUDE · ${e.t}</span>${e.lines.map((l) => `<div>${esc(l)}</div>`).join('')}</div>`;
+        if (e.kind === 'error') return `<div class="d-claude" style="border-color:var(--red)"><span class="d-who">NO REPLY · ${e.t}</span>${e.lines.map((l) => `<div>${md(l)}</div>`).join('')}</div>`;
+        return `<div class="d-claude"><span class="d-who">CLAUDE · ${e.t}</span>${e.lines.map((l) => `<div>${md(l)}</div>`).join('')}</div>`;
       }
       function dExchange(p) {
         const shown = sincePresent(p.id).filter((e) => e.piece === p.id);
         let body = shown.map(dEntry).join('');
         if (!shown.length) {
           const last = [...S.thread].reverse().find((m) => m.who === 'claude' && m.kind === 'reply');
-          body = last ? `<div class="mute" style="font-size:.88rem">${last.piece ? `After ${esc(last.piece)}: ` : ''}${last.lines.map(esc).join(' ')}</div><div class="mute">Waiting for your move.</div>` : '<span class="mute">Waiting for your move.</span>';
+          body = last ? `<div class="mute" style="font-size:.88rem">${last.piece ? `After ${esc(last.piece)}: ` : ''}${last.lines.map(md).join(' ')}</div><div class="mute">Waiting for your move.</div>` : '<span class="mute">Waiting for your move.</span>';
         }
         const ruling = p.ruling ? `<div style="margin-top:8px"><span class="mute">Your words on this piece:</span> <span class="ruling">“${esc(p.ruling)}”</span></div>` : '';
         const reading = p.reading ? `<div class="reading">Claude’s reading: ${esc(p.reading)}</div>` : '';

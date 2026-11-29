@@ -859,6 +859,23 @@ describe('live replies', () => {
     check();
   });
 
+  test("Claude's lines render as Markdown, escaped first", async () => {
+    reply = {
+      lines: [
+        '✔ "Maximum" means **Coherence**, see `coherence.md:34`, *only* that.',
+        '<b>raw</b> stays text',
+      ],
+    };
+    api.act('ask', 'markdown ask');
+    await settle();
+    const h = check();
+    expect(h).toContain(
+      'means <b>Coherence</b>, see <code>coherence.md:34</code>, <i>only</i> that.',
+    );
+    expect(h).toContain('&lt;b&gt;raw&lt;/b&gt; stays text');
+    expect(h).not.toContain('**Coherence**');
+  });
+
   test('a failed reply applies nothing, and keeps the move to send again', async () => {
     reply = { error: 'boom' };
     api.act('refute', 'No.');
