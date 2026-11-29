@@ -1,5 +1,6 @@
 // Lectern: the viva desk. Serves the page on 127.0.0.1:4400 (or $PORT).
-// Run: bun run lectern
+// Run: bun run lectern (it restarts itself when the server or a module it imports changes; the
+// page is read on every request, so a page edit needs only a reload).
 // /                          -> index.html (the Shelf; ?issue=<ref> opens a viva)
 // /favicon.svg               -> the wiki's favicon
 // /astrolabe.css             -> the Astrolabe's styles, for the sky the Shelf draws
