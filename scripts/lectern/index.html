@@ -347,7 +347,7 @@
         const head = issue.head;
         THEORY = { ...head, ref: issue.ref, number: issue.number, url: issue.url, fixture: issue.fixture, title: issue.title.replace(/^✧\s*/, ''),
           pieces: head.map ? mapOrder(issue.pieces) : issue.pieces,
-          objections: issue.objections ?? [],
+          objections: issue.objections ?? [], problems: issue.problems ?? [],
           record: parseRecord(issue.comments), landed: issue.state === 'closed' && issue.stateReason === 'completed' };
         reset();
       }
@@ -895,10 +895,12 @@
       function flash(t) { flashMsg = t; render(); setTimeout(() => { flashMsg = null; render(); }, 1400); }
       const param = (k) => new URLSearchParams(location.search).get(k);
       const source = () => (param('source') === 'fixtures' ? 'fixtures' : 'github');
-      // Bottom bar: where the theory came from, and a way to start the viva again.
+      // Bottom bar: where the theory came from, where its body departs from the format, and a way
+      // to start the viva again.
       function sourceBar() {
         const from = THEORY.fixture ? `fixture ${THEORY.ref}` : `issue #${THEORY.number}, from GitHub`;
         return `<div class="row"><b>${esc(from)}</b><span style="flex:1"></span><button data-restart title="Start the viva again">⟲ restart</button></div>
+          ${THEORY.problems.length ? `<div class="cap" style="color:var(--red)">The body departs from the format: ${esc(THEORY.problems.join('; '))}. Pieces may be missing or misread.</div>` : ''}
           <div class="cap">${live() ? 'Live: Claude replies from headless Claude Code, read-only. Add ?fake=1 to rehearse with canned replies.' : 'Rehearsal: Claude’s replies are canned placeholders.'} Nothing is posted or recorded.</div>`;
       }
 

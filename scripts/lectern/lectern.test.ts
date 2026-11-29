@@ -286,6 +286,17 @@ describe('the issue, read by the server', () => {
     expect(close).toContain('against R9, which is not a piece');
   });
 
+  test('where the body departs from the format, the source bar says so', () => {
+    api.load(issue);
+    check();
+    expect(el('replay').innerHTML).not.toContain('departs from the format');
+    api.load(served('untitled', { title: 'No star', body: example.body }));
+    check();
+    expect(el('replay').innerHTML).toContain(
+      'The body departs from the format: title does not start with &quot;✧ &quot;',
+    );
+  });
+
   test('a theory: new terms, new rules and answers by issue number', () => {
     const t = readIssue(fixture('theory-example'));
     const by = pieceIn(t.pieces);
