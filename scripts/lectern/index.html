@@ -1010,11 +1010,28 @@
           .then((d) => { if (d.error) LOAD_ERROR = d.error; else load(d); render(); })
           .catch((e) => { LOAD_ERROR = e.message; render(); });
       }
+      // Forget the viva's Claude conversation on the server: { ok } or { error }.
+      const postRestart = (ref, keepalive = false) =>
+        fetch(`api/viva/${encodeURIComponent(ref)}/restart`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}', keepalive })
+          .then((r) => r.json()).catch((e) => ({ error: e.message }));
+      // Leaving a viva while Claude answers a move drops the reply, but Claude's conversation would
+      // keep the move and disagree with the page: restart it. The old reply is then ignored.
+      function leave() {
+        if (!THEORY || !S?.waiting || !live()) return null;
+        const ref = THEORY.ref;
+        S = null; THEORY = null;
+        return postRestart(ref);
+      }
       // ?issue=<ref> opens a viva; without it, the Shelf.
       function go(ref) {
+        const left = leave();
         const u = new URL(location); ref ? u.searchParams.set('issue', ref) : u.searchParams.delete('issue'); history.replaceState(null, '', u);
         window.scrollTo(0, 0);
-        return ref ? loadIssue(ref) : loadShelf();
+        const next = () => (ref ? loadIssue(ref) : loadShelf());
+        if (!left) return next();
+        // No viva is taken until the server has forgotten the old conversation.
+        LOAD_ERROR = null; render();
+        return left.then(next);
       }
 
       function render() {
@@ -1045,14 +1062,12 @@
         const session = S;
         S.waiting = true; S.restarting = true;
         render();
-        return fetch(`api/viva/${encodeURIComponent(THEORY.ref)}/restart`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' })
-          .then((r) => r.json()).catch((e) => ({ error: e.message }))
-          .then((d) => {
-            if (S !== session) return;
-            S.waiting = false; S.restarting = false;
-            if (!d.ok) S.thread.push({ who: 'claude', kind: 'error', piece: cur()?.id ?? null, t: now(), lines: [`The restart did not reach Claude: ${String(d.error ?? 'no reply').replace(/\.$/, '')}.`, 'Claude may still hold the old viva. Restart again.'] });
-            render();
-          });
+        return postRestart(THEORY.ref).then((d) => {
+          if (S !== session) return;
+          S.waiting = false; S.restarting = false;
+          if (!d.ok) S.thread.push({ who: 'claude', kind: 'error', piece: cur()?.id ?? null, t: now(), lines: [`The restart did not reach Claude: ${String(d.error ?? 'no reply').replace(/\.$/, '')}.`, 'Claude may still hold the old viva. Restart again.'] });
+          render();
+        });
       }
       function chooseMove(id) {
         const p = cur();
@@ -1110,6 +1125,8 @@
         const m = MOVES.find((x) => x.key === e.key);
         if (m) { e.preventDefault(); chooseMove(m.id); }
       });
+      // A reload or a closed tab leaves the viva too.
+      window.addEventListener('pagehide', () => { if (THEORY && S?.waiting && live()) postRestart(THEORY.ref, true); });
       document.getElementById('drawerBtn').onclick = () => { const d = document.getElementById('drawer'); d.hidden = !d.hidden; };
 
       if (typeof fetch === 'function') go(param('issue'));

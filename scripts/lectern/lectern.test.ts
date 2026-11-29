@@ -62,6 +62,7 @@ interface Page {
   load(issue: Issue): void;
   reset(): void;
   restart(): void;
+  go(ref: string | null): Promise<unknown>;
   act(move: string, words?: string, conf?: string | null): void;
   openAcceptD(): void;
   render(): void;
@@ -107,7 +108,13 @@ function el(id: string): El {
   }
   return e;
 }
-const location = { search: '?issue=example', href: 'http://x/?issue=example' };
+const location = {
+  search: '?issue=example',
+  href: 'http://x/?issue=example',
+  toString() {
+    return this.href;
+  },
+};
 const stubs = {
   document: {
     getElementById: (id: string) => (['words', 'msgs'].includes(id) ? null : el(id)),
@@ -118,12 +125,12 @@ const stubs = {
   location,
   history: { replaceState() {} },
   setTimeout: (f: () => void) => f(),
-  window: { scrollTo() {} },
+  window: { scrollTo() {}, addEventListener() {} },
 };
 // No server: fetch starts undefined, so the page skips its own loading; the live checks set it.
 const boot = new Function(
   ...Object.keys(stubs),
-  `let fetch;\n${src}\n;return { load, reset, restart, act, openAcceptD, shelfView, render, dStage, vivaComment, parseRecord, mapOrder,
+  `let fetch;\n${src}\n;return { load, reset, restart, go, act, openAcceptD, shelfView, render, dStage, vivaComment, parseRecord, mapOrder,
     setShelf: (v) => { SHELF = v; }, setFetch: (f) => { fetch = f; }, get S() { return S; } };`,
 );
 const api: Page = boot(...Object.values(stubs));
@@ -595,6 +602,24 @@ describe('live replies', () => {
     await settle();
     expect(moves()).toHaveLength(1);
     expect(api.S.thread.at(-1)!.lines).toEqual(['✔ after the restart']);
+  });
+
+  test('leaving while Claude answers restarts its conversation and drops the reply', async () => {
+    reply = { lines: ['✔ late'] };
+    api.act('ask', 'leaving');
+    const asked = api.S;
+    expect(asked.waiting).toBe(true);
+    const left = api.go(null);
+    expect(posts.map((p) => p.url)).toEqual(['api/viva/example/move', 'api/viva/example/restart']);
+    await left;
+    await settle();
+    expect(posts.at(-1)!.url).toBe('api/theories');
+    expect(asked.thread.some((e) => (e.lines ?? []).includes('✔ late'))).toBe(false);
+  });
+
+  test('leaving with no move in hand restarts nothing', async () => {
+    await api.go(null);
+    expect(posts.map((p) => p.url)).toEqual(['api/theories']);
   });
 
   test('a restart the server refused says so', async () => {
