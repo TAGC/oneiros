@@ -167,32 +167,56 @@ function repoChecks(): Checks {
   };
 }
 
+/** What the command line asks for, or `undefined` when it does not fit the usage. */
+export function parseArgs(
+  argv: string[],
+): { command: 'publish' | 'read'; ref: string; issue?: number; live: boolean } | undefined {
+  const [command, ...rest] = argv;
+  const at = rest.indexOf('--issue');
+  const issue = at >= 0 ? Number(rest[at + 1]) : undefined;
+  if (issue !== undefined && !(Number.isInteger(issue) && issue > 0)) return undefined;
+  // The plan or issue is the one word that is neither a flag nor the value after --issue.
+  const refs = rest.filter((w, i) => !w.startsWith('--') && !(at >= 0 && i === at + 1));
+  if (refs.length !== 1) return undefined;
+  const live = rest.includes('--live');
+  if (command === 'publish') return { command, ref: refs[0], issue, live };
+  if (command === 'read' && /^\d+$/.test(refs[0]) && issue === undefined && !live)
+    return { command, ref: refs[0], live };
+  return undefined;
+}
+
 if (import.meta.main) {
-  const [command, ref, ...flags] = process.argv.slice(2);
-  const at = flags.indexOf('--issue');
-  const issue = at >= 0 ? Number(flags[at + 1]) : undefined;
+  const args = parseArgs(process.argv.slice(2));
+  if (!args) {
+    console.error(
+      'Usage: bun run question:publish <plan.yaml> [--issue N] [--live] | question:read <N>',
+    );
+    process.exit(1);
+  }
   const checks = repoChecks();
-  if (command === 'publish' && ref && (issue === undefined || Number.isInteger(issue))) {
-    const options = {
-      live: flags.includes('--live'),
-      issue,
-      cache: CACHE,
-      checks,
-      log: console.log,
-      warn: console.error,
-    };
-    if (!publishQuestion(liveGitHub(), readFileSync(ref, 'utf8'), options)) process.exit(1);
-  } else if (command === 'read' && ref && /^\d+$/.test(ref)) {
-    const read = readQuestionIssue(liveGitHub(), Number(ref), { cache: CACHE, checks });
+  if (args.command === 'publish') {
+    let plan: string;
+    try {
+      plan = readFileSync(args.ref, 'utf8');
+    } catch {
+      console.error(`error: cannot read the plan ${args.ref}`);
+      process.exit(1);
+    }
+    const options = { ...args, cache: CACHE, checks, log: console.log, warn: console.error };
+    if (!publishQuestion(liveGitHub(), plan, options)) process.exit(1);
+  } else {
+    let read: ReturnType<typeof readQuestionIssue>;
+    try {
+      read = readQuestionIssue(liveGitHub(), Number(args.ref), { cache: CACHE, checks });
+    } catch (error) {
+      if (!(error instanceof NotAQuestion)) throw error;
+      console.error(`error: ${error.message}`);
+      process.exit(1);
+    }
     console.log(read.plan);
     for (const d of read.departures) console.error(`departs: ${d}`);
     for (const w of read.warnings) console.error(`warning: ${w}`);
     for (const p of read.problems) console.error(`error: ${p}`);
     if (read.departures.length || read.problems.length) process.exit(1);
-  } else {
-    console.error(
-      'Usage: bun run question:publish <plan.yaml> [--issue N] [--live] | question:read <N>',
-    );
-    process.exit(1);
   }
 }

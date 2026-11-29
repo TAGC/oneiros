@@ -4,8 +4,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { parse as parseYaml, stringify as stringifyYaml } from 'yaml';
 import { renderQuestion, type QuestionPlan } from '../src/lib/questions/question-format';
+import { NotAQuestion } from './github';
 import { fakeGitHub } from './github-fake';
-import { publishQuestion, readQuestionIssue } from './question';
+import { parseArgs, publishQuestion, readQuestionIssue } from './question';
 
 let dir: string;
 let cache: string;
@@ -175,4 +176,40 @@ describe('reading a question', () => {
       ),
     ]);
   });
+});
+
+describe('the command line', () => {
+  test('takes the flags in any order around the plan', () => {
+    const want = { command: 'publish' as const, ref: 'plan.yaml', issue: 132, live: true };
+    expect(parseArgs(['publish', 'plan.yaml', '--issue', '132', '--live'])).toEqual(want);
+    expect(parseArgs(['publish', '--issue', '132', 'plan.yaml', '--live'])).toEqual(want);
+    expect(parseArgs(['publish', '--live', '--issue', '132', 'plan.yaml'])).toEqual(want);
+    expect(parseArgs(['publish', 'plan.yaml'])).toEqual({
+      command: 'publish',
+      ref: 'plan.yaml',
+      issue: undefined,
+      live: false,
+    });
+    expect(parseArgs(['read', '142'])).toEqual({ command: 'read', ref: '142', live: false });
+  });
+
+  test('refuses what does not fit the usage', () => {
+    for (const argv of [
+      ['publish'],
+      ['publish', 'a.yaml', 'b.yaml'],
+      ['publish', 'plan.yaml', '--issue'],
+      ['publish', 'plan.yaml', '--issue', 'x'],
+      ['read', 'plan.yaml'],
+      ['read', '142', '--live'],
+      ['remove', '142'],
+    ])
+      expect(parseArgs(argv)).toBeUndefined();
+  });
+});
+
+test('reading an issue that is not a question throws NotAQuestion', () => {
+  const github = fakeGitHub({
+    issues: [{ number: 8, title: 'A theory', labels: ['kind:theory'] }],
+  });
+  expect(() => readQuestionIssue(github, 8, { cache })).toThrow(NotAQuestion);
 });
