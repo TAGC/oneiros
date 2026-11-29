@@ -34,6 +34,8 @@ Qualities cap how intense a spell can be; mood capacity caps how much of an emot
 - **Collapse.** A collapsed room keeps its mood capacity (see [[Cracking and collapse]]).
 - **Scars.** A [[scar]] costs its mood capacity.
 
+> [!ISSUE 190]
+
 ## Above the cap
 
 Under stable conditions you cannot hold more of an emotion than your mood capacity. Force from outside can push you past it for a while: [[Burning|burning]] a memory, or a spell that lands with more than you have room for. Only the part above your mood capacity is excess; the part that fits stays in your [[mood]].
