@@ -961,10 +961,32 @@ describe('live replies', () => {
     expect(h).toContain(
       'means <b>Coherence</b>, see <code>coherence.md:34</code>, <i>only</i> that.',
     );
-    // Quotes, straight or curly, read like the evidence's.
+    // A short quote, straight or curly, stays inline.
     expect(h).toContain('✔ <q class="q">Maximum</q> means');
     expect(h).toContain('&lt;b&gt;raw&lt;/b&gt; stays text');
     expect(h).not.toContain('**Coherence**');
+  });
+
+  test('a quoted passage is a block of its own; its closing stop goes with it', async () => {
+    reply = {
+      lines: [
+        "✔ Coherence (Tenet): “A will's maximum is the material of every memory and belief it holds.”. Next.",
+      ],
+    };
+    api.act('ask', 'quote ask');
+    await settle();
+    expect(check()).toContain(
+      'Coherence (Tenet): <blockquote class="bq">A will\'s maximum is the material of every memory and belief it holds.</blockquote> Next.',
+    );
+  });
+
+  test("a quoted passage keeps a question's mark", async () => {
+    reply = { lines: ['➡️ Restate H1 as “Falling maximum Coherence never causes an outburst”?'] };
+    api.act('ask', 'quote ask');
+    await settle();
+    expect(check()).toContain(
+      'Restate H1 as <blockquote class="bq">Falling maximum Coherence never causes an outburst <span class="mute">?</span></blockquote>',
+    );
   });
 
   test('only links to the hosted wiki render as links', async () => {
