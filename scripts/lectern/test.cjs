@@ -1,5 +1,5 @@
 // PROTOTYPE test, throwaway. Runs the page script under a minimal DOM stub, with no server.
-// Run: node scripts/lectern-prototype/test.cjs
+// Run: node scripts/lectern/test.cjs
 // It loads fixtures/example.md as the server would serve it, checks the parse, plays a viva
 // through every move, tries free play from every point of it, and renders the fixture Shelf.
 const fs = require('fs');

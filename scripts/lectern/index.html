@@ -1,10 +1,8 @@
 <!doctype html>
 <!--
-  PROTOTYPE, throwaway. Question: what should the Lectern viva look like?
-  Three structurally different variants of the viva surface, switchable via ?variant=A|B|C|D,
-  on one throwaway Bun page (bun scripts/lectern-prototype/serve.ts). State lives in memory and
-  survives switching variants, so a sitting can be compared mid-way.
-  Content: the viva of 27 Nov 2026 on the #53 question map, replayable step by step.
+  Lectern: the viva desk. The designer examines a theory or question map one piece at a time,
+  and headless Claude Code answers each move (?fake=1 rehearses with canned replies).
+  Served by serve.ts: bun run lectern. State lives in memory; the issue is the record.
 -->
 <html lang="en-GB">
   <head>
@@ -278,7 +276,7 @@
     <div class="drawer" id="drawer" hidden></div>
 
     <script>
-      // PROTOTYPE. The viva engine, with no demo data: the theory comes from a theory issue,
+      // The viva engine, with no demo data: the theory comes from a theory issue,
       // fetched from the server (/api/issue/<ref>: a GitHub issue number, or a fixture by name),
       // and parsed into pieces. Claude's replies come from headless Claude Code through the server
       // (/api/viva/<ref>/move); with no server, or ?fake=1 for a rehearsal, they are canned placeholders.

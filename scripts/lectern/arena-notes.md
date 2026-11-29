@@ -1,6 +1,6 @@
 # Arena notes: variant D (Cross-examination)
 
-PROTOTYPE notes, throwaway. Variant D of `index.html` was chosen by an arena of three candidates, built on the same brief and replaying the viva of 27 Nov 2026. The candidates (d1.html to d3.html) are in this branch's history.
+Design notes. Variant D of `index.html` was chosen by an arena of three candidates, built on the same brief and replaying the viva of 27 Nov 2026. The candidates (d1.html to d3.html) are in this branch's history.
 
 ## Convergence
 

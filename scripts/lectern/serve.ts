@@ -1,5 +1,5 @@
-// PROTOTYPE, throwaway. Serves the Lectern UI prototype on 127.0.0.1:4400 (or $PORT).
-// Run: bun scripts/lectern-prototype/serve.ts
+// Lectern: the viva desk. Serves the page on 127.0.0.1:4400 (or $PORT).
+// Run: bun run lectern
 // /                          -> index.html (the Shelf; ?issue=<ref> opens a viva)
 // /api/issue/<ref>           -> one theory issue: a number from GitHub, or a fixture by name
 // /api/theories              -> every kind:theory issue on GitHub
