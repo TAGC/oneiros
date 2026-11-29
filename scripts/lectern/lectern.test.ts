@@ -68,6 +68,7 @@ interface Page {
   parseRecord(comments: string[]): { pieces: Record<string, { status: string }> };
   mapOrder(pieces: PagePiece[]): Piece[];
   setShelf(list: unknown[]): void;
+  setSky(sky: unknown): void;
   setFetch(f: Fetch | undefined): void;
   readonly S: State;
 }
@@ -122,7 +123,7 @@ const stubs = {
 const boot = new Function(
   ...Object.keys(stubs),
   `let fetch;\n${src}\n;return { load, reset, act, openAcceptD, shelfView, render, dStage, vivaComment, parseRecord, mapOrder,
-    setShelf: (v) => { SHELF = v; }, setFetch: (f) => { fetch = f; }, get S() { return S; } };`,
+    setShelf: (v) => { SHELF = v; }, setSky: (v) => { SKY = v; }, setFetch: (f) => { fetch = f; }, get S() { return S; } };`,
 );
 const api: Page = boot(...Object.values(stubs));
 
@@ -442,26 +443,101 @@ describe('the viva', () => {
 });
 
 describe('the Shelf', () => {
-  test('the fixture Shelf, as the server sends it', () => {
-    location.search = '?source=fixtures';
+  const fixtureShelf = () => {
     const shelf: { title: string; bodyFrom?: string; body?: string }[] = JSON.parse(
       read('./fixtures/shelf.json'),
     );
-    api.setShelf(
-      shelf.map((e) => {
-        const body = e.bodyFrom ? fixture(e.bodyFrom).body : (e.body ?? '');
-        return { ...e, body, ...readIssue({ title: e.title, body }) };
-      }),
+    return shelf.map((e) => {
+      const body = e.bodyFrom ? fixture(e.bodyFrom).body : (e.body ?? '');
+      return { ...e, body, ...readIssue({ title: e.title, body }) };
+    });
+  };
+  const star = (number: number, x: number, y: number, more = {}) => ({
+    number,
+    x,
+    y,
+    title: `Question ${number}?`,
+    state: 'open',
+    status: 'frontier',
+    conflict: false,
+    ...more,
+  });
+  const sky = {
+    width: 1000,
+    height: 600,
+    by: 'constellations',
+    stars: [
+      star(53, 200, 300),
+      star(182, 600, 200, { constellation: 7 }),
+      star(167, 700, 260, { state: 'closed', status: 'decided' }),
+      star(5, 640, 240, { constellation: 7, status: 'blocked' }),
+      star(6, 900, 500, { state: 'closed', status: 'decided' }),
+    ],
+    constellations: [{ number: 7, name: 'Attention', segments: [[182, 5]] }],
+  };
+  const asterisms = (h: string) =>
+    Object.fromEntries(
+      [
+        ...h.matchAll(
+          /<g class="sh-ast [^"]*"[^>]*><title>(✧#?\d*)[\s\S]*?(?=<g class="sh-ast |<\/svg>)/g,
+        ),
+      ].map((m) => [m[1], m[0]]),
     );
+
+  test('the fixture Shelf, as the server sends it', () => {
+    location.search = '?source=fixtures';
+    api.setShelf(fixtureShelf());
+    api.setSky(sky);
     const sh = check();
     expect(sh).toContain('question map for #53 · reduced to a question');
     expect(sh).toContain('theory · passed with open objections');
     expect(sh).toContain('1 new term · 2 rules · 2 answers');
-    // One rival and one builds-on edge.
-    expect(sh.match(/class="sh-edge /g) ?? []).toHaveLength(2);
+    // The rivals share #182, so only the builds-on link is drawn.
+    expect(sh.match(/class="sh-link /g) ?? []).toHaveLength(1);
+    expect(sh).toContain('class="sh-link builds"');
     expect(sh).toMatch(/<li><b>✧#901 [^<]+<\/b>: ✧#902 builds on it/);
     // Closed as not planned is rejected.
     expect(sh).toMatch(/✧#904 Magic works like pressure[\s\S]*?rejected/);
+  });
+
+  test('the asterisms: claimed stars lit and joined, shared stars ringed once per theory', () => {
+    location.search = '?source=fixtures';
+    api.setShelf(fixtureShelf());
+    api.setSky(sky);
+    const sh = check();
+    const by = asterisms(sh);
+    // The map claims #53 and opens its viva.
+    expect(by['✧']).toContain('data-viva="example"');
+    expect(by['✧']).toContain('#53 Question 53?');
+    // #901 claims #182 and the closed #167, joined by one line.
+    expect(by['✧#901']).toContain('✧#901 Attention follows manifest force');
+    expect(by['✧#901'].match(/class="edge"/g) ?? []).toHaveLength(1);
+    expect(by['✧#901']).toContain('#167 Question 167? (closed: decided)');
+    expect(by['✧#901']).toContain('class="core gone"');
+    expect(by['✧#901']).toMatch(/class="sh-ast promising mock"/);
+    // #182 is shared with the rival map #903: each draws its own ring round it.
+    expect(by['✧#901']).toContain('#182 Question 182?. Claimed by ✧#901 and ✧#903');
+    expect(by['✧#901']).toContain('<circle class="ring" r="5.5"/>');
+    expect(by['✧#903']).toContain('<circle class="ring" r="9"/>');
+    expect(by['✧#904']).toMatch(/class="sh-ast rejected mock closed"/);
+    // Unclaimed open questions are dim; closed unclaimed ones are not drawn.
+    expect(sh).toContain('<g class="sh-dim blocked" transform="translate(640 240)">');
+    expect(sh).not.toContain('#6 Question 6?');
+    expect(sh).toContain('<g class="sh-cons"><title>Attention</title>');
+    // Theories that claim nothing sit off the map.
+    expect(sh).toContain('Off the map');
+    expect(by['✧#902']).toContain('✧#902 claims no question');
+  });
+
+  test('without a sky, claimed questions sit off the map', () => {
+    location.search = '?source=fixtures';
+    api.setShelf(fixtureShelf());
+    api.setSky({ error: 'no cache' });
+    const sh = check();
+    expect(sh).toContain('No sky: no cache');
+    expect(sh.match(/class="core missing"/g)?.length).toBeGreaterThanOrEqual(3);
+    expect(sh).toContain('#182 MOCK What draws Attention? (not in the question cache)');
+    expect(sh).toContain('class="sh-link builds"');
   });
 
   test('an empty Shelf says so', () => {
