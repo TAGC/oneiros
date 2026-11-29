@@ -36,6 +36,15 @@ interface Entry {
   who: string;
   kind: string;
   piece?: string | null;
+  move?: string;
+  /** A reply to Claude: the time of the answer it replies to. */
+  to?: string;
+  /** Claude's answer that a later answer corrected, at that answer's time. */
+  correctedAt?: string;
+  /** Claude's answer began "Corrected.". */
+  corrected?: boolean;
+  /** The page's own note in Claude's voice, not an answer. */
+  note?: boolean;
   /** An offer's statement, by its number and its wording when offered. */
   n?: number;
   from?: string;
@@ -63,6 +72,10 @@ interface State {
   arm: boolean;
   view: number | null;
   log: { piece: string; move: string; words: string | null; aim?: string }[];
+  /** The reply slip: the Claude entry it answers. */
+  reply: { to: Entry } | null;
+  /** Every applied event, as the sitting log keeps it. */
+  events: { piece: string; move: string; words: string; t: string; lines: string[]; to?: string }[];
 }
 /** An issue as the server sends it to the page. */
 type Issue = PageIssue & {
@@ -1053,6 +1066,115 @@ describe('the desk', () => {
   });
 });
 
+describe('replies to Claude', () => {
+  /** The example at H1, with Claude's canned answer to an ask aimed at its first statement. */
+  const asked = () => {
+    api.load(issue);
+    api.S.aim = { label: 'Statement 1', text: 'x' };
+    api.act('ask', 'Why?');
+    return api.S.thread.findLast((e) => e.who === 'claude' && e.kind === 'reply')!;
+  };
+  const openOffers = () => api.S.thread.filter((e) => e.kind === 'offer').map((e) => e.words);
+
+  test('r opens the reply slip on the latest answer; Enter sends it, and nothing on the piece changes', () => {
+    const answer = asked();
+    const offers = openOffers();
+    expect(offers).toHaveLength(1);
+    expect(check()).toContain('<kbd>r</kbd>reply to Claude');
+    press('r');
+    expect(api.S.reply?.to).toBe(answer);
+    expect(api.S.slip).toBeNull();
+    let h = check();
+    expect(h).toContain('<b>reply to Claude</b>');
+    expect(h).toContain(`on Claude’s answer at ${answer.t}.`);
+    expect(h).toContain('<div class="d-claude answering">');
+    // A reply needs words.
+    press('Enter', { inWords: true });
+    expect(api.S.reply).not.toBeNull();
+    api.S.draft = 'That is the wrong page.';
+    press('Enter', { inWords: true });
+    expect(api.S.reply).toBeNull();
+    const [you, claude] = api.S.thread.slice(-2);
+    expect(you).toMatchObject({
+      who: 'you',
+      move: 'reply',
+      words: 'That is the wrong page.',
+      to: answer.t,
+    });
+    expect(claude).toMatchObject({ who: 'claude', kind: 'reply', piece: 'H1' });
+    h = check();
+    expect(h).toContain('YOU · REPLY · ');
+    expect(h).toContain('“That is the wrong page.”');
+    expect(h).not.toContain('<textarea');
+    // Not a move: the piece, the aim, the offers and the record stay as they were.
+    expect(q('H1').status).toBe('todo');
+    expect(api.S.pieces[api.S.cur].id).toBe('H1');
+    expect(api.S.challenged).toBeNull();
+    expect(api.S.aim).toBeNull();
+    expect(openOffers()).toEqual(offers);
+    expect(api.S.log.map((e) => e.move)).toEqual(['ask']);
+    expect(api.S.events.map((e) => e.move)).toEqual(['ask', 'reply']);
+    expect(api.S.events[1]).toMatchObject({ to: answer.t, words: 'That is the wrong page.' });
+    expect(api.vivaComment()).not.toContain('wrong page');
+    // Its answer can be replied to in turn.
+    press('r');
+    expect(api.S.reply?.to).toBe(claude);
+  });
+
+  test('a reply while a challenge waits keeps the ruling forced', () => {
+    api.load(issue);
+    api.act('challenge', 'No.');
+    press('r');
+    api.S.draft = 'You quoted the wrong line.';
+    press('Enter', { inWords: true });
+    expect(api.S.challenged).toBe('H1');
+    const h = check();
+    expect(h).toContain('<div class="d-bar forced">');
+    expect(h).toContain('<b>Rule on H1</b>');
+    press('y');
+    expect(q('H1').status).toBe('todo');
+    press('s');
+    expect(api.S.challenged).toBeNull();
+  });
+
+  test('one slip at a time: a move drops the reply slip, and the other way round', () => {
+    asked();
+    press('a');
+    expect(api.S.slip?.move).toBe('ask');
+    press('r');
+    expect(api.S.slip).toBeNull();
+    expect(api.S.reply).not.toBeNull();
+    press('c');
+    expect(api.S.slip?.move).toBe('challenge');
+    expect(api.S.reply).toBeNull();
+    // The link on an answer opens it too; Esc drops it.
+    const i = api.S.thread.findIndex(
+      (e) => e.who === 'claude' && e.kind === 'reply' && e.piece === 'H1',
+    );
+    expect(check()).toContain(`data-reply="${i}"`);
+    click({ 'data-reply': String(i) });
+    expect(api.S.reply?.to).toBe(api.S.thread[i]);
+    expect(api.S.slip).toBeNull();
+    press('Escape', { inWords: true });
+    expect(api.S.reply).toBeNull();
+  });
+
+  test('no reply with nothing from Claude on the piece, on the close or on a past piece', () => {
+    api.load(issue);
+    press('r');
+    expect(api.S.reply).toBeNull();
+    api.act('park');
+    api.viewPiece(0);
+    press('r');
+    expect(api.S.reply).toBeNull();
+    expect(check()).not.toContain('data-reply=');
+    api.viewPiece(null);
+    while (!api.S.done) api.act('park');
+    press('r');
+    expect(api.S.reply).toBeNull();
+  });
+});
+
 describe('the Shelf', () => {
   const fixtureShelf = () => {
     const shelf: { title: string; bodyFrom?: string; body?: string }[] = JSON.parse(
@@ -1597,6 +1719,85 @@ describe('live replies', () => {
     expect(
       api.S.thread.filter((e) => e.kind === 'offer').map((e) => [e.piece, e.n, e.words]),
     ).toEqual([['H1', 1, 'A lobe is an amount of force, capped by mood capacity.']]);
+    check();
+  });
+
+  test('a reply carries what it answers; a "Corrected." answer strikes it', async () => {
+    reply = { lines: ['✔ first answer'] };
+    api.act('ask', 'Why?');
+    await settle();
+    const answered = api.S.thread.findLast((e) => e.kind === 'reply')!;
+    press('r');
+    api.S.draft = 'That is the wrong page.';
+    reply = { lines: ['Corrected.', '✔ second answer'] };
+    press('Enter', { inWords: true });
+    await settle();
+    expect(moves()[1].body).toMatchObject({
+      move: 'reply',
+      words: 'That is the wrong page.',
+      piece: { id: 'H1' },
+      aim: null,
+      to: { t: answered.t, lines: ['✔ first answer'] },
+    });
+    expect(answered.correctedAt).toBeDefined();
+    const fix = api.S.thread.at(-1)!;
+    expect(fix).toMatchObject({ corrected: true, lines: ['✔ second answer'] });
+    const h = check();
+    expect(h).toContain('<div class="d-claude was">');
+    expect(h).toContain(' · CORRECTED BELOW</span>');
+    expect(h).toContain('<span class="d-fixed">corrected</span><div>✔ second answer</div>');
+    expect(h).not.toContain('<div>Corrected.</div>');
+    expect(q('H1').status).toBe('todo');
+  });
+
+  test('a failed reply to Claude keeps its words in the slip', async () => {
+    reply = { lines: ['✔ first answer'] };
+    api.act('ask', 'Why?');
+    await settle();
+    press('r');
+    api.S.draft = 'Wrong.';
+    reply = { error: 'boom' };
+    press('Enter', { inWords: true });
+    await settle();
+    expect(api.S.thread.at(-2)).toMatchObject({ kind: 'unsent', move: 'reply' });
+    expect(api.S.reply).not.toBeNull();
+    expect(api.S.draft).toBe('Wrong.');
+    expect(api.S.events.map((e) => e.move)).toEqual(['ask']);
+    check();
+  });
+
+  test('a resumed log with a reply replays it', () => {
+    api.resume([
+      { ...logged[0], lines: ['✔ first answer'] },
+      {
+        piece: 'H1',
+        move: 'reply',
+        words: 'Not that page.',
+        conf: null,
+        aim: null,
+        t: '05:41',
+        lines: ['Corrected.', '✔ second answer'],
+        to: '05:40',
+      },
+      logged[1],
+    ]);
+    expect(api.S.thread.find((e) => e.move === 'reply')).toMatchObject({
+      who: 'you',
+      words: 'Not that page.',
+      to: '05:40',
+    });
+    expect(api.S.thread.find((e) => (e.lines ?? []).includes('✔ first answer'))!.correctedAt).toBe(
+      '05:41',
+    );
+    expect(api.S.events.map((e) => e.move)).toEqual(['ask', 'reply', 'accept']);
+    expect(api.S.log.map((e) => e.move)).toEqual(['ask', 'accept']);
+    expect(q('H1').status).toBe('accepted');
+    expect(api.S.thread.at(-1)!.lines![0]).toMatch(
+      /^Resumed from the sitting log: 2 moves, 1 reply to Claude\./,
+    );
+    // The resume note is the page's, not Claude's: nothing to reply to on the next piece yet.
+    press('r');
+    expect(api.S.reply).toBeNull();
     check();
   });
 
