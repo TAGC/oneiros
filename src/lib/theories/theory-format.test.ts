@@ -136,12 +136,14 @@ const map: QuestionMap = {
     },
     {
       claim: 'Your own feeling above a fallen mood capacity is Calm.',
+      play: 'Joy 30 at a Joy capacity of 30; a Joy memory fades to 20, and 10 Joy unpinches into Calm.',
       sources: [{ word: 'from', source: 'Mood (Tenet)', text: '"The unpinched rest is Calm"' }],
     },
   ],
   rules: [
     {
       rule: "A will's own force never stands above its maximum Coherence.",
+      play: 'Fed full, you recount a Joy memory into a bead: the force you can no longer hold leaves as a haze.',
       sources: [{ word: 'stretches', source: 'Force (Tenet)', text: '"capped by its maximum"' }],
       why: 'The maximum then bounds force.',
     },
@@ -199,6 +201,10 @@ describe('rendering', () => {
     expect(body).toContain(
       '- **H1.** The maximum never causes an outburst.\n  - ✔ *from* closed #53 (Notion): "only that outside contribution bursts"',
     );
+    expect(body).toContain(
+      '- **H2.** Your own feeling above a fallen mood capacity is Calm.\n  - *How it plays:* Joy 30',
+    );
+    expect(body).toContain('  - *How it plays:* Fed full, you recount a Joy memory into a bead');
     expect(body).toContain('- [ ] **A1. The surplus leaves at once.** Any surplus');
     expect(body).toContain('- [x] **A2. The maximum caps eating only.**');
     expect(body).toContain('  - 🔗 *needs* R1\n  - ✘ *overturns* Burning (Tenet): in part');

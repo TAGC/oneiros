@@ -51,12 +51,16 @@ interface Piece {
 /** A claim that held against every examiner (a question map's H1, H2 and so on). */
 export interface Held extends Piece {
   claim: string;
+  /** A worked case of the claim from the player's side: what it means, where the sources prove it. */
+  play?: string;
   sources: SourceLine[];
 }
 
 /** A new rule (R1, R2 and so on, numbered by its place in the list). */
 export interface Rule extends Piece {
   rule: string;
+  /** A worked case of the rule from the player's side: what it means, where the sources prove it. */
+  play?: string;
   sources: SourceLine[];
   /** Why the design is simpler with it than without. */
   why: string;
@@ -294,6 +298,7 @@ function bullets(pieces: string[][], blank = false): string[] {
 function heldLines(h: Held, i: number): string[] {
   return [
     `- ${strike(h.struck, `**H${i + 1}.** ${h.claim}`)}`,
+    ...labelled('How it plays', h.play),
     ...h.sources.map((s) => sub(sourceLine(s))),
   ];
 }
@@ -301,6 +306,7 @@ function heldLines(h: Held, i: number): string[] {
 function ruleLines(r: Rule, i: number): string[] {
   return [
     `- ${strike(r.struck, `**R${i + 1}.** ${r.rule}`)}`,
+    ...labelled('How it plays', r.play),
     ...r.sources.map((s) => sub(sourceLine(s))),
     ...labelled('Why', r.why),
   ];
@@ -539,18 +545,21 @@ function readNumbered<T extends Piece>(
   return out;
 }
 
+const PLAY = 'How it plays';
+const playOf = (fields: Record<string, string>) => (fields[PLAY] ? { play: fields[PLAY] } : {});
+
 function readRules(lines: string[], problems: string[]): Rule[] {
   return readNumbered<Rule>(lines, 'R', 'Rules', problems, (rule, item, id) => {
-    const { fields, sources } = subsOf(item, id, ['Why'], problems);
-    return { rule, sources, why: fields.Why ?? '' };
+    const { fields, sources } = subsOf(item, id, ['Why', PLAY], problems);
+    return { rule, ...playOf(fields), sources, why: fields.Why ?? '' };
   });
 }
 
 function readHeld(lines: string[], problems: string[]): Held[] {
-  return readNumbered<Held>(lines, 'H', SECTIONS.held, problems, (claim, item, id) => ({
-    claim,
-    sources: subsOf(item, id, [], problems).sources,
-  }));
+  return readNumbered<Held>(lines, 'H', SECTIONS.held, problems, (claim, item, id) => {
+    const { fields, sources } = subsOf(item, id, [PLAY], problems);
+    return { claim, ...playOf(fields), sources };
+  });
 }
 
 function readTerms(lines: string[], problems: string[]): Term[] {
@@ -1119,7 +1128,7 @@ export function validateTheory(doc: TheoryDoc, context: ValidateContext = {}): s
     const at = `R${i + 1}`;
     required(at, r.rule);
     required(`${at} why`, r.why);
-    oneLine.push([at, r.rule], [`${at} why`, r.why]);
+    oneLine.push([at, r.rule], [`${at} why`, r.why], [`${at} how it plays`, r.play]);
     sourceLines(at, r.sources);
   });
   for (const t of doc.terms ?? []) {
@@ -1184,7 +1193,7 @@ export function validateTheory(doc: TheoryDoc, context: ValidateContext = {}): s
       const at = `H${i + 1}`;
       ids.add(at);
       required(at, h.claim);
-      oneLine.push([at, h.claim]);
+      oneLine.push([at, h.claim], [`${at} how it plays`, h.play]);
       sourceLines(at, h.sources);
     });
     const readings = doc.readings ?? [];
