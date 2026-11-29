@@ -1,7 +1,7 @@
 <!doctype html>
 <!--
   Lectern: the viva desk. The designer examines a theory or question map one piece at a time,
-  and headless Claude Code answers each move (?fake=1 rehearses with canned replies).
+  and headless Claude Code answers each move.
   Served by serve.ts: bun run lectern. State lives in memory; the issue is the record.
 -->
 <html lang="en-GB">
@@ -371,7 +371,7 @@
       // The viva engine, with no demo data: the theory comes from a theory issue,
       // fetched from the server (/api/issue/<ref>: a GitHub issue number, or a fixture by name),
       // already read into pieces. Claude's replies come from headless Claude Code through the server
-      // (/api/viva/<ref>/move); with no server, or ?fake=1 for a rehearsal, they are canned placeholders.
+      // (/api/viva/<ref>/move); with no server (the tests), they are canned placeholders.
       // Local only.
       // THEORY is filled from the issue when it loads (see load()).
       let THEORY = null;
@@ -594,8 +594,8 @@
           advance(t);
         }
       }
-      // Live: Claude replies through the server. Canned: no server (the test), or ?fake=1 to rehearse.
-      const live = () => typeof fetch === 'function' && param('fake') !== '1';
+      // Live: Claude replies through the server. Canned: no server (the tests).
+      const live = () => typeof fetch === 'function';
       // A move from the keys. "Claude is reading" while the reply comes; the move applies with it.
       function act(move, words = '', conf = null) {
         if (S.waiting) return;
@@ -993,7 +993,7 @@
       function sourceBar() {
         const from = THEORY.fixture ? `fixture ${THEORY.ref}` : `issue #${THEORY.number}, from GitHub`;
         return `${THEORY.problems.length ? `<div class="warn">The body departs from the format: ${esc(THEORY.problems.join('; '))}. Pieces may be missing or misread.</div>` : ''}
-          <div class="row"><b>${esc(from)}</b><span>${live() ? 'Live: Claude replies from headless Claude Code, read-only. Add ?fake=1 to rehearse with canned replies.' : 'Rehearsal: Claude’s replies are canned placeholders.'} Nothing is posted or recorded.</span><span style="flex:1"></span><button data-restart title="Start the viva again">⟲ restart</button></div>`;
+          <div class="row"><b>${esc(from)}</b><span>${live() ? 'Live: Claude replies from headless Claude Code, read-only.' : 'Rehearsal: Claude’s replies are canned placeholders.'} Nothing is posted or recorded.</span><span style="flex:1"></span><button data-restart title="Start the viva again">⟲ restart</button></div>`;
       }
 
       // ---------- Shelf: every theory issue by state. ----------

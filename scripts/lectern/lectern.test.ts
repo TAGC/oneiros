@@ -751,7 +751,7 @@ describe('the sky, as the server lays it out', () => {
 });
 
 // Live replies: the page posts each move to the server and shows Claude's lines; a move with no
-// reply applies nothing. ?fake=1 keeps the canned replies even with a server.
+// reply applies nothing.
 describe('live replies', () => {
   let posts: {
     url: string;
@@ -870,15 +870,6 @@ describe('live replies', () => {
     await settle();
     expect(api.S.pieces[0].status).toBe('todo');
     expect(api.S.thread.some((e) => (e.lines ?? []).includes('✔ late'))).toBe(false);
-  });
-
-  test('?fake=1 keeps canned replies', () => {
-    location.search = '?issue=example&fake=1';
-    api.act('ask', 'rehearsal ask');
-    expect(posts).toHaveLength(0);
-    expect(api.S.thread.at(-1)!.lines!.join()).toMatch(/canned/);
-    check();
-    expect(el('replay').innerHTML).toMatch(/Rehearsal/);
   });
 });
 
