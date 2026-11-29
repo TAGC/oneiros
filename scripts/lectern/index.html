@@ -1142,27 +1142,16 @@
           .catch((e) => { LOAD_ERROR = e.message; render(); });
       }
       // Forget the viva's Claude conversation on the server: { ok } or { error }.
-      const postRestart = (ref, keepalive = false) =>
-        fetch(`api/viva/${encodeURIComponent(ref)}/restart`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}', keepalive })
+      const postRestart = (ref) =>
+        fetch(`api/viva/${encodeURIComponent(ref)}/restart`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' })
           .then((r) => r.json()).catch((e) => ({ error: e.message }));
-      // Leaving a viva while Claude answers a move drops the reply, but Claude's conversation would
-      // keep the move and disagree with the page: restart it. The old reply is then ignored.
-      function leave() {
-        if (!THEORY || !S?.waiting || !live()) return null;
-        const ref = THEORY.ref;
-        S = null; THEORY = null;
-        return postRestart(ref);
-      }
-      // ?issue=<ref> opens a viva; without it, the Shelf.
+      // ?issue=<ref> opens a viva; without it, the Shelf. Leaving mid-move needs no restart: whichever
+      // viva opens next restarts its own conversation first (loadIssue).
       function go(ref) {
-        const left = leave();
+        S = null; THEORY = null;
         const u = new URL(location); ref ? u.searchParams.set('issue', ref) : u.searchParams.delete('issue'); history.replaceState(null, '', u);
         window.scrollTo(0, 0);
-        const next = () => (ref ? loadIssue(ref) : loadShelf());
-        if (!left) return next();
-        // No viva is taken until the server has forgotten the old conversation.
-        LOAD_ERROR = null; render();
-        return left.then(next);
+        return ref ? loadIssue(ref) : loadShelf();
       }
 
       function render() {
@@ -1256,8 +1245,6 @@
         const m = MOVES.find((x) => x.key === e.key);
         if (m) { e.preventDefault(); chooseMove(m.id); }
       });
-      // A reload or a closed tab leaves the viva too.
-      window.addEventListener('pagehide', () => { if (THEORY && S?.waiting && live()) postRestart(THEORY.ref, true); });
       document.getElementById('drawerBtn').onclick = () => { const d = document.getElementById('drawer'); d.hidden = !d.hidden; };
 
       if (typeof fetch === 'function') go(param('issue'));

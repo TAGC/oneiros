@@ -758,22 +758,15 @@ describe('live replies', () => {
     expect(api.S.thread.at(-1)!.lines).toEqual(['✔ after the restart']);
   });
 
-  test('leaving while Claude answers restarts its conversation and drops the reply', async () => {
+  test('leaving while Claude answers drops the reply and restarts nothing', async () => {
     reply = { lines: ['✔ late'] };
     api.act('ask', 'leaving');
     const asked = api.S;
     expect(asked.waiting).toBe(true);
-    const left = api.go(null);
-    expect(posts.map((p) => p.url)).toEqual(['api/viva/example/move', 'api/viva/example/restart']);
-    await left;
-    await settle();
-    expect(posts.at(-1)!.url).toBe('api/theories');
-    expect(asked.thread.some((e) => (e.lines ?? []).includes('✔ late'))).toBe(false);
-  });
-
-  test('leaving with no move in hand restarts nothing', async () => {
     await api.go(null);
-    expect(posts.map((p) => p.url)).toEqual(['api/sky', 'api/theories']);
+    await settle();
+    expect(posts.map((p) => p.url)).toEqual(['api/viva/example/move', 'api/sky', 'api/theories']);
+    expect(asked.thread.some((e) => (e.lines ?? []).includes('✔ late'))).toBe(false);
   });
 
   test("opening a viva starts Claude's conversation again, and takes no move till then", async () => {
