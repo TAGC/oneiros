@@ -369,4 +369,4 @@ const server = Bun.serve({
   },
 });
 
-console.log(`Lectern prototype on http://127.0.0.1:${server.port}/?source=fixtures`);
+console.log(`Lectern on http://127.0.0.1:${server.port}/`);
