@@ -1153,7 +1153,7 @@
       }
       // The reply slip, at the foot of the exchange: what it answers, and the designer's words.
       const dReply = () => !S.reply ? '' : `<div class="d-slip reply d-rslip"><div class="d-sh"><b>reply to Claude</b> <span class="mute">on Claude’s answer at ${esc(S.reply.to.t)}. Not a move: it rules on nothing.</span></div>
-          <textarea id="words" rows="1" placeholder="What Claude got wrong, in your words."></textarea>${dFoot('send')}</div>`;
+          <textarea id="words" rows="1" placeholder="Your reply to Claude."></textarea>${dFoot('send')}</div>`;
       // Claude's offered wording for one statement: Claude's words, not the designer's. Rewording the
       // statement retires it: the wording it would replace is gone.
       function dOffer(e) {
