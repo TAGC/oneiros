@@ -634,6 +634,19 @@ describe('the Shelf', () => {
     expect(by['✧#903']).toMatch(/class="sh-ast [^"]*\bmap"/);
     expect(by['✧#901']).not.toMatch(/class="sh-ast [^"]*\bmap"/);
     expect(sh).toContain('question map</span>');
+    // Hubs keep their size on screen as the sky zooms, so the hub end of each spoke and link, and
+    // each name, carries data-fit: its place plus an offset that grows with the sky's scale.
+    for (const m of sh.matchAll(
+      /<line class="spoke" x1="([\d.-]+)" y1="([\d.-]+)"[^>]*data-fit="([^"]+)"/g,
+    )) {
+      const [ax, ay, ox, oy] = m[3].split(' ').map(Number);
+      const k = Math.abs(ox) > Math.abs(oy) ? (Number(m[1]) - ax) / ox : (Number(m[2]) - ay) / oy;
+      expect(k).toBeGreaterThan(0);
+      expect(k).toBeLessThanOrEqual(1);
+    }
+    expect(sh.match(/<line class="spoke"[^>]*data-fit=/g) ?? []).toHaveLength(2);
+    expect(sh.match(/<g class="sh-link [^>]*><line [^>]*data-fit=/g) ?? []).toHaveLength(2);
+    expect(sh.match(/<text class="sh-name" x="[^"]+" y="[^"]+" data-fit=/g) ?? []).toHaveLength(5);
     // The sky under them is the Astrolabe's, drawn by the server, in its clustering; the asterisms
     // draw no star of their own over an open claimed one, so its glyph shows its status.
     expect(sh).toMatch(

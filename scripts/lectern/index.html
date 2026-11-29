@@ -1025,6 +1025,19 @@
         return { x: f1(x), y: f1(y), w: f1(w), h: f1(h) };
       }
       const f1 = (v) => Math.round(v * 10) / 10;
+      // A point round a hub: its place a, plus o times the sky's scale s. data-fit keeps both, so
+      // fitSky can move it when the sky zooms.
+      const fitText = (a, ox, oy, s) => `x="${f1(a.x + ox * s)}" y="${f1(a.y + oy * s)}" data-fit="${f1(a.x)} ${f1(a.y)} ${f1(ox)} ${f1(oy)}"`;
+      const fitLine = (a, ox, oy, b, px, py, s) =>
+        `x1="${f1(a.x + ox * s)}" y1="${f1(a.y + oy * s)}" x2="${f1(b.x + px * s)}" y2="${f1(b.y + py * s)}" data-fit="${[a.x, a.y, ox, oy, b.x, b.y, px, py].map(f1).join(' ')}"`;
+      function fitSky(svg, s) {
+        for (const el of svg.querySelectorAll('[data-fit]')) {
+          const n = el.dataset.fit.split(' ').map(Number);
+          const set = (k, v) => el.setAttribute(k, String(f1(v)));
+          if (n.length === 4) { set('x', n[0] + n[2] * s); set('y', n[1] + n[3] * s); }
+          else { set('x1', n[0] + n[2] * s); set('y1', n[1] + n[3] * s); set('x2', n[4] + n[6] * s); set('y2', n[5] + n[7] * s); }
+        }
+      }
       const shortTitle = (t) => { const s = t.title.replace(/^✧\s*/, ''); return s.length > 34 ? s.slice(0, 33) + '…' : s; };
       const LINK_LABEL = { rival: 'rival', builds: 'builds on', supersedes: 'supersedes' };
       const STATE_LABEL = { promising: '👍 promising', unreviewed: 'unreviewed', accepted: 'accepted', rejected: 'rejected' };
@@ -1067,10 +1080,19 @@
             c = { x: near.x + 36 * Math.cos(turn), y: near.y + 36 * Math.sin(turn) };
           }
           c = { x: f1(c.x), y: f1(c.y) };
-          const box = { x1: c.x - 13, y1: c.y - 13, x2: c.x + 13, y2: c.y + 13 };
-          return { t, pts, node, c, box, solo, cls: ['sh-ast', t.state, t.mock ? 'mock' : '', t.open ? '' : 'closed', t.map ? 'map' : ''].filter(Boolean).join(' ') };
+          return { t, pts, node, c, solo, cls: ['sh-ast', t.state, t.mock ? 'mock' : '', t.open ? '' : 'closed', t.map ? 'map' : ''].filter(Boolean).join(' ') };
         });
         const figOf = (n) => figs.find((g) => g.t.number === n);
+
+        // The part of the sky to show: round the lit stars, or the whole sky.
+        const litAt = figs.flatMap((g) => [g.c, ...g.pts]);
+        SKY_HOME = crop(litAt.map((p) => ({ x1: p.x - 14, y1: p.y - 14, x2: p.x + 14, y2: p.y + 14 })), W, H);
+        SKY_W = W; SKY_H = H;
+        const v = SKY_BOX ?? SKY_HOME, view = v;
+        // Hubs and names keep their size on screen (--s), so every gap round a hub is s times its
+        // size on screen. Such a point is drawn with data-fit (its place at s = 0 and its offset per
+        // unit of s), and fitSky moves it as the sky zooms.
+        const s = v.w / W;
 
         // Builds-on and supersedes: an arrow from hub to hub; rivals: a dashed line. A rivalry is
         // written on both issues: draw it once.
@@ -1080,10 +1102,9 @@
           const key = l.kind === 'rival' ? [g.t.key, h?.t.key].sort().join() : `${g.t.key}>${h?.t.key}`;
           if (!h || h === g || seen.has(key)) return '';
           seen.add(key);
-          const dx = h.c.x - g.c.x, dy = h.c.y - g.c.y, d = Math.hypot(dx, dy) || 1, cut = Math.min(17, d / 3);
-          const [x1, y1, x2, y2] = [g.c.x + (dx / d) * cut, g.c.y + (dy / d) * cut, h.c.x - (dx / d) * cut, h.c.y - (dy / d) * cut].map(f1);
+          const dx = h.c.x - g.c.x, dy = h.c.y - g.c.y, d = Math.hypot(dx, dy) || 1, ux = (dx / d) * 17, uy = (dy / d) * 17;
           const arrow = l.kind === 'rival' ? '' : ' marker-end="url(#sh-arrow)"';
-          return `<g class="sh-link ${l.kind}"><line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"${arrow}/><text x="${f1((x1 + x2) / 2)}" y="${f1((y1 + y2) / 2 - 5)}" text-anchor="middle">${LINK_LABEL[l.kind]}</text></g>`;
+          return `<g class="sh-link ${l.kind}"><line ${fitLine(g.c, ux, uy, h.c, -ux, -uy, s)}${arrow}/><text ${fitText({ x: (g.c.x + h.c.x) / 2, y: (g.c.y + h.c.y) / 2 }, 0, -5, s)} text-anchor="middle">${LINK_LABEL[l.kind]}</text></g>`;
         })).join('');
 
         // Each asterism's spokes, lit stars and hub: a glow and a ring for each theory claiming the star, round
@@ -1104,20 +1125,12 @@
         const bodies = figs.map((g) => {
           const spokes = g.pts.map((p) => {
             const dx = p.x - g.c.x, dy = p.y - g.c.y, d = Math.hypot(dx, dy) || 1;
-            const [x1, y1, x2, y2] = [g.c.x + (dx / d) * 13, g.c.y + (dy / d) * 13, p.x - (dx / d) * 7, p.y - (dy / d) * 7].map(f1);
-            return `<line class="spoke" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`;
+            return `<line class="spoke" ${fitLine(g.c, (dx / d) * 13, (dy / d) * 13, { x: p.x - (dx / d) * 7, y: p.y - (dy / d) * 7 }, 0, 0, s)}/>`;
           }).join('');
           if (g.solo) return `<circle class="glow" cx="${g.c.x}" cy="${g.c.y}" r="20"/>` + hub(g, lit(g, g.pts[0]));
           return spokes + g.pts.map((p) => lit(g, p)).join('') + hub(g, g.node ? `${g.t.label} claims no question` : '');
         });
 
-        // The part of the sky to show: round the lit stars, or the whole sky. Names are then sized to
-        // the view, so they read the same size however far the sky is cropped.
-        const litAt = figs.flatMap((g) => [g.c, ...g.pts]);
-        SKY_HOME = crop(litAt.map((p) => ({ x1: p.x - 14, y1: p.y - 14, x2: p.x + 14, y2: p.y + 14 })), W, H);
-        SKY_W = W; SKY_H = H;
-        const v = SKY_HOME, view = SKY_BOX ?? SKY_HOME;
-        const s = v.w / W;
 
         // Names: beside each asterism, where they overlap least with the other names, the lit stars
         // and the sky's own names (constellations, their facts, the cluster with none). The sky's names
@@ -1135,11 +1148,11 @@
           ...[...clusterArt.matchAll(/<text x="([\d.-]+)" y="([\d.-]+)"[^>]*>([^<]*)/g)].map(([, x, y, t]) => textBox(+x, +y, t, 17 * k)),
         ];
         const hit = (a, b) => Math.max(0, Math.min(a.x2, b.x2) - Math.max(a.x1, b.x1)) * Math.max(0, Math.min(a.y2, b.y2) - Math.max(a.y1, b.y1));
-        const NAME = 11 * s, SUB = 9 * s, GAP = 10 * s + 4;
+        const NAME = 11 * s, SUB = 9 * s, GAP = 14 * s;
         const names = figs.map((g) => {
           const head = `${g.t.label} ${shortTitle(g.t)}`, sub = `${STATE_LABEL[g.t.state] ?? g.t.state}${g.t.mock ? ' · mock' : ''}`;
           const w = Math.max(head.length * NAME * 0.56, sub.length * SUB * 0.56) + 6 * s, h = NAME + SUB + 6 * s;
-          const { x1, y1, x2, y2 } = g.box;
+          const { x1, y1, x2, y2 } = { x1: g.c.x - 13 * s, y1: g.c.y - 13 * s, x2: g.c.x + 13 * s, y2: g.c.y + 13 * s };
           const spots = [];
           for (const step of [0, 1, -1, 2, -2, 3, -3, 4]) {
             const dy = step * h * 0.6;
@@ -1156,7 +1169,8 @@
           });
           taken.push(best.b);
           const tx = f1(best.a === 'middle' ? best.x + w / 2 : best.a === 'start' ? best.x : best.x + w);
-          return `<text class="sh-name" x="${tx}" y="${f1(best.y + NAME)}" text-anchor="${best.a}">${esc(head)}</text><text class="sh-sub" x="${tx}" y="${f1(best.y + NAME + SUB + 3 * s)}" text-anchor="${best.a}">${esc(sub)}</text>`;
+          const at = (y) => fitText(g.c, (tx - g.c.x) / s, (y - g.c.y) / s, s);
+          return `<text class="sh-name" ${at(best.y + NAME)} text-anchor="${best.a}">${esc(head)}</text><text class="sh-sub" ${at(best.y + NAME + SUB + 3 * s)} text-anchor="${best.a}">${esc(sub)}</text>`;
         });
 
         const groups = figs.map((g, i) => {
@@ -1216,6 +1230,7 @@
           frame = 0; SKY_BOX = box;
           svg.setAttribute('viewBox', `${box.x} ${box.y} ${box.w} ${box.h}`);
           svg.style.setProperty('--s', String(box.w / SKY_W));
+          fitSky(svg, box.w / SKY_W);
         };
         const apply = () => { if (!frame) frame = requestAnimationFrame(draw); };
         const zoomAt = (x, y, f) => { box = VB.zoomBox(box, svg.getBoundingClientRect(), 'meet', x, y, f, SKY_W / 10, SKY_W * 1.2); apply(); };
