@@ -1347,7 +1347,7 @@
               <h2>Suggested viva order</h2>
               <div class="sh-order"><span class="mute">A suggestion, not a decision. You pick.</span>${shelfOrder(list)}</div>
               <h2>Open</h2>${open.map(th).join('') || '<p class="mute">None.</p>'}
-              <h2>Closed</h2>${closed.map(th).join('') || '<p class="mute">None.</p>'}
+              ${closed.length ? `<h2>Closed</h2>${closed.map(th).join('')}` : ''}
               ${list.some((t) => t.mock) ? '<div class="sh-rel">Dashed: mock theories in the fixture; they propose nothing.</div>' : ''}
             </div>
             <div class="sh-skycol"><h2>Asterisms</h2>${shelfSky(list)}</div>

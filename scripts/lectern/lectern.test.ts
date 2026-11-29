@@ -586,6 +586,15 @@ describe('the Shelf', () => {
       ].map((m) => [m[1], m[0]]),
     );
 
+  test('a Shelf with nothing closed has no Closed section', () => {
+    location.search = '?source=fixtures';
+    api.setShelf(fixtureShelf().filter((i: { state: string }) => i.state !== 'closed'));
+    api.setSky(sky);
+    const sh = check();
+    expect(sh).toContain('<h2>Open</h2>');
+    expect(sh).not.toContain('<h2>Closed</h2>');
+  });
+
   test('the fixture Shelf, as the server sends it', () => {
     location.search = '?source=fixtures';
     api.setShelf(fixtureShelf());
@@ -599,6 +608,7 @@ describe('the Shelf', () => {
     expect(sh).toContain('class="sh-link builds"');
     expect(sh).toContain('class="sh-link rival"');
     expect(sh).toMatch(/<li><b>✧#901 [^<]+<\/b>: ✧#902 builds on it/);
+    expect(sh).toContain('<h2>Closed</h2>');
     // Closed as not planned is rejected.
     expect(sh).toMatch(/✧#904 Magic works like pressure[\s\S]*?rejected/);
   });
