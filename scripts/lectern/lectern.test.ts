@@ -588,7 +588,7 @@ describe('the Shelf', () => {
 
   test('a Shelf with nothing closed has no Closed section', () => {
     location.search = '?source=fixtures';
-    api.setShelf(fixtureShelf().filter((i: { state: string }) => i.state !== 'closed'));
+    api.setShelf(fixtureShelf().filter((i) => (i as { state?: string }).state !== 'closed'));
     api.setSky(sky);
     const sh = check();
     expect(sh).toContain('<h2>Open</h2>');
